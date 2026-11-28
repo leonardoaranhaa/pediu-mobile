@@ -1,26 +1,39 @@
+// @ts-check
+// Plain CommonJS on purpose. The EAS build worker could not read the previous
+// TypeScript version of this file (a type-only line broke its loader), so keep
+// it free of anything a config reader would have to transpile.
+
 // Load environment variables with proper priority (system > .env)
-import "./scripts/load-env.js";
-import type { ExpoConfig } from "expo/config";
-import { assertProductionApiBaseUrl } from "./scripts/production-build-config.js";
+require("./scripts/load-env.js");
+const fs = require("fs");
+const { assertProductionApiBaseUrl } = require("./scripts/production-build-config.js");
 
 assertProductionApiBaseUrl(process.env);
 
-// Expo evaluates app.config.ts through a CommonJS loader that cannot resolve
-// extensionless imports of TypeScript files. Keep this build-time value local;
-// the runtime OAuth client uses the shared constant in constants/oauth-scheme.ts.
+// Keep this build-time value local; the runtime OAuth client uses the shared
+// constant in constants/oauth-scheme.ts.
 const PEDIU_OAUTH_SCHEME = "pediupediu";
 
 const rawBundleId = "space.manus.pediu.mobile";
+// Firebase (FCM HTTP v1) config for Android push. On EAS it comes from the
+// GOOGLE_SERVICES_JSON file variable of the build environment; locally, from a
+// google-services.json next to this file (git-ignored). Without either, the app
+// still builds and simply cannot receive push on Android.
+const googleServicesFile =
+  process.env.GOOGLE_SERVICES_JSON ||
+  (fs.existsSync("./google-services.json") ? "./google-services.json" : undefined);
+
 const bundleId = rawBundleId
   .replace(/[-_]/g, ".")
   .replace(/[^a-zA-Z0-9.]/g, "")
   .replace(/\.+/g, ".")
   .replace(/^\.+|\.+$/g, "")
   .toLowerCase();
-const config: ExpoConfig = {
+/** @type {import("expo/config").ExpoConfig} */
+const config = {
   name: "Pediu",
   slug: "pediu-mobile",
-  owner: "canuc-avais-organization",
+  owner: "leonardoaranhaas-organization",
   version: "1.0.0",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
@@ -33,6 +46,7 @@ const config: ExpoConfig = {
     infoPlist: { ITSAppUsesNonExemptEncryption: false },
   },
   android: {
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
       backgroundColor: "#E20D2A",
       foregroundImage: "./assets/images/android-icon-foreground.png",
@@ -105,10 +119,12 @@ const config: ExpoConfig = {
     [
       "expo-splash-screen",
       {
+        // Brand red with the cream wordmark, same as the app icon.
+        // components/boot-splash.tsx copies this exactly for the in-app hand-off.
         image: "./assets/images/splash-icon.png",
         imageWidth: 200,
         resizeMode: "contain",
-        backgroundColor: "#FFF4E8",
+        backgroundColor: "#E20D2A",
       },
     ],
     [
@@ -123,8 +139,8 @@ const config: ExpoConfig = {
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
   extra: {
-    eas: { projectId: "b48a8601-ffae-43b9-9fc4-d0d027f932cd" },
+    eas: { projectId: "280ffbf5-4501-4d66-884f-413eaf03af0e" },
   },
 };
 
-export default config;
+module.exports = config;

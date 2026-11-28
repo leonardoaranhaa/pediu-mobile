@@ -1,6 +1,8 @@
-import { useEffect, type PropsWithChildren, type ReactNode } from "react";
+import { useEffect, type PropsWithChildren, type ReactNode, type Ref } from "react";
 import {
   Pressable,
+  StyleSheet,
+  type View,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
@@ -76,6 +78,8 @@ type PressableMotionProps = Omit<PressableProps, "style"> & {
   disabled?: boolean;
   pressedScale?: number;
   style?: StyleProp<ViewStyle>;
+  /** Outer view, e.g. for a guided-tour highlight. */
+  ref?: Ref<View>;
 };
 
 /** Press state único para botões, cards, chips e linhas operacionais. */
@@ -86,6 +90,7 @@ export function PediuPressable({
   onPressOut,
   pressedScale = 0.975,
   style,
+  ref,
   ...props
 }: PressableMotionProps) {
   const reducedMotion = useReducedMotion();
@@ -94,8 +99,23 @@ export function PediuPressable({
     transform: [{ scale: scale.value }],
   }));
 
+  const flat = StyleSheet.flatten(style);
+  const hasFlex = flat?.flex != null || flat?.flexGrow != null;
   return (
-    <Animated.View style={animatedStyle}>
+    <Animated.View
+      ref={ref}
+      style={[
+        animatedStyle,
+        hasFlex
+          ? {
+              flexGrow: flat?.flexGrow ?? (typeof flat?.flex === "number" ? flat.flex : undefined),
+              flexShrink: flat?.flexShrink ?? 1,
+              alignSelf: "stretch",
+              minWidth: 0,
+            }
+          : null,
+      ]}
+    >
       <AnimatedPressable
         {...props}
         disabled={disabled}
@@ -200,4 +220,32 @@ export function PediuPulse({
   return (
     <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>
   );
+}
+
+/**
+ * Pops an element in with a small overshoot (illustrations, tooltips).
+ * Remount it to play again; reduced motion shows it at once.
+ */
+export function Pop({
+  delay = 0,
+  from = 0.6,
+  style,
+  children,
+}: {
+  delay?: number;
+  from?: number;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const reduced = useReducedMotion();
+  const progress = useSharedValue(reduced ? 1 : 0);
+  useEffect(() => {
+    if (reduced) return;
+    progress.value = withDelay(delay, withTiming(1, { duration: 420, easing: Easing.out(Easing.back(1.6)) }));
+  }, [delay, progress, reduced]);
+  const animated = useAnimatedStyle(() => ({
+    opacity: Math.min(1, progress.value * 1.6),
+    transform: [{ scale: from + (1 - from) * progress.value }, { translateY: (1 - progress.value) * 10 }],
+  }));
+  return <Animated.View style={[style, animated]}>{children}</Animated.View>;
 }

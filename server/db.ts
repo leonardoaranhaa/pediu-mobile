@@ -78,6 +78,7 @@ import {
   adminAuditLogs,
   chatMessages,
   coupons,
+  couponRedemptions,
   courierProfiles,
   customerAddresses,
   customerPaymentPreferences,
@@ -160,6 +161,12 @@ import {
 } from "./domain/store-ops";
 import { isTrackingCapturedAtAcceptable } from "./domain/tracking";
 import { isUniqueConstraintError } from "./domain/idempotency";
+import { planOptionSync } from "./domain/option-sync";
+import {
+  COUPON_ALREADY_USED_REASON,
+  couponRedemptionRefusal,
+} from "./domain/coupons";
+import { TRPCError } from "@trpc/server";
 import { PIX_TTL_MS, classifyPendingOrder } from "./pix-lifecycle";
 import {
   calculateCommissionCents,
@@ -721,6 +728,11 @@ export async function createOrderReview(
       ? await getOrderReviewByIdempotencyKey(input.idempotencyKey)
       : undefined;
     if (existing) return { id: existing.id, duplicate: true };
+    if (isUniqueConstraintError(error))
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "Você já avaliou este pedido.",
+      });
     throw error;
   }
 }
@@ -970,6 +982,107 @@ export async function getCouponByCode(
     .where(eq(coupons.code, normalized))
     .limit(1);
   return result[0];
+}
+
+export async function countCouponUsesForUser(
+  couponId: number,
+  userId: number,
+): Promise<number> {
+  const db = await getDb();
+  if (!db) return 0;
+  const rows = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(couponRedemptions)
+    .where(
+      and(
+        eq(couponRedemptions.couponId, couponId),
+        eq(couponRedemptions.userId, userId),
+      ),
+    );
+  return Number(rows[0]?.total ?? 0);
+}
+
+type DbTx = Parameters<
+  Parameters<NonNullable<Awaited<ReturnType<typeof getDb>>>["transaction"]>[0]
+>[0];
+
+/**
+ * Takes one use of the coupon for this order inside the order transaction.
+ * The UPDATE locks the coupon row, so parallel orders queue up here and the
+ * total and per-customer limits cannot be passed by racing.
+ */
+async function redeemCouponInTx(
+  tx: DbTx,
+  code: string,
+  userId: number,
+  orderId: number,
+) {
+  const normalized = code.trim().toUpperCase();
+  const taken = await tx
+    .update(coupons)
+    .set({ usedCount: sql`${coupons.usedCount} + 1` })
+    .where(
+      and(
+        eq(coupons.code, normalized),
+        eq(coupons.active, 1),
+        or(isNull(coupons.ownerUserId), eq(coupons.ownerUserId, userId)),
+        or(
+          isNull(coupons.usageLimit),
+          sql`${coupons.usedCount} < ${coupons.usageLimit}`,
+        ),
+      ),
+    )
+    .returning({
+      id: coupons.id,
+      perUserLimit: coupons.perUserLimit,
+    });
+  const coupon = taken[0];
+  if (!coupon) {
+    const current = (
+      await tx
+        .select({ ownerUserId: coupons.ownerUserId, active: coupons.active, expiresAt: coupons.expiresAt })
+        .from(coupons)
+        .where(eq(coupons.code, normalized))
+        .limit(1)
+    )[0];
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: couponRedemptionRefusal(current, userId),
+    });
+  }
+  if (coupon.perUserLimit != null) {
+    const used = await tx
+      .select({ total: sql<number>`count(*)::int` })
+      .from(couponRedemptions)
+      .where(
+        and(
+          eq(couponRedemptions.couponId, coupon.id),
+          eq(couponRedemptions.userId, userId),
+        ),
+      );
+    if (Number(used[0]?.total ?? 0) >= coupon.perUserLimit)
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: COUPON_ALREADY_USED_REASON,
+      });
+  }
+  await tx
+    .insert(couponRedemptions)
+    .values({ couponId: coupon.id, userId, orderId });
+}
+
+/** Gives the coupon use back when its order is cancelled. */
+async function releaseCouponInTx(tx: DbTx, orderId: number) {
+  const released = await tx
+    .delete(couponRedemptions)
+    .where(eq(couponRedemptions.orderId, orderId))
+    .returning({ couponId: couponRedemptions.couponId });
+  for (const row of released) {
+    await tx
+      .update(coupons)
+      .set({ usedCount: sql`greatest(${coupons.usedCount} - 1, 0)` })
+      .where(eq(coupons.id, row.couponId));
+  }
 }
 
 export async function listAdminCustomers(limit = 50, offset = 0) {
@@ -2157,6 +2270,8 @@ export type MarketplaceProduct = Omit<
   flashEtaMaxMinutes: number;
   storeOpen: boolean;
   nextOpenLabel: string | null;
+  prepMinutes: number;
+  logoData: string | null;
 };
 
 export type MarketplaceSearchInput = {
@@ -2280,6 +2395,8 @@ export async function searchAvailableProducts(
       createdAt: products.createdAt,
       storeName: stores.name,
       deliveryFee: stores.deliveryFee,
+      prepMinutes: stores.prepMinutes,
+      logoData: stores.logoData,
       adId: generatedAds.id,
       adHeadline: generatedAds.headline,
       adDescription: generatedAds.description,
@@ -2345,7 +2462,7 @@ export async function listAvailableProducts(
   return (await searchAvailableProducts({ category, limit: 50 })).items;
 }
 
-export async function listActiveCoupons(limit = 30): Promise<Coupon[]> {
+export async function listActiveCoupons(limit = 30, userId?: number): Promise<Coupon[]> {
   const db = await getDb();
   if (!db) return [];
   return db
@@ -2354,7 +2471,21 @@ export async function listActiveCoupons(limit = 30): Promise<Coupon[]> {
     .where(
       and(
         eq(coupons.active, 1),
+        // Personal coupons (loyalty rewards) are never listed publicly.
+        eq(coupons.isPublic, 1),
+        isNull(coupons.ownerUserId),
         or(isNull(coupons.expiresAt), gt(coupons.expiresAt, new Date())),
+        or(
+          isNull(coupons.usageLimit),
+          sql`${coupons.usedCount} < ${coupons.usageLimit}`,
+        ),
+        // For a signed-in customer, hide coupons they have already used up.
+        userId == null
+          ? undefined
+          : or(
+              isNull(coupons.perUserLimit),
+              sql`(select count(*) from ${couponRedemptions} where ${couponRedemptions.couponId} = ${coupons.id} and ${couponRedemptions.userId} = ${userId}) < ${coupons.perUserLimit}`,
+            ),
       ),
     )
     .orderBy(desc(coupons.createdAt))
@@ -2854,6 +2985,8 @@ export async function createOrderWithPayment(
     await reserveInventory(tx, items);
     const orderResult = await tx.insert(orders).values(input).returning({ id: orders.id });
     const orderId = getInsertId(orderResult);
+    if (input.couponCode)
+      await redeemCouponInTx(tx, input.couponCode, input.customerId, orderId);
     const itemRows = items.map((item) => ({ ...item, orderId }));
     await tx.insert(orderItems).values(itemRows);
     const paymentResult = await tx
@@ -2919,6 +3052,8 @@ export async function createOrderWithFiado(
     await reserveInventory(tx, items);
     const result = await tx.insert(orders).values(input).returning({ id: orders.id });
     const orderId = getInsertId(result);
+    if (input.couponCode)
+      await redeemCouponInTx(tx, input.couponCode, input.customerId, orderId);
     await tx
       .insert(orderItems)
       .values(items.map((item) => ({ ...item, orderId })));
@@ -2994,6 +3129,7 @@ export async function transitionOrderStatus(
       );
     if (getAffectedRows(result) === 1) {
       await adjustInventoryForOrder(tx, orderId, expectedStatus, status);
+      if (status === "Cancelado") await releaseCouponInTx(tx, orderId);
       await tx.insert(deliveryEvents).values({ orderId, eventType: status });
       return { changed: true, status };
     }
@@ -3071,6 +3207,7 @@ export async function expireStaleInventoryReservations(
       if (getAffectedRows(result) !== 1) continue;
 
       await adjustInventoryForOrder(tx, staleOrder.id, "Pendente", "Cancelado");
+      await releaseCouponInTx(tx, staleOrder.id);
       await tx
         .update(payments)
         .set({ status: "cancelled" })
@@ -3979,39 +4116,71 @@ export async function replaceProductOptions(
   groups: Array<{
     name: string;
     required: boolean;
+    minChoices?: number;
+    maxChoices?: number;
     choices: Array<{ name: string; priceDelta: string }>;
   }>,
 ) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.transaction(async (tx) => {
-    const existing = await tx
-      .select({ id: productOptionGroups.id })
+    const storedGroups = await tx
+      .select({ id: productOptionGroups.id, name: productOptionGroups.name })
       .from(productOptionGroups)
-      .where(eq(productOptionGroups.productId, productId));
-    if (existing.length) {
-      await tx
-        .delete(productOptionGroups)
-        .where(eq(productOptionGroups.productId, productId));
-    }
-    for (const group of groups) {
-      const inserted = await tx
-        .insert(productOptionGroups)
-        .values({
-          productId,
+      .where(eq(productOptionGroups.productId, productId))
+      .orderBy(productOptionGroups.id)
+      .for("update");
+    const storedChoices = storedGroups.length
+      ? await tx
+          .select({ id: productOptions.id, groupId: productOptions.groupId, name: productOptions.name })
+          .from(productOptions)
+          .where(inArray(productOptions.groupId, storedGroups.map((group) => group.id)))
+          .orderBy(productOptions.id)
+      : [];
+    // Update in place so carts holding these choice ids keep working.
+    const plan = planOptionSync(
+      storedGroups.map((group) => ({
+        ...group,
+        choices: storedChoices.filter((choice) => choice.groupId === group.id),
+      })),
+      groups.map((group) => {
+        const minChoices = group.minChoices ?? (group.required ? 1 : 0);
+        return {
           name: group.name,
-          required: group.required ? 1 : 0,
-        })
-        .returning({ id: productOptionGroups.id });
-      const groupId = inserted[0]?.id;
-      if (!groupId) continue;
-      if (group.choices.length) {
+          required: minChoices > 0 ? 1 : 0,
+          minChoices,
+          maxChoices: group.maxChoices ?? 1,
+          choices: group.choices,
+        };
+      }),
+    );
+    if (plan.deleteGroupIds.length) {
+      await tx.delete(productOptionGroups).where(inArray(productOptionGroups.id, plan.deleteGroupIds));
+    }
+    for (const change of plan.groups) {
+      let groupId: number | undefined;
+      if (change.kind === "update") {
+        groupId = change.id;
+        await tx.update(productOptionGroups).set(change.fields).where(eq(productOptionGroups.id, change.id));
+        if (change.deleteChoiceIds.length) {
+          await tx.delete(productOptions).where(inArray(productOptions.id, change.deleteChoiceIds));
+        }
+        for (const choice of change.updateChoices) {
+          await tx
+            .update(productOptions)
+            .set({ name: choice.name, priceDelta: choice.priceDelta })
+            .where(eq(productOptions.id, choice.id));
+        }
+      } else {
+        const inserted = await tx
+          .insert(productOptionGroups)
+          .values({ productId, ...change.fields })
+          .returning({ id: productOptionGroups.id });
+        groupId = inserted[0]?.id;
+      }
+      if (groupId && change.insertChoices.length) {
         await tx.insert(productOptions).values(
-          group.choices.map((choice) => ({
-            groupId,
-            name: choice.name,
-            priceDelta: choice.priceDelta,
-          })),
+          change.insertChoices.map((choice) => ({ groupId, name: choice.name, priceDelta: choice.priceDelta })),
         );
       }
     }
@@ -4024,7 +4193,9 @@ export async function listProductOptions(productId: number) {
   const groups = await db
     .select()
     .from(productOptionGroups)
-    .where(eq(productOptionGroups.productId, productId));
+    .where(eq(productOptionGroups.productId, productId))
+    // Updated rows can move on disk; keep the order the merchant created them in.
+    .orderBy(productOptionGroups.id);
   if (!groups.length) return [];
   const choices = await db
     .select()
@@ -4034,7 +4205,8 @@ export async function listProductOptions(productId: number) {
         productOptions.groupId,
         groups.map((group) => group.id),
       ),
-    );
+    )
+    .orderBy(productOptions.id);
   return groups.map((group) => ({
     ...group,
     choices: choices.filter((choice) => choice.groupId === group.id),
@@ -5074,10 +5246,13 @@ export async function applyPaymentWebhook(input: {
           .where(eq(webhookEvents.id, event.id));
         throw new Error("Payment webhook amount mismatch");
       }
-      const refundCancelledOrder =
-        input.status === "paid" && order.status === "Cancelado";
+      // Mercado Pago sends several notifications for one payment (created,
+      // updated, retries), each with its own request id. Only the first one
+      // that moves the payment to "paid" may alert the store or refund.
+      const becamePaid = input.status === "paid" && payment.status !== "paid";
+      const refundCancelledOrder = becamePaid && order.status === "Cancelado";
       const releaseToStore =
-        input.status === "paid" &&
+        becamePaid &&
         order.status === "Pendente" &&
         payment.method === "pix";
       if (!canTransitionPayment(payment.status, input.status)) {
@@ -5126,7 +5301,7 @@ export async function applyPaymentWebhook(input: {
           .set({ updatedAt: new Date() })
           .where(eq(orders.id, order.id));
       }
-      if (input.status === "paid" && !refundCancelledOrder) {
+      if (input.status === "paid" && order.status !== "Cancelado") {
         const providerTransactionId =
           input.transactionId ?? payment.transactionId ?? null;
         const transactionIdempotencyKey = `webhook:${input.provider}:${input.providerEventId}`;
@@ -5249,7 +5424,7 @@ export async function applyPaymentWebhook(input: {
       return {
         paymentId: payment.id,
         status: input.status,
-        duplicate: false,
+        duplicate: payment.status === input.status,
         releaseToStore,
         refundCancelledOrder,
         orderId: order.id,
@@ -6249,6 +6424,9 @@ export async function redeemLoyaltyPoints(
         maxDiscount: plan.creditAmount,
         active: 1,
         expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60_000),
+        ownerUserId: userId,
+        isPublic: 0,
+        usageLimit: 1,
       });
 
       const newPoints = account.points - plan.pointsSpent;
