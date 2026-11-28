@@ -161,6 +161,7 @@ import {
 } from "./domain/store-ops";
 import { isTrackingCapturedAtAcceptable } from "./domain/tracking";
 import { isUniqueConstraintError } from "./domain/idempotency";
+import { planOptionSync } from "./domain/option-sync";
 import {
   COUPON_ALREADY_USED_REASON,
   COUPON_EXHAUSTED_REASON,
@@ -4127,35 +4128,63 @@ export async function replaceProductOptions(
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.transaction(async (tx) => {
-    const existing = await tx
-      .select({ id: productOptionGroups.id })
+    const storedGroups = await tx
+      .select({ id: productOptionGroups.id, name: productOptionGroups.name })
       .from(productOptionGroups)
-      .where(eq(productOptionGroups.productId, productId));
-    if (existing.length) {
-      await tx
-        .delete(productOptionGroups)
-        .where(eq(productOptionGroups.productId, productId));
-    }
-    for (const group of groups) {
-      const inserted = await tx
-        .insert(productOptionGroups)
-        .values({
-          productId,
+      .where(eq(productOptionGroups.productId, productId))
+      .orderBy(productOptionGroups.id)
+      .for("update");
+    const storedChoices = storedGroups.length
+      ? await tx
+          .select({ id: productOptions.id, groupId: productOptions.groupId, name: productOptions.name })
+          .from(productOptions)
+          .where(inArray(productOptions.groupId, storedGroups.map((group) => group.id)))
+          .orderBy(productOptions.id)
+      : [];
+    // Update in place so carts holding these choice ids keep working.
+    const plan = planOptionSync(
+      storedGroups.map((group) => ({
+        ...group,
+        choices: storedChoices.filter((choice) => choice.groupId === group.id),
+      })),
+      groups.map((group) => {
+        const minChoices = group.minChoices ?? (group.required ? 1 : 0);
+        return {
           name: group.name,
-          required: (group.minChoices ?? (group.required ? 1 : 0)) > 0 ? 1 : 0,
-          minChoices: group.minChoices ?? (group.required ? 1 : 0),
+          required: minChoices > 0 ? 1 : 0,
+          minChoices,
           maxChoices: group.maxChoices ?? 1,
-        })
-        .returning({ id: productOptionGroups.id });
-      const groupId = inserted[0]?.id;
-      if (!groupId) continue;
-      if (group.choices.length) {
+          choices: group.choices,
+        };
+      }),
+    );
+    if (plan.deleteGroupIds.length) {
+      await tx.delete(productOptionGroups).where(inArray(productOptionGroups.id, plan.deleteGroupIds));
+    }
+    for (const change of plan.groups) {
+      let groupId: number | undefined;
+      if (change.kind === "update") {
+        groupId = change.id;
+        await tx.update(productOptionGroups).set(change.fields).where(eq(productOptionGroups.id, change.id));
+        if (change.deleteChoiceIds.length) {
+          await tx.delete(productOptions).where(inArray(productOptions.id, change.deleteChoiceIds));
+        }
+        for (const choice of change.updateChoices) {
+          await tx
+            .update(productOptions)
+            .set({ name: choice.name, priceDelta: choice.priceDelta })
+            .where(eq(productOptions.id, choice.id));
+        }
+      } else {
+        const inserted = await tx
+          .insert(productOptionGroups)
+          .values({ productId, ...change.fields })
+          .returning({ id: productOptionGroups.id });
+        groupId = inserted[0]?.id;
+      }
+      if (groupId && change.insertChoices.length) {
         await tx.insert(productOptions).values(
-          group.choices.map((choice) => ({
-            groupId,
-            name: choice.name,
-            priceDelta: choice.priceDelta,
-          })),
+          change.insertChoices.map((choice) => ({ groupId, name: choice.name, priceDelta: choice.priceDelta })),
         );
       }
     }
@@ -4168,7 +4197,9 @@ export async function listProductOptions(productId: number) {
   const groups = await db
     .select()
     .from(productOptionGroups)
-    .where(eq(productOptionGroups.productId, productId));
+    .where(eq(productOptionGroups.productId, productId))
+    // Updated rows can move on disk; keep the order the merchant created them in.
+    .orderBy(productOptionGroups.id);
   if (!groups.length) return [];
   const choices = await db
     .select()
@@ -4178,7 +4209,8 @@ export async function listProductOptions(productId: number) {
         productOptions.groupId,
         groups.map((group) => group.id),
       ),
-    );
+    )
+    .orderBy(productOptions.id);
   return groups.map((group) => ({
     ...group,
     choices: choices.filter((choice) => choice.groupId === group.id),
