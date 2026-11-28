@@ -1,12 +1,11 @@
 /**
  * Loads .env without overriding variables already set in the process.
+ *
+ * CommonJS on purpose: app.config.js requires it, and every Expo config reader
+ * (local CLI and the EAS build worker) loads plain CommonJS the same way.
  */
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const fs = require("fs");
+const path = require("path");
 
 const profile = process.env.EAS_BUILD_PROFILE?.trim();
 const envPaths = [

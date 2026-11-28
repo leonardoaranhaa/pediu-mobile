@@ -106,7 +106,7 @@ describe("guest browsing and role signup", () => {
   });
 
   it("ships Android version code 12 and lets EAS own the remote counter", () => {
-    const config = readFileSync("app.config.ts", "utf8");
+    const config = readFileSync("app.config.js", "utf8");
     const eas = JSON.parse(readFileSync("eas.json", "utf8")) as {
       cli: { appVersionSource: string };
       build: { preview: { autoIncrement: boolean } };

@@ -1,13 +1,16 @@
+// @ts-check
+// Plain CommonJS on purpose. The EAS build worker could not read the previous
+// TypeScript version of this file (a type-only line broke its loader), so keep
+// it free of anything a config reader would have to transpile.
+
 // Load environment variables with proper priority (system > .env)
-import "./scripts/load-env.js";
-import type { ExpoConfig } from "expo/config";
-import { assertProductionApiBaseUrl } from "./scripts/production-build-config.js";
+require("./scripts/load-env.js");
+const { assertProductionApiBaseUrl } = require("./scripts/production-build-config.js");
 
 assertProductionApiBaseUrl(process.env);
 
-// Expo evaluates app.config.ts through a CommonJS loader that cannot resolve
-// extensionless imports of TypeScript files. Keep this build-time value local;
-// the runtime OAuth client uses the shared constant in constants/oauth-scheme.ts.
+// Keep this build-time value local; the runtime OAuth client uses the shared
+// constant in constants/oauth-scheme.ts.
 const PEDIU_OAUTH_SCHEME = "pediupediu";
 
 const rawBundleId = "space.manus.pediu.mobile";
@@ -17,7 +20,8 @@ const bundleId = rawBundleId
   .replace(/\.+/g, ".")
   .replace(/^\.+|\.+$/g, "")
   .toLowerCase();
-const config: ExpoConfig = {
+/** @type {import("expo/config").ExpoConfig} */
+const config = {
   name: "Pediu",
   slug: "pediu-mobile",
   owner: "leonardoaranhaas-organization",
@@ -129,4 +133,4 @@ const config: ExpoConfig = {
   },
 };
 
-export default config;
+module.exports = config;
