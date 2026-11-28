@@ -20,7 +20,7 @@ const bundleId = rawBundleId
 const config: ExpoConfig = {
   name: "Pediu",
   slug: "pediu-mobile",
-  owner: "canuc-avais-organization",
+  owner: "leonardoaranhaas-organization",
   version: "1.0.0",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
@@ -125,7 +125,7 @@ const config: ExpoConfig = {
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
   extra: {
-    eas: { projectId: "b48a8601-ffae-43b9-9fc4-d0d027f932cd" },
+    eas: { projectId: "280ffbf5-4501-4d66-884f-413eaf03af0e" },
   },
 };
 
