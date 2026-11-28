@@ -26,11 +26,11 @@ Atualizado em 28/11/2026.
 
 ## Em andamento
 
-- Semana 2, reduzida para deixar uma loja real pronta. A loja "Cê decide" já existe, com o produto Lasanha, mas o ponto no mapa está errado (caiu no meio do Brasil). O lote 1 corrige o mapa, o aviso de loja em análise, a saída da conta, a foto do produto, a lentidão de entrar e a página da loja (cabeçalho e lista de produtos). Isso ainda não está no APK instalado.
+- Semana 2, reduzida para deixar uma loja real pronta. A loja "Cê decide" já existe, com o produto Lasanha, mas o ponto no mapa está errado (caiu no meio do Brasil). O lote 1 corrige o mapa, o aviso de loja em análise, a saída da conta, a foto do produto, a lentidão de entrar e a página da loja (cabeçalho e lista de produtos). Isso já está no preview 16.
 
-## Próximo preview (build 18): pronto para gerar
+## Preview 16: no ar desde 28/11/2026
 
-O PR #14 está pronto. Ele traz a primeira impressão nova e as correções do diagnóstico de QA:
+O PR #14 entrou no `main`. Ele traz a primeira impressão nova e as correções do diagnóstico de QA:
 
 - Abertura: splash vermelho, onboarding ilustrado com passo de localização, mascote mais vivo e tour guiado na home.
 - Cupons com limite de uso e por cliente. O cupom do Clube só vale para quem o resgatou.
@@ -39,17 +39,17 @@ O PR #14 está pronto. Ele traz a primeira impressão nova e as correções do d
 - Os erros chegam com mensagem clara.
 - Editar um produto não quebra mais a sacola de quem já tinha o item.
 
-**Ordem para publicar.** O app fala com o servidor de produção, então a ordem importa:
+**O que foi publicado em 28/11:**
 
-1. Rodar a migration `0011` no Supabase, no seu computador: `DATABASE_URL='postgresql://...' pnpm exec drizzle-kit migrate`. Precisa de Postgres 15 ou mais novo.
-2. Fazer o merge do PR #14 no `main`. A Render publica o servidor novo sozinha.
-3. Gerar o preview: `pnpm build:preview` (APK pelo EAS, perfil `preview`). O número sobe sozinho para 18. A URL da API vem do ambiente `preview` do EAS, a mesma do build 17.
+1. A migration `0011` foi aplicada no Supabase de produção (veja "Migration nova em produção" em `docs/HOSPEDAGEM.md`).
+2. O PR #14 entrou no `main`. A Render passou a publicar o `main`; antes publicava uma branch antiga. O servidor novo está no ar.
+3. O APK de preview foi gerado pelo EAS no projeto `@leonardoaranhaas-organization/pediu-mobile`. O número do build é 16: o projeto EAS é novo e a contagem recomeçou nele.
 
-A migration vem antes porque o servidor novo lê as colunas novas de cupom e de adicionais. Rodar a migration com o servidor antigo no ar não quebra nada.
+**Ainda falta para o push:** enviar a chave de conta de serviço do Firebase (FCM V1) nas credenciais do EAS. Sem ela, o celular não recebe notificação. Não precisa gerar outro APK depois. O passo a passo está em `docs/HOSPEDAGEM.md`.
 
 **Roteiro de teste no celular (cerca de 10 minutos):**
 
-- [ ] Instalar por cima da versão atual. Ver o splash vermelho, as 4 histórias do onboarding e o passo "Onde você quer receber?".
+- [ ] Instalar o APK. Se o celular tiver o v12 ou outro APK anterior ao build 14, desinstale antes: a assinatura mudou com o projeto EAS novo. Por cima dos builds 14 ou 15, instala normal. Ver o splash vermelho, as 4 histórias do onboarding e o passo "Onde você quer receber?".
 - [ ] Permitir a localização e conferir se o endereço aparece na home.
 - [ ] Fazer o tour da home até "Vamos pedir!". O escurecimento deve cobrir até a barra de navegação do Android.
 - [ ] Com o TalkBack ligado, o onboarding deve ler só o título e o texto de cada tela.
@@ -60,12 +60,13 @@ A migration vem antes porque o servidor novo lê as colunas novas de cupom e de 
 
 ## Bloqueios
 
-1. O APK instalado ainda é o v12. O atalho Entregadores, o mapa com CEP e o restante do lote 1 só entram numa compilação nova.
+1. O APK instalado ainda é o v12 até alguém instalar o preview 16. O atalho Entregadores, o mapa com CEP e o restante do lote 1 já estão no preview 16.
 2. A loja real "Cê decide" precisa ser marcada de novo em Ajustes, com CEP, número e o pino na porta. Este passe não altera o banco de produção.
 3. A Semana 1 (02 a 08/11) fechou sem o pedido real pago no PIX. Nenhum PIX de produção foi pago.
 4. O dinheiro do PIX cai na conta Mercado Pago do Pediu. O repasse para a loja ainda não é automático. Na beta, ele vai ser feito à mão. Este passe não cria repasse automático.
 5. Faltam testes em celular de verdade: navegação por gestos e letra grande.
-6. Pequenos: frases em inglês nas telas de administração e a tela de abertura (splash).
+6. Pequenos: frases em inglês nas telas de administração.
+7. Push no Android depende da chave FCM V1 no EAS (item acima).
 
 ## Próxima entrega: Semana 1 (02/11 a 08/11/2026)
 

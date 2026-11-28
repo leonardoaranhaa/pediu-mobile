@@ -7,7 +7,7 @@ O ambiente antigo chamado WebDev era só o computador de testes em que o aplicat
 ## O que sobe onde
 
 - **Banco:** Supabase, plano Free. É Postgres. O login do Supabase (e-mail, Google) não é o login do Pediu.
-- **Programa do servidor:** Render, plano Free, **uma** instância, região Virginia. Node.js 20. A construção é `pnpm install --frozen-lockfile && pnpm build` e a partida é `pnpm start`.
+- **Programa do servidor:** Render, plano Free, **uma** instância, região Oregon. Node.js 20. A construção é `pnpm install --frozen-lockfile && pnpm build` e a partida é `pnpm start`.
 - **Login:** e-mail e senha criados no próprio Pediu. Não há mais conta da Manus.
 - **Avisos no celular:** o servidor fala com o serviço da Expo. Não há outro programa.
 - **Tarefas de fundo:** avisos, reserva de estoque, ofertas de entrega e limpeza de limite rodam dentro desse mesmo processo.
@@ -65,12 +65,32 @@ DATABASE_URL='postgresql://...' pnpm exec drizzle-kit migrate
 
 Se a migration falhar na porta 6543, cole a URI direta (porta 5432) em `DIRECT_URL` e rode o comando de novo. O aplicativo pode continuar com a URI do pooler em `DATABASE_URL`.
 
+### Migration nova em produção
+
+Toda migration nova vai para o banco **antes** do merge no `main`. O servidor novo lê as colunas novas, e a Render publica o `main` sozinha. Rodar a migration com o servidor antigo no ar não quebra nada.
+
+Para ver o que já foi aplicado, rode no SQL Editor do Supabase:
+
+```sql
+select id, created_at from drizzle.__drizzle_migrations order by created_at;
+```
+
+Cada linha corresponde a uma entrada de `drizzle/meta/_journal.json`, na ordem. O `created_at` é o campo `when` da entrada. Se a última linha for a última entrada do journal, não há nada pendente.
+
+Em 28/11/2026 a `0011` foi aplicada pela Management API do Supabase, porque a conexão direta não abre a partir do ambiente de nuvem do Claude Code. O SQL do arquivo e o registro em `drizzle.__drizzle_migrations` (hash sha256 do arquivo e o `when` do journal) foram numa transação só. No seu computador, o caminho normal continua sendo o `drizzle-kit migrate` acima.
+
+### Ferramentas do Supabase no repositório
+
+- **CLI:** `pnpm exec supabase --help`. A versão fica fixada no `package.json`. Para falar com o projeto, use um token de acesso com escopo (Dashboard → Account → Access Tokens), restrito ao projeto e só com as permissões necessárias. Passe o token em `SUPABASE_ACCESS_TOKEN`; não use o login pelo navegador, que cria um token com acesso total à conta.
+- **MCP para o Claude Code:** o `.mcp.json` já tem o servidor `supabase` do projeto. Cada pessoa autentica uma vez: num terminal comum, `claude /mcp` → `supabase` → Authenticate.
+- **Skills:** `.claude/skills/supabase` e `.claude/skills/supabase-postgres-best-practices`, com a versão registrada em `skills-lock.json`.
+
 As tabelas públicas ficam com a trava do Postgres ligada (row level security) e sem regra de acesso. O servidor entra como dono do banco (`postgres`) e continua lendo e gravando. As chaves `anon` e `authenticated` do Supabase não enxergam essas tabelas. Não desligue essa trava e não crie política para essas chaves. Tabela nova no schema precisa da mesma trava (`.enableRLS()`), senão o teste do repositório falha.
 
 ## Passo a passo: Render
 
 1. Envie este repositório para o GitHub, se ainda não estiver.
-2. Na Render, **New → Blueprint** e aponte para o repositório. O arquivo `render.yaml` descreve o serviço `pediu-api` no plano free.
+2. Na Render, **New → Blueprint** e aponte para o repositório. O arquivo `render.yaml` descreve o serviço `pediu-mobile` no plano free. O serviço que está no ar foi criado pelo painel, não pelo Blueprint. Ele publica a branch `main` a cada commit. Até 28/11/2026 ele publicava uma branch antiga, e por isso o merge do PR #14 não subiu sozinho. Se em **Settings → Build & Deploy → Branch** aparecer outro nome, troque para `main`.
 3. Preencha no painel o que ficou em branco. A lista está em `.env.example`. O mínimo:
    - `DATABASE_URL` com a URI do Supabase
    - `JWT_SECRET` (frase longa e aleatória)
