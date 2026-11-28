@@ -1,6 +1,6 @@
 # Pediu · Status do projeto
 
-Atualizado em 21/11/2026.
+Atualizado em 28/11/2026.
 
 ## Desafio 90 dias
 
@@ -27,6 +27,36 @@ Atualizado em 21/11/2026.
 ## Em andamento
 
 - Semana 2, reduzida para deixar uma loja real pronta. A loja "Cê decide" já existe, com o produto Lasanha, mas o ponto no mapa está errado (caiu no meio do Brasil). O lote 1 corrige o mapa, o aviso de loja em análise, a saída da conta, a foto do produto, a lentidão de entrar e a página da loja (cabeçalho e lista de produtos). Isso ainda não está no APK instalado.
+
+## Próximo preview (build 18): pronto para gerar
+
+O PR #14 está pronto. Ele traz a primeira impressão nova e as correções do diagnóstico de QA:
+
+- Abertura: splash vermelho, onboarding ilustrado com passo de localização, mascote mais vivo e tour guiado na home.
+- Cupons com limite de uso e por cliente. O cupom do Clube só vale para quem o resgatou.
+- Adicionais com mínimo e máximo, sem nada pré-marcado.
+- A busca da home filtra o que foi digitado.
+- Os erros chegam com mensagem clara.
+- Editar um produto não quebra mais a sacola de quem já tinha o item.
+
+**Ordem para publicar.** O app fala com o servidor de produção, então a ordem importa:
+
+1. Rodar a migration `0011` no Supabase, no seu computador: `DATABASE_URL='postgresql://...' pnpm exec drizzle-kit migrate`. Precisa de Postgres 15 ou mais novo.
+2. Fazer o merge do PR #14 no `main`. A Render publica o servidor novo sozinha.
+3. Gerar o preview: `pnpm build:preview` (APK pelo EAS, perfil `preview`). O número sobe sozinho para 18. A URL da API vem do ambiente `preview` do EAS, a mesma do build 17.
+
+A migration vem antes porque o servidor novo lê as colunas novas de cupom e de adicionais. Rodar a migration com o servidor antigo no ar não quebra nada.
+
+**Roteiro de teste no celular (cerca de 10 minutos):**
+
+- [ ] Instalar por cima da versão atual. Ver o splash vermelho, as 4 histórias do onboarding e o passo "Onde você quer receber?".
+- [ ] Permitir a localização e conferir se o endereço aparece na home.
+- [ ] Fazer o tour da home até "Vamos pedir!". O escurecimento deve cobrir até a barra de navegação do Android.
+- [ ] Com o TalkBack ligado, o onboarding deve ler só o título e o texto de cada tela.
+- [ ] Num produto com adicionais: a escolha obrigatória começa vazia e os adicionais param no máximo.
+- [ ] Usar um cupom de uso único: a segunda vez é recusada, e cancelar o pedido devolve o uso.
+- [ ] Como lojista, editar um produto que já está numa sacola. O pedido dessa sacola deve fechar normalmente.
+- [ ] Em Ajuda, tocar em "Ver o tour do app de novo".
 
 ## Bloqueios
 
