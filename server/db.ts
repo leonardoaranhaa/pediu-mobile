@@ -164,8 +164,7 @@ import { isUniqueConstraintError } from "./domain/idempotency";
 import { planOptionSync } from "./domain/option-sync";
 import {
   COUPON_ALREADY_USED_REASON,
-  COUPON_EXHAUSTED_REASON,
-  COUPON_NOT_YOURS_REASON,
+  couponRedemptionRefusal,
 } from "./domain/coupons";
 import { TRPCError } from "@trpc/server";
 import { PIX_TTL_MS, classifyPendingOrder } from "./pix-lifecycle";
@@ -1041,17 +1040,14 @@ async function redeemCouponInTx(
   if (!coupon) {
     const current = (
       await tx
-        .select({ ownerUserId: coupons.ownerUserId })
+        .select({ ownerUserId: coupons.ownerUserId, active: coupons.active, expiresAt: coupons.expiresAt })
         .from(coupons)
         .where(eq(coupons.code, normalized))
         .limit(1)
     )[0];
     throw new TRPCError({
       code: "CONFLICT",
-      message:
-        current?.ownerUserId != null && current.ownerUserId !== userId
-          ? COUPON_NOT_YOURS_REASON
-          : COUPON_EXHAUSTED_REASON,
+      message: couponRedemptionRefusal(current, userId),
     });
   }
   if (coupon.perUserLimit != null) {

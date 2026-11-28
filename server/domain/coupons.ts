@@ -60,3 +60,21 @@ export function couponUsageRejection(
   if (coupon.perUserLimit != null && userUses >= coupon.perUserLimit) return COUPON_ALREADY_USED_REASON;
   return null;
 }
+
+export const COUPON_INVALID_REASON = "Cupom inválido, inativo ou expirado";
+
+/**
+ * Why a coupon could not be taken for an order after it passed the quote
+ * (it changed in between): gone or switched off, someone else's, or used up.
+ */
+export function couponRedemptionRefusal(
+  coupon: { ownerUserId: number | null; active: number; expiresAt: Date | null } | undefined,
+  userId: number,
+  now = Date.now(),
+): string {
+  if (!coupon || coupon.active !== 1 || (coupon.expiresAt && coupon.expiresAt.getTime() <= now)) {
+    return COUPON_INVALID_REASON;
+  }
+  if (coupon.ownerUserId != null && coupon.ownerUserId !== userId) return COUPON_NOT_YOURS_REASON;
+  return COUPON_EXHAUSTED_REASON;
+}
