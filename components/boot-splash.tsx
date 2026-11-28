@@ -28,7 +28,16 @@ const EXIT_MS = 600;
  * web splash from `app/+html.tsx` is removed at the same moment, so there is never a
  * blank frame between them.
  */
-export function BootSplash({ ready, canvas }: { ready: boolean; canvas: string }) {
+export function BootSplash({
+  ready,
+  canvas,
+  quick = false,
+}: {
+  ready: boolean;
+  canvas: string;
+  /** Returning users: same reveal at a little over half the length. */
+  quick?: boolean;
+}) {
   const reducedMotion = useReducedMotion();
   const { width, height } = useWindowDimensions();
   const [gone, setGone] = useState(false);
@@ -56,17 +65,18 @@ export function BootSplash({ ready, canvas }: { ready: boolean; canvas: string }
       return () => clearTimeout(timer);
     }
     const ease = Easing.out(Easing.cubic);
+    const t = (ms: number) => Math.round(ms * (quick ? 0.55 : 1));
     logoScale.value = withSequence(
-      withTiming(1.06, { duration: 180, easing: ease }),
-      withDelay(80, withTiming(0.86, { duration: 200, easing: Easing.in(Easing.cubic) })),
+      withTiming(1.06, { duration: t(180), easing: ease }),
+      withDelay(t(80), withTiming(0.86, { duration: t(200), easing: Easing.in(Easing.cubic) })),
     );
-    reveal.value = withDelay(100, withTiming(1, { duration: 320, easing: ease }));
-    redLogo.value = withDelay(70, withTiming(1, { duration: 120 }));
-    logoOpacity.value = withDelay(280, withTiming(0, { duration: 180 }));
-    overlayOpacity.value = withDelay(440, withTiming(0, { duration: 140 }));
-    const timer = setTimeout(() => setGone(true), EXIT_MS + 40);
+    reveal.value = withDelay(t(100), withTiming(1, { duration: t(320), easing: ease }));
+    redLogo.value = withDelay(t(70), withTiming(1, { duration: t(120) }));
+    logoOpacity.value = withDelay(t(280), withTiming(0, { duration: t(180) }));
+    overlayOpacity.value = withDelay(t(440), withTiming(0, { duration: t(140) }));
+    const timer = setTimeout(() => setGone(true), t(EXIT_MS) + 40);
     return () => clearTimeout(timer);
-  }, [logoOpacity, logoScale, overlayOpacity, ready, redLogo, reducedMotion, reveal]);
+  }, [logoOpacity, logoScale, overlayOpacity, quick, ready, redLogo, reducedMotion, reveal]);
 
   // Circle big enough to cover the screen corners from the centre.
   const diameter = Math.ceil(Math.hypot(width || 390, height || 844)) + 8;

@@ -74,7 +74,7 @@ function MascotNavigationBridge() {
   return null;
 }
 
-function OnboardingGate({ onSettled }: { onSettled: () => void }) {
+function OnboardingGate({ onSettled }: { onSettled: (returning: boolean) => void }) {
   const pathname = usePathname();
   const [hydrated, setHydrated] = useState(false);
   const [completed, setCompleted] = useState(false);
@@ -123,8 +123,8 @@ function OnboardingGate({ onSettled }: { onSettled: () => void }) {
     });
   // The boot splash stays until we know which first screen to show.
   useEffect(() => {
-    if (!cover) onSettled();
-  }, [cover, onSettled]);
+    if (!cover) onSettled(completed);
+  }, [completed, cover, onSettled]);
   if (!cover) return null;
   return (
     <View
@@ -142,9 +142,9 @@ function OnboardingGate({ onSettled }: { onSettled: () => void }) {
   );
 }
 
-function BootSplashHost({ ready }: { ready: boolean }) {
+function BootSplashHost({ ready, quick }: { ready: boolean; quick: boolean }) {
   const { theme } = useAppPreferences();
-  return <BootSplash ready={ready} canvas={theme.canvas} />;
+  return <BootSplash ready={ready} quick={quick} canvas={theme.canvas} />;
 }
 
 export default function RootLayout() {
@@ -157,7 +157,12 @@ export default function RootLayout() {
 
   const [insets, setInsets] = useState<EdgeInsets>(initialInsets);
   const [bootSettled, setBootSettled] = useState(false);
-  const settleBoot = useCallback(() => setBootSettled(true), []);
+  const [bootQuick, setBootQuick] = useState(false);
+  // People who already know the app get a shorter hand-off from the splash.
+  const settleBoot = useCallback((returning: boolean) => {
+    setBootQuick(returning);
+    setBootSettled(true);
+  }, []);
   const [frame, setFrame] = useState<Rect>(initialFrame);
 
   // Initialize Manus runtime for cookie injection from parent container
@@ -228,7 +233,7 @@ export default function RootLayout() {
               </Stack>
             </CartProvider>
             <OnboardingGate onSettled={settleBoot} />
-            <BootSplashHost ready={bootSettled} />
+            <BootSplashHost ready={bootSettled} quick={bootQuick} />
           </AppPreferencesProvider>
           </AuthProvider>
         </QueryClientProvider>
