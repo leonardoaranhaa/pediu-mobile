@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { publicError } from "../server/_core/public-error";
 import { FRIENDLY_FAILURE } from "../lib/user-message";
 
@@ -32,5 +33,20 @@ describe("public error mapping", () => {
     const mapped = publicError(new TRPCError({ code: "NOT_FOUND", message: "Pedido não encontrado" }));
     expect(mapped.code).toBe("NOT_FOUND");
     expect(mapped.message).toBe("Pedido não encontrado");
+  });
+
+  it("shows a validation rule we wrote, and hides the schema dump otherwise", () => {
+    const schema = z
+      .object({ min: z.number(), choices: z.array(z.string()) })
+      .superRefine((value, ctx) => {
+        if (value.min > value.choices.length)
+          ctx.addIssue({ code: "custom", message: "Adicionais: o mínimo (9) passa do número de opções." });
+      });
+    const custom = schema.safeParse({ min: 9, choices: ["Bacon"] });
+    const typed = schema.safeParse({ min: "nove", choices: [] });
+    const asTrpc = (parsed: { error?: unknown }) =>
+      new TRPCError({ code: "BAD_REQUEST", message: JSON.stringify(parsed.error), cause: parsed.error });
+    expect(publicError(asTrpc(custom)).message).toBe("Adicionais: o mínimo (9) passa do número de opções.");
+    expect(publicError(asTrpc(typed)).message).toBe("Confira os dados e tente de novo.");
   });
 });

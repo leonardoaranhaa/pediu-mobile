@@ -28,6 +28,16 @@ function looksLikeDatabaseError(error: unknown) {
  * - A unique-key violation means someone else got there first: 409.
  * - Anything else (driver, SQL, crashes) becomes a generic 500 with no internals.
  */
+/**
+ * Input validation fails with the schema's list of issues. Rules we wrote in
+ * Portuguese (zod "custom" issues) are clear enough to show as they are.
+ */
+function customValidationMessage(error: TRPCError) {
+  if (error.code !== "BAD_REQUEST") return undefined;
+  const cause = error.cause as { issues?: { code?: string; message?: string }[] } | undefined;
+  return cause?.issues?.find((issue) => issue.code === "custom" && issue.message)?.message;
+}
+
 export function publicError(error: unknown) {
   const original =
     error instanceof TRPCError && error.code === "INTERNAL_SERVER_ERROR" && error.cause
@@ -37,7 +47,7 @@ export function publicError(error: unknown) {
   if (original instanceof TRPCError) {
     return new TRPCError({
       code: original.code,
-      message: friendlyUserMessage(original.message),
+      message: customValidationMessage(original) ?? friendlyUserMessage(original.message),
     });
   }
   if (isUniqueConstraintError(original)) {
