@@ -5,6 +5,7 @@
 
 // Load environment variables with proper priority (system > .env)
 require("./scripts/load-env.js");
+const fs = require("fs");
 const { assertProductionApiBaseUrl } = require("./scripts/production-build-config.js");
 
 assertProductionApiBaseUrl(process.env);
@@ -14,6 +15,14 @@ assertProductionApiBaseUrl(process.env);
 const PEDIU_OAUTH_SCHEME = "pediupediu";
 
 const rawBundleId = "space.manus.pediu.mobile";
+// Firebase (FCM HTTP v1) config for Android push. On EAS it comes from the
+// GOOGLE_SERVICES_JSON file variable of the build environment; locally, from a
+// google-services.json next to this file (git-ignored). Without either, the app
+// still builds and simply cannot receive push on Android.
+const googleServicesFile =
+  process.env.GOOGLE_SERVICES_JSON ||
+  (fs.existsSync("./google-services.json") ? "./google-services.json" : undefined);
+
 const bundleId = rawBundleId
   .replace(/[-_]/g, ".")
   .replace(/[^a-zA-Z0-9.]/g, "")
@@ -37,6 +46,7 @@ const config = {
     infoPlist: { ITSAppUsesNonExemptEncryption: false },
   },
   android: {
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
       backgroundColor: "#E20D2A",
       foregroundImage: "./assets/images/android-icon-foreground.png",

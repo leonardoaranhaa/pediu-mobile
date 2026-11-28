@@ -110,3 +110,12 @@ Antes de gerar um aplicativo de loja, cadastre a mesma `EXPO_PUBLIC_API_BASE_URL
 O APK de teste que já está no celular foi gerado com o número de versão 1. O arquivo `app.config.ts` agora declara `android.versionCode` 2, e o perfil `preview` do `eas.json` sobe esse número sozinho (`autoIncrement`), usando a numeração remota da Expo (`appVersionSource`). Assim o próximo APK instala por cima do que já está no celular. Sem um número maior, o Android recusa a instalação.
 
 Sem a URL https pública, o APK abre, mas não consegue criar conta nem entrar.
+
+## Notificações push no Android (Firebase FCM v1)
+
+O servidor manda push pelo serviço do Expo (`exp.host`), que entrega no Android pelo Firebase Cloud Messaging. A API antiga do FCM (Legacy, com "chave do servidor") foi desligada pelo Google; o que vale agora é o FCM HTTP v1, com uma chave de conta de serviço. São duas peças, as duas no projeto `@leonardoaranhaas-organization/pediu-mobile` do Expo:
+
+1. **`google-services.json` (vai dentro do app).** No console do Firebase, crie ou abra um projeto, adicione um app Android com o pacote `space.manus.pediu.mobile` e baixe o `google-services.json`. No site da Expo, em Environment variables, crie `GOOGLE_SERVICES_JSON` do tipo **File**, nos ambientes `preview` e `production`, e envie o arquivo. O `app.config.js` usa essa variável no build. O arquivo não entra no Git.
+2. **Chave da conta de serviço (fica no EAS).** No Firebase, em Configurações do projeto > Contas de serviço, gere uma nova chave privada (JSON). No site da Expo, em Credentials > Android > `space.manus.pediu.mobile`, envie a chave em **FCM V1 service account key**.
+
+Depois disso, gere um build novo. Builds sem as duas peças abrem normalmente, mas não recebem push no Android.
