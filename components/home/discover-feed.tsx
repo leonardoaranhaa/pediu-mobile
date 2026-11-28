@@ -230,7 +230,11 @@ export function DiscoverFeed({
   const mascotRef = useCoachTarget("home.mascot");
   const bannersRef = useCoachTarget("home.banners");
   const coupons = trpc.pediu.coupons.available.useQuery(undefined, { staleTime: 5 * 60_000 });
-  const coupon = coupons.data?.[0];
+  // Personal loyalty coupons (CLUBE…) are never advertised. The server already hides
+  // them; this also holds while an older server is still answering the app.
+  const coupon = coupons.data?.find(
+    (item) => item.isPublic !== 0 && item.ownerUserId == null && !/^CLUBE/i.test(item.code),
+  );
   const fast = hasFast || products.some((item) => item.flash);
   const active = CATEGORIES.find((item) => item.query === activeCategory);
 
