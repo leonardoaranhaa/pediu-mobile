@@ -221,3 +221,31 @@ export function PediuPulse({
     <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>
   );
 }
+
+/**
+ * Pops an element in with a small overshoot (illustrations, tooltips).
+ * Remount it to play again; reduced motion shows it at once.
+ */
+export function Pop({
+  delay = 0,
+  from = 0.6,
+  style,
+  children,
+}: {
+  delay?: number;
+  from?: number;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const reduced = useReducedMotion();
+  const progress = useSharedValue(reduced ? 1 : 0);
+  useEffect(() => {
+    if (reduced) return;
+    progress.value = withDelay(delay, withTiming(1, { duration: 420, easing: Easing.out(Easing.back(1.6)) }));
+  }, [delay, progress, reduced]);
+  const animated = useAnimatedStyle(() => ({
+    opacity: Math.min(1, progress.value * 1.6),
+    transform: [{ scale: from + (1 - from) * progress.value }, { translateY: (1 - progress.value) * 10 }],
+  }));
+  return <Animated.View style={[style, animated]}>{children}</Animated.View>;
+}

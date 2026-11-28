@@ -22,7 +22,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { OnboardingStage, Pop, STAGE_PALETTE, type StageId } from "@/components/onboarding-stages";
+import { OnboardingStage, STAGE_PALETTE, type StageId } from "@/components/onboarding-stages";
+import { Pop } from "@/components/pediu-motion";
 import { PediuMascot } from "@/components/pediu-mascot";
 import { PrimaryButton } from "@/components/pediu-page";
 import { useAppPreferences } from "@/lib/app-preferences";

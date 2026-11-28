@@ -1,15 +1,7 @@
-import { useEffect, type ReactNode } from "react";
 import { Image, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withTiming,
-} from "react-native-reanimated";
 import { PediuMascot } from "@/components/pediu-mascot";
+import { Pop } from "@/components/pediu-motion";
 import { APP_THEMES, type AppCustomization, type AppTheme } from "@/lib/app-preferences";
 import type { MascotReaction } from "@/lib/mascot-scenes";
 import { FOOD_THUMBS, PEDIU_TOKENS } from "@/lib/pediu-tokens";
@@ -24,33 +16,6 @@ export const STAGE_PALETTE: Record<StageId, { background: string; onStage: "ligh
   "seu-pediu": { background: PEDIU_TOKENS.canvasDeep, onStage: "dark", accent: PEDIU_TOKENS.primary },
 };
 
-/**
- * Pops a piece of the illustration in. `play` remounts the animation each time the
- * story becomes visible; reduced motion shows everything at once.
- */
-export function Pop({
-  delay = 0,
-  from = 0.6,
-  style,
-  children,
-}: {
-  delay?: number;
-  from?: number;
-  style?: ViewStyle | ViewStyle[];
-  children: ReactNode;
-}) {
-  const reduced = useReducedMotion();
-  const progress = useSharedValue(reduced ? 1 : 0);
-  useEffect(() => {
-    if (reduced) return;
-    progress.value = withDelay(delay, withTiming(1, { duration: 420, easing: Easing.out(Easing.back(1.6)) }));
-  }, [delay, progress, reduced]);
-  const animated = useAnimatedStyle(() => ({
-    opacity: Math.min(1, progress.value * 1.6),
-    transform: [{ scale: from + (1 - from) * progress.value }, { translateY: (1 - progress.value) * 10 }],
-  }));
-  return <Animated.View style={[style, animated]}>{children}</Animated.View>;
-}
 
 function Photo({ source, size, ring = "#FFF7F5" }: { source: number; size: number; ring?: string }) {
   return (

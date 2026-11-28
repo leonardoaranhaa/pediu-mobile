@@ -10,7 +10,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-import { Pop } from "@/components/onboarding-stages";
+import { Pop } from "@/components/pediu-motion";
 import { PediuMascot } from "@/components/pediu-mascot";
 import { useAppPreferences } from "@/lib/app-preferences";
 import {
