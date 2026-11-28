@@ -138,4 +138,4 @@ O servidor manda push pelo serviço do Expo (`exp.host`), que entrega no Android
 1. **`google-services.json` (vai dentro do app).** No console do Firebase, crie ou abra um projeto, adicione um app Android com o pacote `space.manus.pediu.mobile` e baixe o `google-services.json`. No site da Expo, em Environment variables, crie `GOOGLE_SERVICES_JSON` do tipo **File**, nos ambientes `preview` e `production`, e envie o arquivo. O `app.config.js` usa essa variável no build. O arquivo não entra no Git.
 2. **Chave da conta de serviço (fica no EAS).** No Firebase, em Configurações do projeto > Contas de serviço, gere uma nova chave privada (JSON). No site da Expo, em Credentials > Android > `space.manus.pediu.mobile`, envie a chave em **FCM V1 service account key**.
 
-Depois disso, gere um build novo. Builds sem as duas peças abrem normalmente, mas não recebem push no Android.
+O `google-services.json` só entra no app num build novo (desde o build 15 ele já está no APK). A chave da conta de serviço fica no servidor do Expo: enviada, vale na hora para os APKs que já existem, sem build novo. Sem as duas peças o app abre normalmente, mas não recebe push no Android.
