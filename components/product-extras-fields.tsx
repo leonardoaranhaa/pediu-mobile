@@ -214,7 +214,7 @@ export function ProductExtrasFields({
       {message ? <Text style={{ color: "#E20D2A", fontWeight: "700" }}>{message}</Text> : null}
       <Text style={{ color: MUTED, fontSize: 12, fontWeight: "800" }}>OPCIONAIS E ADICIONAIS</Text>
       <Text style={{ color: MUTED }}>
-        Crie um grupo para cada escolha: por exemplo, "Ponto da carne" (obrigatório, 1) e "Adicionais" (opcional, até 3).
+        Crie um grupo para cada escolha: por exemplo, “Ponto da carne” (obrigatório, 1) e “Adicionais” (opcional, até 3).
       </Text>
       {groups.map((group, groupIndex) => {
         const filled = cleanChoices(group.choices).length;
