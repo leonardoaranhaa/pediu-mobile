@@ -15,6 +15,7 @@ import {
   runAssistantChat,
 } from "../server/assistant";
 import { performAssistantTool } from "../server/assistant-actions";
+import { assistantTextForUser } from "../shared/assistant";
 import { resetAssistantConfirmationsForTests, saveAssistantConfirmation } from "../server/assistant-confirmations";
 import { toolsForAudience } from "../server/assistant-tools";
 
@@ -484,4 +485,28 @@ describe("guest assistant chat from the native app", () => {
       }),
     ).toBe(true);
   });
+
+  it("counts a delivered app order once in the day's total", async () => {
+    // Found while testing gpt-6.1-terra: delivering an order also writes a
+    // "Pedido entregue pelo aplicativo" sale, and the summary added both.
+    const now = new Date();
+    vi.spyOn(db, "getStoreForOwner").mockResolvedValue({ id: 16, ownerId: 8, name: "Cantina" } as never);
+    vi.spyOn(db, "listOrdersForStore").mockResolvedValue([
+      { id: 43, status: "Entregue", total: "83.90", createdAt: now },
+    ] as never);
+    vi.spyOn(db, "listSalesForStore").mockResolvedValue([
+      { id: 3, orderId: 43, total: "83.90", createdAt: now },
+      { id: 4, orderId: null, total: "20.00", createdAt: now },
+    ] as never);
+    const effect = await performAssistantTool("sales_today", {}, { user: merchant, audience: "merchant", cart: [] });
+    expect(effect.text).toContain("103,90");
+    expect(JSON.stringify(effect.cards)).toContain("1 venda(s)");
+  });
+
+  it("shows assistant replies without markdown asterisks", () => {
+    expect(assistantTextForUser("Hoje, sua loja teve **1 pedido**, no valor de __R$ 83,90__.")).toBe(
+      "Hoje, sua loja teve 1 pedido, no valor de R$ 83,90.",
+    );
+  });
 });
+

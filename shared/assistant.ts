@@ -73,6 +73,9 @@ const TECHNICAL_TOKEN = /\b(?:storeId|productId|offerId|orderId|refs)\b/i;
 
 export function stripAssistantTokens(text: string): string {
   return text
+    // The app shows plain text: drop markdown emphasis some models add.
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
     .replace(/\s*\([^)]*\b(?:storeId|productId|offerId|orderId|refs)\b[^)]*\)/gi, "")
     .replace(/\brefs(?:\.[A-Za-z0-9_]+)+\s*[:=]\s*["']?\d+["']?/gi, "")
     .replace(/\b(?:storeId|productId|offerId|orderId)\s*[:=]\s*["']?\d+["']?/gi, "")
