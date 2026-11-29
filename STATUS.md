@@ -71,9 +71,9 @@ Documento completo: `docs/MONETIZACAO.md`. Em resumo:
 
 | Item do plano | Situação no código | Prazo |
 |---|---|---|
-| Trocar o `gpt-5-mini` pelo `gpt-6.1-terra` | Produção usa `gpt-5-mini` (configuração da plataforma e padrão no código: anúncio, assistente e voz) | **Até 10/12/2026** |
-| Assistente com no máximo 600 tokens de saída | Hoje 2.000 (`ASSISTANT_MAX_COMPLETION_TOKENS`) | Semana 1 |
-| Gravar o uso de IA (`ai_usage`), limites diários e alerta de custo | Não existe: o `usage` das chamadas é descartado | Semana 1–2 |
+| Trocar o `gpt-5-mini` pelo `gpt-6.1-terra` | Código pronto e testado contra a API (padrão novo; o assistente usa `reasoning_effort: none`). Falta publicar e trocar a configuração de produção, que ainda diz `gpt-5-mini` | **Até 10/12/2026** |
+| Assistente com no máximo 600 tokens de saída | Feito para o `gpt-6.1-terra`. Modelos com raciocínio (como o `gpt-5-mini`) mantêm 2.000, senão respondem vazio | Semana 1 |
+| Gravar o uso de IA (`ai_usage`), limites diários e alerta de custo | Gravação feita: tabela `pediu_ai_usage` (migration 0012) com tokens e custo de cada chamada. Faltam os limites diários e o alerta | Semana 1–2 |
 | Imagem em `gpt-image-2.6`; conferir voz (`whisper-1` desliga em 26/02/2027) | Produção usa `gpt-image-2` e `whisper-1` | Semana 2–3 |
 | Split do Mercado Pago (OAuth por loja, `marketplace_fee`) | Não existe: o PIX cai na conta do Pediu | Dezembro |
 | Comissão de 7%, franquia de 30, teto de R$ 199, cobrança semanal e pausa | Há um motor genérico de regras de comissão, hoje sem regra cadastrada (0%). Faltam franquia, teto, cobrança de pedidos pagos na entrega e pausa | Janeiro |
