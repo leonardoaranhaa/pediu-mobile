@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { openAiChat, openAiToolStep } from "../server/_core/openai";
+import { describeOpenAiFailure, openAiChat, openAiToolStep } from "../server/_core/openai";
 import * as db from "../server/db";
 
 const response = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
@@ -68,4 +68,30 @@ describe("AI usage recording", () => {
       openAiChat({ model: "gpt-6.1-terra", messages: [], usage: { feature: "anuncio_texto", storeId: 3 } }),
     ).resolves.toBe("{\"ok\":true}");
   });
+
+  it("logs why OpenAI refused a call, without the key", async () => {
+    // Production failed with "Não consegui falar com a inteligência artificial"
+    // and nothing in the logs said why.
+    const line = describeOpenAiFailure(
+      401,
+      JSON.stringify({ error: { type: "invalid_request_error", code: "invalid_api_key", message: "Incorrect API key provided: sk-proj-abcd1234efgh." } }),
+    );
+    expect(line).toContain("[AI] OpenAI 401");
+    expect(line).toContain("invalid_api_key");
+    expect(line).not.toContain("abcd1234");
+    expect(describeOpenAiFailure(429, "rate limited")).toBe("[AI] OpenAI 429: rate limited");
+  });
+
+  it("writes the refusal reason to the server log", async () => {
+    process.env.OPENAI_API_KEY = "test-key";
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: false,
+      status: 429,
+      text: async () => JSON.stringify({ error: { type: "insufficient_quota", code: "insufficient_quota", message: "You exceeded your current quota." } }),
+    } as Response);
+    await expect(openAiChat({ model: "gpt-6.1-terra", messages: [] })).rejects.toThrow();
+    expect(logged.mock.calls[0]?.[0]).toContain("[AI] OpenAI 429: insufficient_quota | insufficient_quota");
+  });
 });
+

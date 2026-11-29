@@ -73,6 +73,31 @@ async function recordUsage(
 export const AI_UNAVAILABLE =
   "A inteligência artificial ainda não está disponível. Os atalhos continuam funcionando.";
 
+/**
+ * Logs why OpenAI refused a call (status, error type and code, short message),
+ * so a bad key, missing credit or blocked model shows up in the server logs.
+ * Anything that looks like an API key is masked.
+ */
+export function describeOpenAiFailure(status: number, body: string): string {
+  let detail = body;
+  try {
+    const parsed = JSON.parse(body) as { error?: { type?: string; code?: string; message?: string } };
+    if (parsed.error) {
+      detail = [parsed.error.type, parsed.error.code, parsed.error.message].filter(Boolean).join(" | ");
+    }
+  } catch {
+    // Not JSON: keep the raw text.
+  }
+  const masked = detail.replace(/\b(sk|rk)-[A-Za-z0-9_*-]{4,}/g, "$1-***").replace(/\s+/g, " ").trim();
+  return `[AI] OpenAI ${status}: ${masked.slice(0, 240)}`;
+}
+
+async function logOpenAiFailure(path: string, response: Response) {
+  const body = await response.text().catch(() => "");
+  console.error(`${describeOpenAiFailure(response.status, body)} (${path})`);
+  return body;
+}
+
 async function openAiFetch(path: string, init: RequestInit) {
   const key = openAiKey();
   if (!key) throw new Error(AI_UNAVAILABLE);
@@ -86,6 +111,7 @@ async function openAiFetch(path: string, init: RequestInit) {
     signal: AbortSignal.timeout(60_000),
   });
   if (!response.ok) {
+    await logOpenAiFailure(path, response);
     throw new Error("Não consegui falar com a inteligência artificial agora. Tente de novo.");
   }
   return response;
@@ -177,6 +203,7 @@ export async function openAiToolStep(input: {
   let response = await postToolStep(body);
   if (!response.ok && response.status === 400) {
     const detail = await response.text();
+    console.warn(`${describeOpenAiFailure(400, detail)} (/chat/completions tools)`);
     if (/reasoning/i.test(detail)) {
       // Models that take tools only without reasoning say "set reasoning_effort
       // to 'none'"; models with no reasoning at all reject the field.
@@ -192,6 +219,7 @@ export async function openAiToolStep(input: {
     }
   }
   if (!response.ok) {
+    await logOpenAiFailure("/chat/completions tools", response);
     throw new Error("Não consegui falar com a inteligência artificial agora. Tente de novo.");
   }
   const payload = (await response.json()) as {
