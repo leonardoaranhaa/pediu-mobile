@@ -44,10 +44,7 @@ import { transcribeAudio } from "./_core/voiceTranscription";
 import { storageGetSignedUrl, storagePut } from "./storage";
 import { sendPushToUser } from "./push";
 import { canCustomerCancelOrder, canTransitionOrder } from "./order-state";
-import {
-  isUniqueConstraintError,
-  normalizeIdempotencyKey,
-} from "./domain/idempotency";
+import { normalizeIdempotencyKey } from "./domain/idempotency";
 import { adminRouter } from "./admin-router";
 import { experienceRouter } from "./experience-router";
 import { enforceDistributedRateLimit } from "./_core/distributed-rate-limit";
@@ -1910,7 +1907,8 @@ export const appRouter = router({
                 input.storeId,
               );
             } catch (error) {
-              if (!isUniqueConstraintError(error)) throw error;
+              // See the note on the main path below: any failure of a repeated key
+              // answers with the order the first request created.
               const raced = await recoverConcurrentFiadoOrder();
               if (raced) return raced;
               throw error;
@@ -1966,7 +1964,9 @@ export const appRouter = router({
               input.paymentMethod,
             );
           } catch (error) {
-            if (!isUniqueConstraintError(error)) throw error;
+            // A double tap sends the same key twice at once. The second request can
+            // fail on the unique key, or earlier, on stock the first one just
+            // reserved. Either way the order exists: answer with it, not an error.
             const raced = await recoverConcurrentOrder();
             if (raced) return raced;
             throw error;

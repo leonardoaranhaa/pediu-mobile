@@ -106,4 +106,63 @@ describe("Pediu order/payment consistency", () => {
       status: "Pendente",
     });
   });
+
+  it("answers a double tap with the order the first tap created, even when the second one runs out of stock", async () => {
+    // Found by the usage simulation: with the last cans in stock, the second of
+    // two simultaneous taps failed on the stock the first had just reserved, so
+    // the app showed an error for an order that existed.
+    vi.spyOn(db, "getStoreById").mockResolvedValue({
+      id: 7,
+      ownerId: 30,
+      name: "Loja Teste",
+      isOpen: 1,
+      deliveryFee: "5.00",
+      deliveryEnabled: 1,
+      pickupEnabled: 0,
+      deliveryRadiusKm: "5.00",
+      latitude: "-23.550520",
+      longitude: "-46.633308",
+      pixKey: "pix@test.local",
+    } as any);
+    vi.spyOn(db, "getCustomerAddress").mockResolvedValue({
+      id: 900,
+      latitude: "-23.550520",
+      longitude: "-46.633308",
+      street: "Rua Teste",
+      number: "10",
+      complement: null,
+      neighborhood: "Centro",
+      city: "São Paulo",
+      state: "SP",
+      postalCode: "01311000",
+    } as any);
+    vi.spyOn(db, "getAvailableProductForStore").mockResolvedValue({
+      id: 101,
+      storeId: 7,
+      name: "Refrigerante",
+      category: "Bebidas",
+      price: "30.00",
+      available: 1,
+    } as any);
+    vi.spyOn(db, "getOrderByIdempotencyKey")
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue({ id: 501, status: "Pendente", storeId: 7, total: "35.00" } as any);
+    vi.spyOn(db, "getPaymentForOrder").mockResolvedValue({ id: 701 } as any);
+    vi.spyOn(db, "createOrderWithPayment").mockRejectedValue(
+      new Error("Estoque insuficiente para o produto Refrigerante"),
+    );
+    vi.spyOn(push, "sendPushToUser").mockResolvedValue(undefined as any);
+
+    const caller = appRouter.createCaller({ user: customer } as any);
+    const result = await caller.pediu.orders.create({
+      idempotencyKey: "test-double-tap-order",
+      storeId: 7,
+      total: "35.00",
+      paymentMethod: "cash",
+      addressId: 900,
+      items: [{ productId: 101, quantity: 1, unitPrice: "30.00" }],
+    });
+
+    expect(result).toMatchObject({ orderId: 501, paymentId: 701, status: "Pendente" });
+  });
 });
