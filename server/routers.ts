@@ -15,6 +15,7 @@ import {
   resetAccountPassword,
   SIGNUP_ERROR,
   signupAccount,
+  toPublicAccount,
 } from "./password-auth";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import * as db from "./db";
@@ -397,15 +398,17 @@ export const appRouter = router({
               });
             }
           }),
-        mine: protectedProcedure.query(({ ctx }) =>
-          db.getUserProfile(ctx.user.id),
-        ),
+        // The users row carries the password hash: it must never reach the app.
+        mine: protectedProcedure.query(async ({ ctx }) => {
+          const profile = await db.getUserProfile(ctx.user.id);
+          return profile ? toPublicAccount(profile) : null;
+        }),
         update: protectedProcedure
           .input(
             z.object({ name: z.string().trim().min(2).max(160).optional() }),
           )
-          .mutation(({ ctx, input }) =>
-            db.updateUserProfile(ctx.user.id, input),
+          .mutation(async ({ ctx, input }) =>
+            toPublicAccount(await db.updateUserProfile(ctx.user.id, input)),
           ),
         requestEmailChange: protectedProcedure
           .input(z.object({ email: z.string().trim().email().max(320) }))

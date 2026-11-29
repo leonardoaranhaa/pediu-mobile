@@ -20,6 +20,23 @@ describe("Pediu account and privacy contract", () => {
     expect(result.name).toBe("Cliente Atualizado");
   });
 
+  it("never sends the password hash to the app", async () => {
+    // Found while running the UI journeys: profile.mine and profile.update
+    // returned the whole users row, bcrypt hash included.
+    const hashed = { ...profile, passwordHash: "$2b$12$abcdefghijklmnopqrstuv" };
+    vi.spyOn(db, "getUserProfile").mockResolvedValue(hashed as any);
+    vi.spyOn(db, "updateUserProfile").mockResolvedValue({ ...hashed, name: "Cliente Novo" } as any);
+
+    const caller = appRouter.createCaller({ user } as any);
+    const mine = await caller.pediu.account.profile.mine();
+    const updated = await caller.pediu.account.profile.update({ name: "Cliente Novo" });
+
+    expect(mine).not.toHaveProperty("passwordHash");
+    expect(updated).not.toHaveProperty("passwordHash");
+    expect(mine).toMatchObject({ id: 20, email: "customer@test.local" });
+    expect(updated).toMatchObject({ name: "Cliente Novo" });
+  });
+
   it("persists payment preferences for the authenticated user", async () => {
     vi.spyOn(db, "getCustomerPaymentPreferences").mockResolvedValue(preferences);
     const update = vi.spyOn(db, "updateCustomerPaymentPreferences").mockResolvedValue({ ...preferences, cardEnabled: 1 });
