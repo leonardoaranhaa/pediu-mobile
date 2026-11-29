@@ -1,4 +1,6 @@
 import { assistantMaxCompletionTokens, toolReasoningEffort } from "../../shared/ai-models";
+import { DEFAULT_USD_BRL, estimateAiCostUsd, type AiUsageTokens } from "../../shared/ai-prices";
+import type { AiUsage } from "../../drizzle/schema";
 
 const OPENAI_API = "https://api.openai.com/v1";
 
@@ -8,6 +10,64 @@ export function openAiKey() {
 
 export function openAiConfigured() {
   return openAiKey().length > 0;
+}
+
+/** Who triggered an AI call, so its cost can be attributed per feature, user and store. */
+export type AiUsageContext = {
+  feature: AiUsage["feature"];
+  userId?: number | null;
+  storeId?: number | null;
+};
+
+type ChatUsage = {
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  prompt_tokens_details?: { cached_tokens?: number };
+  completion_tokens_details?: { reasoning_tokens?: number };
+};
+
+function chatTokens(usage?: ChatUsage) {
+  return {
+    inputTokens: usage?.prompt_tokens ?? 0,
+    cachedTokens: usage?.prompt_tokens_details?.cached_tokens ?? 0,
+    outputTokens: usage?.completion_tokens ?? 0,
+    reasoningTokens: usage?.completion_tokens_details?.reasoning_tokens ?? 0,
+  };
+}
+
+/**
+ * Records one AI call in pediu_ai_usage. Best effort: a failure here is
+ * logged and never reaches the person who asked for the answer.
+ */
+async function recordUsage(
+  context: AiUsageContext | undefined,
+  model: string,
+  tokens: AiUsageTokens & { reasoningTokens?: number },
+  requestId?: string | null,
+) {
+  if (!context) return;
+  try {
+    const usd = estimateAiCostUsd(model, tokens);
+    const rate = Number(process.env.AI_USD_BRL) > 0 ? Number(process.env.AI_USD_BRL) : DEFAULT_USD_BRL;
+    const { recordAiUsage } = await import("../db");
+    await recordAiUsage({
+      userId: context.userId ?? null,
+      storeId: context.storeId ?? null,
+      feature: context.feature,
+      model,
+      inputTokens: tokens.inputTokens ?? 0,
+      cachedTokens: tokens.cachedTokens ?? 0,
+      outputTokens: tokens.outputTokens ?? 0,
+      reasoningTokens: tokens.reasoningTokens ?? 0,
+      images: tokens.images ?? 0,
+      audioSeconds: tokens.audioSeconds == null ? null : tokens.audioSeconds.toFixed(2),
+      costUsd: usd == null ? null : usd.toFixed(6),
+      costBrl: usd == null ? null : (usd * rate).toFixed(4),
+      requestId: requestId ?? null,
+    });
+  } catch (error) {
+    console.warn("[AI] Could not record usage", error instanceof Error ? error.message : error);
+  }
 }
 
 export const AI_UNAVAILABLE =
@@ -39,6 +99,7 @@ export async function openAiChat(input: {
     schema: Record<string, unknown>;
   };
   maxTokens?: number;
+  usage?: AiUsageContext;
 }) {
   const response = await openAiFetch("/chat/completions", {
     method: "POST",
@@ -61,8 +122,12 @@ export async function openAiChat(input: {
     }),
   });
   const payload = (await response.json()) as {
+    id?: string;
     choices?: Array<{ message?: { content?: string | null } }>;
+    usage?: ChatUsage;
   };
+  // Recorded before checking the answer: an empty reply is billed too.
+  await recordUsage(input.usage, input.model, chatTokens(payload.usage), payload.id);
   const content = payload.choices?.[0]?.message?.content;
   if (typeof content !== "string" || !content.trim()) {
     throw new Error("Não consegui entender a resposta. Tente de novo.");
@@ -97,6 +162,7 @@ export async function openAiToolStep(input: {
     type: "function";
     function: { name: string; description: string; parameters: Record<string, unknown> };
   }>;
+  usage?: AiUsageContext;
 }) {
   if (!openAiConfigured()) throw new Error(AI_UNAVAILABLE);
   const effort = toolReasoningEffort(input.model);
@@ -129,6 +195,8 @@ export async function openAiToolStep(input: {
     throw new Error("Não consegui falar com a inteligência artificial agora. Tente de novo.");
   }
   const payload = (await response.json()) as {
+    id?: string;
+    usage?: ChatUsage;
     choices?: Array<{
       message?: {
         content?: string | null;
@@ -139,6 +207,7 @@ export async function openAiToolStep(input: {
       };
     }>;
   };
+  await recordUsage(input.usage, input.model, chatTokens(payload.usage), payload.id);
   const message = payload.choices?.[0]?.message;
   const toolCalls = (message?.tool_calls ?? [])
     .map((call) => ({
@@ -157,6 +226,7 @@ export async function openAiImage(input: {
   model: string;
   prompt: string;
   quality: string;
+  usage?: AiUsageContext;
 }) {
   const response = await openAiFetch("/images/generations", {
     method: "POST",
@@ -170,7 +240,14 @@ export async function openAiImage(input: {
   });
   const payload = (await response.json()) as {
     data?: Array<{ b64_json?: string; url?: string }>;
+    usage?: { input_tokens?: number; output_tokens?: number };
   };
+  await recordUsage(input.usage, input.model, {
+    images: payload.data?.length ?? 0,
+    imageQuality: input.quality,
+    inputTokens: payload.usage?.input_tokens ?? 0,
+    outputTokens: payload.usage?.output_tokens ?? 0,
+  });
   const image = payload.data?.[0];
   if (image?.b64_json) return `data:image/png;base64,${image.b64_json}`;
   if (image?.url) return image.url;
@@ -181,6 +258,7 @@ export async function openAiTranscribe(input: {
   audio: Buffer;
   mimeType: string;
   model: string;
+  usage?: AiUsageContext;
 }) {
   const form = new FormData();
   const extension = input.mimeType.includes("wav")
@@ -195,11 +273,22 @@ export async function openAiTranscribe(input: {
   );
   form.append("model", input.model);
   form.append("language", "pt");
+  // whisper-1 reports the audio length only in verbose_json; it is billed per minute.
+  if (input.model === "whisper-1") form.append("response_format", "verbose_json");
   const response = await openAiFetch("/audio/transcriptions", {
     method: "POST",
     body: form,
   });
-  const payload = (await response.json()) as { text?: string };
+  const payload = (await response.json()) as {
+    text?: string;
+    duration?: number;
+    usage?: { input_tokens?: number; output_tokens?: number; seconds?: number };
+  };
+  await recordUsage(input.usage, input.model, {
+    audioSeconds: payload.duration ?? payload.usage?.seconds ?? null,
+    inputTokens: payload.usage?.input_tokens ?? 0,
+    outputTokens: payload.usage?.output_tokens ?? 0,
+  });
   if (!payload.text?.trim()) {
     throw new Error("Não consegui ouvir o áudio. Digite o pedido ou use um atalho.");
   }

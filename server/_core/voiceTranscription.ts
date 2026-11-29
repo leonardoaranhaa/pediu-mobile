@@ -25,13 +25,15 @@
  * });
  * ```
  */
-import { AI_UNAVAILABLE, openAiConfigured, openAiTranscribe } from "./openai";
+import { AI_UNAVAILABLE, openAiConfigured, openAiTranscribe, type AiUsageContext } from "./openai";
+import { DEFAULT_SPEECH_MODEL } from "../../shared/ai-models";
 
 export type TranscribeOptions = {
   audioUrl: string;
   language?: string;
   prompt?: string;
   model?: string;
+  usage?: AiUsageContext;
 };
 
 // Native Whisper API segment format
@@ -125,7 +127,8 @@ export async function transcribeAudio(
     const text = await openAiTranscribe({
       audio: audioBuffer,
       mimeType,
-      model: options.model || "whisper-1",
+      model: options.model || DEFAULT_SPEECH_MODEL,
+      usage: options.usage ?? { feature: "voz_transcricao" },
     });
     return {
       task: "transcribe" as const,

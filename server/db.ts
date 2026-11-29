@@ -19,6 +19,7 @@ import {
   AdCredit,
   AdCreditPurchase,
   PlatformSettings,
+  InsertAiUsage,
   AdminAuditLog,
   ChatMessage,
   CourierProfile,
@@ -76,6 +77,7 @@ import {
   adCredits,
   adCreditPurchases,
   platformSettings,
+  aiUsage,
   adminAuditLogs,
   chatMessages,
   coupons,
@@ -1955,6 +1957,12 @@ export async function holdGeneratedAdForReview(
   const updated = await getGeneratedAdForStore(storeId, adId);
   if (!updated) throw new Error("Anúncio não encontrado");
   return updated;
+}
+
+export async function recordAiUsage(entry: InsertAiUsage): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(aiUsage).values(entry);
 }
 
 const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {

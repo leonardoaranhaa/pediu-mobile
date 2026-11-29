@@ -162,11 +162,12 @@ export async function runAssistantChat(input: {
   const turn = blankTurn("");
   let spoken = "";
   for (let step = 0; step < 6; step += 1) {
-    let response = await openAiToolStep({ model, messages, tools });
+    const usage = { feature: "assistente" as const, userId: input.user?.id ?? null };
+    let response = await openAiToolStep({ model, messages, tools, usage });
     let calls = response.toolCalls ?? [];
     let content = response.content?.trim() ?? "";
     if (!calls.length && !content) {
-      response = await openAiToolStep({ model, messages, tools });
+      response = await openAiToolStep({ model, messages, tools, usage });
       calls = response.toolCalls ?? [];
       content = response.content?.trim() ?? "";
     }

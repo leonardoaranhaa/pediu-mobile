@@ -45,6 +45,7 @@ function cleanInput(input: AdGenerationInput) {
 export async function generateAdCreative(
   input: AdGenerationInput,
   models?: { textModel?: string; imageModel?: string; imageQuality?: string },
+  who?: { userId?: number | null; storeId?: number | null },
 ): Promise<GeneratedAdCreative> {
   if (!openAiConfigured()) throw new Error(AI_UNAVAILABLE);
   const textModel = models?.textModel || DEFAULT_TEXT_MODEL;
@@ -58,6 +59,7 @@ export async function generateAdCreative(
   const content = await openAiChat({
     model: textModel,
     maxTokens: 900,
+    usage: { feature: "anuncio_texto", ...who },
     messages: [
       {
         role: "system",
@@ -131,6 +133,7 @@ export async function generateAdCreative(
     imageData = await openAiImage({
       model: imageModel,
       quality: imageQuality,
+      usage: { feature: "anuncio_imagem", ...who },
       prompt: `${visualPrompt}. Produto real: ${data.productName}. Categoria: ${data.category}. Não inserir palavras, letras, preços, selos ou logotipos na imagem.`,
     });
   } catch (error) {

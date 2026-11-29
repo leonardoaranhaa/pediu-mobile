@@ -1367,6 +1367,39 @@ export const platformSettings = pgTable(
   },
 ).enableRLS();
 
+/**
+ * One row per OpenAI call: who triggered it, which feature and model, the
+ * tokens OpenAI reported and the cost at the price table in shared/ai-prices.ts.
+ * Feeds the per-store and per-user AI cost of the monetization plan.
+ */
+export const aiUsage = pgTable(
+  "pediu_ai_usage",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("userId").references(() => users.id, { onDelete: "set null" }),
+    storeId: integer("storeId").references(() => stores.id, { onDelete: "set null" }),
+    feature: varchar("feature", { length: 32 })
+      .$type<"assistente" | "voz_comando" | "voz_transcricao" | "anuncio_texto" | "anuncio_imagem">()
+      .notNull(),
+    model: varchar("model", { length: 80 }).notNull(),
+    inputTokens: integer("inputTokens").default(0).notNull(),
+    cachedTokens: integer("cachedTokens").default(0).notNull(),
+    outputTokens: integer("outputTokens").default(0).notNull(),
+    reasoningTokens: integer("reasoningTokens").default(0).notNull(),
+    images: integer("images").default(0).notNull(),
+    audioSeconds: numeric("audioSeconds", { precision: 10, scale: 2 }),
+    costUsd: numeric("costUsd", { precision: 12, scale: 6 }),
+    costBrl: numeric("costBrl", { precision: 12, scale: 4 }),
+    requestId: varchar("requestId", { length: 128 }),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (table) => ({
+    createdIdx: index("pediu_ai_usage_created_idx").on(table.createdAt),
+    storeCreatedIdx: index("pediu_ai_usage_store_created_idx").on(table.storeId, table.createdAt),
+    userCreatedIdx: index("pediu_ai_usage_user_created_idx").on(table.userId, table.createdAt),
+  }),
+).enableRLS();
+
 export const generatedAds = pgTable(
   "pediu_generated_ads",
   {
@@ -1653,6 +1686,8 @@ export type InsertAdCredit = typeof adCredits.$inferInsert;
 export type AdCreditPurchase = typeof adCreditPurchases.$inferSelect;
 export type InsertAdCreditPurchase = typeof adCreditPurchases.$inferInsert;
 export type PlatformSettings = typeof platformSettings.$inferSelect;
+export type AiUsage = typeof aiUsage.$inferSelect;
+export type InsertAiUsage = typeof aiUsage.$inferInsert;
 export type GeneratedAd = typeof generatedAds.$inferSelect;
 export type InsertGeneratedAd = typeof generatedAds.$inferInsert;
 export type LoyaltyAccount = typeof loyaltyAccounts.$inferSelect;
