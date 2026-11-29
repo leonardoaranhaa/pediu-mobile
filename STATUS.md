@@ -45,7 +45,7 @@ O PR #14 entrou no `main`. Ele traz a primeira impressão nova e as correções 
 2. O PR #14 entrou no `main`. A Render passou a publicar o `main`; antes publicava uma branch antiga. O servidor novo está no ar.
 3. O APK de preview foi gerado pelo EAS no projeto `@leonardoaranhaas-organization/pediu-mobile`. O número do build é 16: o projeto EAS é novo e a contagem recomeçou nele.
 
-**Ainda falta para o push:** enviar a chave de conta de serviço do Firebase (FCM V1) nas credenciais do EAS. Sem ela, o celular não recebe notificação. Não precisa gerar outro APK depois. O passo a passo está em `docs/HOSPEDAGEM.md`.
+**Push no Android:** a chave de conta de serviço do Firebase (FCM V1) foi enviada às credenciais do EAS em 29/11. Um push de teste para o aparelho da conta de administrador voltou com recibo `ok` do FCM. Não precisou gerar outro APK. O passo a passo está em `docs/HOSPEDAGEM.md`.
 
 **Roteiro de teste no celular (cerca de 10 minutos):**
 
@@ -66,7 +66,6 @@ O PR #14 entrou no `main`. Ele traz a primeira impressão nova e as correções 
 4. O dinheiro do PIX cai na conta Mercado Pago do Pediu. O repasse para a loja ainda não é automático. Na beta, ele vai ser feito à mão. Este passe não cria repasse automático.
 5. Faltam testes em celular de verdade: navegação por gestos e letra grande.
 6. Pequenos: frases em inglês nas telas de administração.
-7. Push no Android depende da chave FCM V1 no EAS (item acima).
 
 ## Próxima entrega: Semana 1 (02/11 a 08/11/2026)
 
