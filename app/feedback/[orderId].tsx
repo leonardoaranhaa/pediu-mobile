@@ -21,12 +21,20 @@ function Rating({
   value: number;
   onChange: (v: number) => void;
 }) {
+  const name = label.replace(/ \(opcional\)$/, "");
   return (
     <View style={{ gap: 8 }}>
       <Text style={s.label}>{label}</Text>
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <View style={{ flexDirection: "row", gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={label}>
         {[1, 2, 3, 4, 5].map((n) => (
-          <Pressable key={n} onPress={() => onChange(n)}>
+          <Pressable
+            key={n}
+            onPress={() => onChange(n)}
+            accessibilityRole="radio"
+            accessibilityLabel={`${name}: ${n} de 5`}
+            accessibilityState={{ selected: n === value }}
+            hitSlop={6}
+          >
             <Text
               style={{
                 fontSize: 30,
@@ -156,6 +164,15 @@ export default function FeedbackScreen() {
             color: PEDIU.text,
           }}
         />
+        {!store || !product ? (
+          <Text style={s.muted}>
+            {!store && !product
+              ? "Dê uma nota para o estabelecimento e para os produtos."
+              : !store
+                ? "Falta a nota do estabelecimento."
+                : "Falta a nota dos produtos."}
+          </Text>
+        ) : null}
         {submit.error ? (
           <Text style={{ color: PEDIU.coral, fontSize: 12 }}>
             {submit.error.message}

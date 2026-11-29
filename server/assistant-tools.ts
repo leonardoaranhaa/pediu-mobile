@@ -35,7 +35,7 @@ export const ASSISTANT_TOOLS: AssistantToolSpec[] = [
     audiences: ["guest", "customer"],
     confirm: false,
     description:
-      "Busca produtos pelo nome ou categoria. Não use para listar lojas. openNow deixa só o que está aberto.",
+      "Busca produtos pelo nome ou categoria. Em query, use só o nome do item (ex.: \"lasanha\"), sem tamanho, adicionais ou quantidade: esses detalhes são escolhidos depois, nas opções do produto. Não use para listar lojas. openNow deixa só o que está aberto.",
     parameters: object({
       query: text,
       category: text,

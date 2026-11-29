@@ -148,6 +148,8 @@ describe("Pediu ad studio", () => {
         imageModel: "gpt-image-2",
         imageQuality: "medium",
       }),
+      // AI cost is attributed to the store and the owner who asked for the ad.
+      { userId: merchant.id, storeId: store.id },
     );
     expect(db.debitAdCredit).toHaveBeenCalledWith(store.id, 1);
     expect(db.saveGeneratedAd).toHaveBeenCalledWith(

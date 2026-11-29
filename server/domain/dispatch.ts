@@ -32,3 +32,26 @@ export function offerStillBlocksCourier(
   const expiry = expiresAt instanceof Date ? expiresAt : new Date(expiresAt);
   return expiry.getTime() > now.getTime();
 }
+
+export const OFFER_TAKEN_MESSAGE = "Outro entregador já aceitou esta corrida.";
+
+/**
+ * Answer to a courier who responds to an offer that is no longer pending.
+ * Only a repeat of the courier's own answer succeeds (a double tap). Anything
+ * else is refused, so the app never opens the ride tab for a ride that another
+ * courier took, that expired, or that this courier already declined.
+ */
+export function answeredOfferOutcome(input: {
+  status: string;
+  accept: boolean;
+  hasOwnAssignment: boolean;
+}): { replay: true } | { refusal: string } {
+  if (input.accept && input.status === "accepted" && input.hasOwnAssignment) return { replay: true };
+  if (!input.accept && input.status === "rejected") return { replay: true };
+  if (input.status === "expired") return { refusal: "Esta oferta expirou" };
+  if (input.status === "rejected") return { refusal: "Você recusou esta corrida." };
+  if (input.status === "accepted")
+    return { refusal: input.accept ? "Esta corrida não está mais disponível." : "Você já aceitou esta corrida." };
+  // Pending offers of the other couriers are cancelled when one of them accepts.
+  return { refusal: OFFER_TAKEN_MESSAGE };
+}

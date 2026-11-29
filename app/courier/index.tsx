@@ -31,6 +31,7 @@ import {
   OpsShell,
 } from "@/components/pediu-ops-ui";
 import { readPositionWithFallback } from "@/lib/courier-location";
+import { missingCourierDocuments, missingDocumentsHint } from "@/lib/courier-documents";
 import {
   countdownLabel,
   courierEarning,
@@ -135,12 +136,20 @@ export default function CourierHomePage() {
   const [cashReceived, setCashReceived] = useState(false);
   const [deliveryPhoto, setDeliveryPhoto] = useState<string>();
   const [deliveryNotice, setDeliveryNotice] = useState("");
+  // Why the last accept/decline did not go through (e.g. another courier took the ride).
+  const [offerNotice, setOfferNotice] = useState("");
   const [tab, setTab] = useState<"offers" | "ride" | "earnings" | "account">("offers");
   const [assistantOpen, setAssistantOpen] = useState(false);
   const watcher = useRef<Location.LocationSubscription | null>(null);
   const lastLocationAt = useRef(0);
   const locationSequence = useRef(0);
 
+  // The phone typed when creating the account fills the form, so nobody types it twice.
+  const account = trpc.pediu.account.profile.mine.useQuery(undefined, { enabled: isAuthenticated });
+  const accountPhone = account.data?.phone ?? "";
+  useEffect(() => {
+    if (accountPhone) setPhone((current) => current || accountPhone);
+  }, [accountPhone]);
   const profile = trpc.pediu.courier.profile.mine.useQuery(undefined, {
     enabled: isAuthenticated,
     refetchInterval: (query) => (query.state.data ? 15_000 : false),
@@ -176,15 +185,25 @@ export default function CourierHomePage() {
     },
   });
   const accept = trpc.pediu.courier.acceptOffer.useMutation({
+    onMutate: () => setOfferNotice(""),
     onSuccess: async () => {
       setTab("ride");
       await offers.refetch();
       await active.refetch();
       await profile.refetch();
     },
+    onError: (error) => {
+      setOfferNotice(error.message);
+      void offers.refetch();
+    },
   });
   const reject = trpc.pediu.courier.rejectOffer.useMutation({
+    onMutate: () => setOfferNotice(""),
     onSuccess: () => void offers.refetch(),
+    onError: (error) => {
+      setOfferNotice(error.message);
+      void offers.refetch();
+    },
   });
   const sendLocation = trpc.pediu.experience.delivery.location.useMutation({
     onSuccess: async () => {
@@ -316,16 +335,19 @@ export default function CourierHomePage() {
     });
   };
 
-  const documentsReady = Boolean(
-    documentNumber.trim() &&
-      documentPhoto &&
-      vehiclePhoto &&
-      selfiePhoto &&
-      (vehicleType === "bike" || vehiclePlate.trim()) &&
-      pixKey.trim() &&
-      workArea.trim() &&
-      workHours.trim(),
-  );
+  const missingDocuments = missingCourierDocuments({
+    vehicleType,
+    phone,
+    vehiclePlate,
+    documentNumber,
+    documentPhoto,
+    vehiclePhoto,
+    selfiePhoto,
+    pixKey,
+    workArea,
+    workHours,
+  });
+  const documentsReady = missingDocuments.length === 0;
 
   const submitApplication = () => {
     if (!documentsReady) return;
@@ -433,13 +455,13 @@ export default function CourierHomePage() {
       <PhotoButton title="Foto do veículo" value={vehiclePhoto} onPick={setVehiclePhoto} />
       <PhotoButton title="Sua foto" value={selfiePhoto} onPick={setSelfiePhoto} />
       {!documentsReady ? (
-        <Text style={s.muted}>Faltam a CNH, as fotos, a chave PIX, a área e o horário.</Text>
+        <Text style={s.muted}>{missingDocumentsHint(missingDocuments)}</Text>
       ) : null}
       {apply.error ? <Text style={{ color: PEDIU.coral }}>{apply.error.message}</Text> : null}
       <PrimaryButton
         title={apply.isPending ? "Enviando cadastro..." : "Enviar para análise"}
         onPress={submitApplication}
-        disabled={apply.isPending || !phone.trim() || !documentsReady}
+        disabled={apply.isPending || !documentsReady}
       />
     </Card>
   );
@@ -630,6 +652,11 @@ export default function CourierHomePage() {
       {tab === "offers" ? (
       <>
       <OpsSectionTitle title="Ofertas" count={offers.data?.length ?? 0} />
+      {offerNotice ? (
+        <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>
+          {offerNotice}
+        </Text>
+      ) : null}
       {offers.isLoading ? (
         <OpsCard>
           <ActivityIndicator color={PEDIU.coral} />

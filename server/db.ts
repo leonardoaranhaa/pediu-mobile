@@ -1,3 +1,4 @@
+import { DEFAULT_IMAGE_MODEL, DEFAULT_SPEECH_MODEL, DEFAULT_TEXT_MODEL } from "../shared/ai-models";
 import {
   and,
   desc,
@@ -18,6 +19,7 @@ import {
   AdCredit,
   AdCreditPurchase,
   PlatformSettings,
+  InsertAiUsage,
   AdminAuditLog,
   ChatMessage,
   CourierProfile,
@@ -75,6 +77,7 @@ import {
   adCredits,
   adCreditPurchases,
   platformSettings,
+  aiUsage,
   adminAuditLogs,
   chatMessages,
   coupons,
@@ -140,6 +143,7 @@ import {
 import { postgresConnectionOptions } from "./postgres-url";
 import {
   DEFAULT_DISPATCH_OFFER_TTL_MS,
+  answeredOfferOutcome,
   boundedDispatchOfferTtl,
   dispatchOfferExpiresAt,
   dispatchReofferKey,
@@ -1955,12 +1959,18 @@ export async function holdGeneratedAdForReview(
   return updated;
 }
 
+export async function recordAiUsage(entry: InsertAiUsage): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(aiUsage).values(entry);
+}
+
 const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   id: 1,
-  textModel: "gpt-5-mini",
-  imageModel: "gpt-image-2",
+  textModel: DEFAULT_TEXT_MODEL,
+  imageModel: DEFAULT_IMAGE_MODEL,
   imageQuality: "medium",
-  speechModel: "whisper-1",
+  speechModel: DEFAULT_SPEECH_MODEL,
   creditPrice: "1.00",
   dailyCap: 40,
   updatedAt: new Date(),
@@ -4622,13 +4632,30 @@ export async function respondToDeliveryOffer(input: {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   return db.transaction(async (tx) => {
-    const offer = (
+    const found = (
       await tx
-        .select()
+        .select({ id: deliveryOffers.id, orderId: deliveryOffers.orderId })
         .from(deliveryOffers)
         .where(
           sql`${deliveryOffers.id} = ${input.offerId} AND ${deliveryOffers.courierUserId} = ${input.courierUserId}`,
         )
+        .limit(1)
+    )[0];
+    if (!found) throw new Error("Oferta não encontrada ou não autorizada");
+    // Lock the order before touching any offer, the same order the reoffer path
+    // uses. Otherwise one courier accepting while another declines the same ride
+    // lock the order and the offers in opposite order and deadlock.
+    await tx
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.id, found.orderId))
+      .for("update");
+    // Read the offer again under the lock: another courier may have just won it.
+    const offer = (
+      await tx
+        .select()
+        .from(deliveryOffers)
+        .where(eq(deliveryOffers.id, found.id))
         .limit(1)
     )[0];
     if (!offer) throw new Error("Oferta não encontrada ou não autorizada");
@@ -4642,6 +4669,12 @@ export async function respondToDeliveryOffer(input: {
           )
           .limit(1)
       )[0];
+      const outcome = answeredOfferOutcome({
+        status: offer.status,
+        accept: input.accept,
+        hasOwnAssignment: Boolean(assignment),
+      });
+      if ("refusal" in outcome) throw new Error(outcome.refusal);
       return { offer, assignment };
     }
     if (!input.accept) {

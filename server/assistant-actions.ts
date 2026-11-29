@@ -833,8 +833,11 @@ async function salesToday(ctx: AssistantContext): Promise<ToolEffect> {
   const orders = (await db.listOrdersForStore(owned.store.id, 100, 0)).filter(
     (order) => order.status !== "Cancelado" && dayKey(new Date(order.createdAt)) === today,
   );
+  // A delivered app order also writes a "Pedido entregue pelo aplicativo"
+  // sale with its orderId; it is already in `orders`, so only manual sales
+  // (counter, fiado) count here.
   const sales = (await db.listSalesForStore(owned.store.id)).filter(
-    (sale) => dayKey(new Date(sale.createdAt)) === today,
+    (sale) => !sale.orderId && dayKey(new Date(sale.createdAt)) === today,
   );
   const total = orders.reduce((sum, order) => sum + Number(order.total), 0) + sales.reduce((sum, sale) => sum + Number(sale.total), 0);
   return empty(`Hoje a loja somou ${money(total)}.`, {

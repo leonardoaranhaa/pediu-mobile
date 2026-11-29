@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Text } from "react-native";
 import { Card, Field, OutlineButton, Page, PrimaryButton, s } from "@/components/pediu-page";
 import { trpc } from "@/lib/trpc";
+import { DEFAULT_IMAGE_MODEL, DEFAULT_SPEECH_MODEL, DEFAULT_TEXT_MODEL } from "@/shared/ai-models";
 
 export default function AdminIntelligencePage() {
   const status = trpc.admin.intelligence.useQuery();
@@ -45,9 +46,9 @@ export default function AdminIntelligencePage() {
       <Card>
         <Text style={s.sectionTitle}>Ajustar modelos e preço</Text>
         <Text style={s.muted}>A chave não aparece aqui. Dá para ajustar o modelo, o preço do crédito e o limite do dia.</Text>
-        <Field label="Modelo de texto" value={textModel} onChangeText={setTextModel} placeholder={data?.textModel ?? "gpt-5-mini"} autoCapitalize="none" />
-        <Field label="Modelo de imagem" value={imageModel} onChangeText={setImageModel} placeholder={data?.imageModel ?? "gpt-image-2"} autoCapitalize="none" />
-        <Field label="Modelo de voz" value={speechModel} onChangeText={setSpeechModel} placeholder={data?.speechModel ?? "whisper-1"} autoCapitalize="none" />
+        <Field label="Modelo de texto" value={textModel} onChangeText={setTextModel} placeholder={data?.textModel ?? DEFAULT_TEXT_MODEL} autoCapitalize="none" />
+        <Field label="Modelo de imagem" value={imageModel} onChangeText={setImageModel} placeholder={data?.imageModel ?? DEFAULT_IMAGE_MODEL} autoCapitalize="none" />
+        <Field label="Modelo de voz" value={speechModel} onChangeText={setSpeechModel} placeholder={data?.speechModel ?? DEFAULT_SPEECH_MODEL} autoCapitalize="none" />
         <Field label="Preço de 1 crédito em reais" value={creditPrice} onChangeText={setCreditPrice} placeholder={data ? String(data.creditPrice) : "1.00"} keyboardType="decimal-pad" />
         <Field label="Limite diário por loja" value={dailyCap} onChangeText={setDailyCap} placeholder={data ? String(data.dailyCap) : "40"} keyboardType="number-pad" />
         {update.error ? <Text style={s.muted}>{update.error.message}</Text> : null}

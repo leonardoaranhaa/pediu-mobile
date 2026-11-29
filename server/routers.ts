@@ -15,6 +15,7 @@ import {
   resetAccountPassword,
   SIGNUP_ERROR,
   signupAccount,
+  toPublicAccount,
 } from "./password-auth";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import * as db from "./db";
@@ -44,10 +45,7 @@ import { transcribeAudio } from "./_core/voiceTranscription";
 import { storageGetSignedUrl, storagePut } from "./storage";
 import { sendPushToUser } from "./push";
 import { canCustomerCancelOrder, canTransitionOrder } from "./order-state";
-import {
-  isUniqueConstraintError,
-  normalizeIdempotencyKey,
-} from "./domain/idempotency";
+import { normalizeIdempotencyKey } from "./domain/idempotency";
 import { adminRouter } from "./admin-router";
 import { experienceRouter } from "./experience-router";
 import { enforceDistributedRateLimit } from "./_core/distributed-rate-limit";
@@ -400,15 +398,17 @@ export const appRouter = router({
               });
             }
           }),
-        mine: protectedProcedure.query(({ ctx }) =>
-          db.getUserProfile(ctx.user.id),
-        ),
+        // The users row carries the password hash: it must never reach the app.
+        mine: protectedProcedure.query(async ({ ctx }) => {
+          const profile = await db.getUserProfile(ctx.user.id);
+          return profile ? toPublicAccount(profile) : null;
+        }),
         update: protectedProcedure
           .input(
             z.object({ name: z.string().trim().min(2).max(160).optional() }),
           )
-          .mutation(({ ctx, input }) =>
-            db.updateUserProfile(ctx.user.id, input),
+          .mutation(async ({ ctx, input }) =>
+            toPublicAccount(await db.updateUserProfile(ctx.user.id, input)),
           ),
         requestEmailChange: protectedProcedure
           .input(z.object({ email: z.string().trim().email().max(320) }))
@@ -1092,8 +1092,10 @@ export const appRouter = router({
     }),
     courier: router({
       profile: router({
-        mine: protectedProcedure.query(({ ctx }) =>
-          db.getCourierProfileByUser(ctx.user.id),
+        // null, not undefined, for someone without a profile yet: React Query
+        // rejects undefined data and the courier screen logged an error.
+        mine: protectedProcedure.query(
+          async ({ ctx }) => (await db.getCourierProfileByUser(ctx.user.id)) ?? null,
         ),
         register: protectedProcedure
           .input(
@@ -1281,6 +1283,7 @@ export const appRouter = router({
                     imageModel: settings.imageModel,
                     imageQuality: settings.imageQuality,
                   },
+                  { userId: ctx.user.id, storeId: store.id },
                 ),
                 90_000,
                 "A criação do anúncio demorou para responder. Tente novamente.",
@@ -1910,7 +1913,8 @@ export const appRouter = router({
                 input.storeId,
               );
             } catch (error) {
-              if (!isUniqueConstraintError(error)) throw error;
+              // See the note on the main path below: any failure of a repeated key
+              // answers with the order the first request created.
               const raced = await recoverConcurrentFiadoOrder();
               if (raced) return raced;
               throw error;
@@ -1966,7 +1970,9 @@ export const appRouter = router({
               input.paymentMethod,
             );
           } catch (error) {
-            if (!isUniqueConstraintError(error)) throw error;
+            // A double tap sends the same key twice at once. The second request can
+            // fail on the unique key, or earlier, on stock the first one just
+            // reserved. Either way the order exists: answer with it, not an error.
             const raced = await recoverConcurrentOrder();
             if (raced) return raced;
             throw error;
@@ -2490,7 +2496,8 @@ export const appRouter = router({
               interpretVoiceCommand(
                 input.mode,
                 input.command,
-                settings?.textModel,
+                settings?.textModel || undefined,
+                { feature: "voz_comando", userId: ctx.user?.id ?? null },
               ),
               15_000,
               "O assistente demorou para responder. Tente novamente.",
@@ -2551,6 +2558,7 @@ export const appRouter = router({
                 audioUrl: signedUrl,
                 language: "pt",
                 model: settings?.speechModel,
+                usage: { feature: "voz_transcricao", userId: ctx.user.id },
               }),
               45_000,
               "A transcrição demorou para responder. Tente novamente.",

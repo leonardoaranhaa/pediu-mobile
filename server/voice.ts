@@ -1,4 +1,5 @@
-import { AI_UNAVAILABLE, openAiChat, openAiConfigured } from "./_core/openai";
+import { DEFAULT_TEXT_MODEL } from "../shared/ai-models";
+import { AI_UNAVAILABLE, openAiChat, openAiConfigured, type AiUsageContext } from "./_core/openai";
 
 export type VoiceMode = "customer" | "seller";
 export type VoiceAction = "doces" | "pedidos" | "loja" | "venda" | "fiado" | "catalogo" | "divulgar" | "fallback";
@@ -11,7 +12,8 @@ const ACTIONS_BY_MODE: Record<VoiceMode, VoiceAction[]> = {
 export async function interpretVoiceCommand(
   mode: VoiceMode,
   command: string,
-  textModel = "gpt-5-mini",
+  textModel = DEFAULT_TEXT_MODEL,
+  usage?: AiUsageContext,
 ) {
   const allowedActions = ACTIONS_BY_MODE[mode];
   if (!openAiConfigured()) {
@@ -25,6 +27,7 @@ export async function interpretVoiceCommand(
     content = await openAiChat({
     model: textModel,
     maxTokens: 300,
+    usage: usage ?? { feature: "voz_comando" },
     messages: [
       { role: "system", content: `Você é o assistente do Pediu. Interprete o comando em português e escolha somente uma ação permitida. Modo: ${mode}. Ações permitidas: ${allowedActions.join(", ")}. Nunca invente ações, não confirme pagamentos e não execute operações financeiras. Se não houver correspondência, use fallback.` },
       { role: "user", content: command.slice(0, 500) },

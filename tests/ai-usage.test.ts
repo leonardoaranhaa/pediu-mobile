@@ -1,0 +1,71 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { openAiChat, openAiToolStep } from "../server/_core/openai";
+import * as db from "../server/db";
+
+const response = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
+
+describe("AI usage recording", () => {
+  const previousKey = process.env.OPENAI_API_KEY;
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousKey;
+  });
+
+  it("records tokens and cost of an assistant step for the person who asked", async () => {
+    process.env.OPENAI_API_KEY = "test-key";
+    const record = vi.spyOn(db, "recordAiUsage").mockResolvedValue();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      response({
+        id: "chatcmpl-1",
+        choices: [{ message: { content: "Oi", tool_calls: [] } }],
+        usage: {
+          prompt_tokens: 3000,
+          completion_tokens: 400,
+          prompt_tokens_details: { cached_tokens: 1000 },
+          completion_tokens_details: { reasoning_tokens: 0 },
+        },
+      }),
+    );
+    await openAiToolStep({ model: "gpt-6.1-terra", messages: [], tools: [], usage: { feature: "assistente", userId: 7 } });
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        feature: "assistente",
+        userId: 7,
+        storeId: null,
+        model: "gpt-6.1-terra",
+        inputTokens: 3000,
+        cachedTokens: 1000,
+        outputTokens: 400,
+        costUsd: "0.004050",
+        requestId: "chatcmpl-1",
+      }),
+    );
+    // 0.00405 USD at the plan's 5.543 BRL.
+    expect(record.mock.calls[0]?.[0].costBrl).toBe("0.0224");
+  });
+
+  it("records an empty reply too, since it was billed", async () => {
+    process.env.OPENAI_API_KEY = "test-key";
+    const record = vi.spyOn(db, "recordAiUsage").mockResolvedValue();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      response({ choices: [{ message: { content: "" } }], usage: { prompt_tokens: 77, completion_tokens: 300 } }),
+    );
+    await expect(
+      openAiChat({ model: "gpt-5-mini", messages: [], maxTokens: 300, usage: { feature: "voz_comando" } }),
+    ).rejects.toThrow();
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ feature: "voz_comando", outputTokens: 300 }));
+  });
+
+  it("still answers when recording fails", async () => {
+    process.env.OPENAI_API_KEY = "test-key";
+    vi.spyOn(db, "recordAiUsage").mockRejectedValue(new Error("db down"));
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      response({ choices: [{ message: { content: "{\"ok\":true}" } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }),
+    );
+    await expect(
+      openAiChat({ model: "gpt-6.1-terra", messages: [], usage: { feature: "anuncio_texto", storeId: 3 } }),
+    ).resolves.toBe("{\"ok\":true}");
+  });
+});

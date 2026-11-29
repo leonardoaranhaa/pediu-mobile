@@ -1,14 +1,15 @@
 # Servidor do Pediu na Render, plano gratuito.
 # Uma instância só. Ela desliga depois de cerca de 15 minutos sem visita.
 # O banco é o Postgres do Supabase. Cole a connection string no painel.
-# A região virginia é a disponível no plano free. O banco continua em São Paulo.
+# O serviço no ar (pediu-mobile, região oregon) foi criado pelo painel e publica a branch main.
+# Este arquivo descreve o mesmo serviço. O banco continua em São Paulo.
 # Este arquivo não contém senhas.
 services:
   - type: web
-    name: pediu-api
+    name: pediu-mobile
     runtime: node
     plan: free
-    region: virginia
+    region: oregon
     branch: main
     buildCommand: pnpm install --frozen-lockfile && pnpm build
     startCommand: pnpm start

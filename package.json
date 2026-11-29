@@ -38,6 +38,7 @@
     "go-live:backup-restore": "tsx scripts/go-live-backup-restore.ts",
     "go-live:stress": "tsx scripts/go-live-stress.ts",
     "go-live:deployment": "tsx scripts/go-live-deployment.ts",
+    "simulate:usage": "tsx scripts/simulate-usage.ts",
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "android": "expo run:android",
     "ios": "expo run:ios",

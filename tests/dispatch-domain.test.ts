@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  answeredOfferOutcome,
   boundedDispatchOfferTtl,
+  OFFER_TAKEN_MESSAGE,
   dispatchOfferExpiresAt,
   dispatchReofferKey,
   offerStillBlocksCourier,
@@ -40,5 +42,28 @@ describe("dispatch reoffer policy", () => {
     expect(offerStillBlocksCourier("expired", now, now)).toBe(false);
     expect(offerStillBlocksCourier("rejected", now, now)).toBe(false);
     expect(offerStillBlocksCourier("cancelled", now, now)).toBe(false);
+  });
+});
+
+describe("answering an offer that is no longer pending", () => {
+  it("repeats only the courier's own answer", () => {
+    expect(answeredOfferOutcome({ status: "accepted", accept: true, hasOwnAssignment: true })).toEqual({ replay: true });
+    expect(answeredOfferOutcome({ status: "rejected", accept: false, hasOwnAssignment: false })).toEqual({ replay: true });
+  });
+
+  it("refuses accepting a ride another courier already took", () => {
+    // Found by the usage simulation: the loser used to get OK and an empty ride tab.
+    expect(answeredOfferOutcome({ status: "cancelled", accept: true, hasOwnAssignment: false })).toEqual({
+      refusal: OFFER_TAKEN_MESSAGE,
+    });
+  });
+
+  it("refuses the other stale answers with a clear reason", () => {
+    expect(answeredOfferOutcome({ status: "expired", accept: true, hasOwnAssignment: false })).toEqual({ refusal: "Esta oferta expirou" });
+    expect(answeredOfferOutcome({ status: "rejected", accept: true, hasOwnAssignment: false })).toEqual({ refusal: "Você recusou esta corrida." });
+    expect(answeredOfferOutcome({ status: "accepted", accept: false, hasOwnAssignment: true })).toEqual({ refusal: "Você já aceitou esta corrida." });
+    expect(answeredOfferOutcome({ status: "accepted", accept: true, hasOwnAssignment: false })).toEqual({
+      refusal: "Esta corrida não está mais disponível.",
+    });
   });
 });

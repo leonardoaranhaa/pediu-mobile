@@ -47,7 +47,7 @@ export function OpeningHoursEditor({
           Sem horário definido
         </Text>
         <Text style={{ color: "#6E635A", fontSize: 13, lineHeight: 18 }}>
-          A loja fica aberta sempre que "Loja aberta" estiver ligado. Nada é salvo até você definir os dias.
+          A loja fica aberta sempre que “Loja aberta” estiver ligado. Nada é salvo até você definir os dias.
         </Text>
         <Pressable
           accessibilityRole="button"
