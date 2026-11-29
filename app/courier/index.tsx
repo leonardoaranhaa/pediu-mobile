@@ -135,6 +135,8 @@ export default function CourierHomePage() {
   const [cashReceived, setCashReceived] = useState(false);
   const [deliveryPhoto, setDeliveryPhoto] = useState<string>();
   const [deliveryNotice, setDeliveryNotice] = useState("");
+  // Why the last accept/decline did not go through (e.g. another courier took the ride).
+  const [offerNotice, setOfferNotice] = useState("");
   const [tab, setTab] = useState<"offers" | "ride" | "earnings" | "account">("offers");
   const [assistantOpen, setAssistantOpen] = useState(false);
   const watcher = useRef<Location.LocationSubscription | null>(null);
@@ -176,15 +178,25 @@ export default function CourierHomePage() {
     },
   });
   const accept = trpc.pediu.courier.acceptOffer.useMutation({
+    onMutate: () => setOfferNotice(""),
     onSuccess: async () => {
       setTab("ride");
       await offers.refetch();
       await active.refetch();
       await profile.refetch();
     },
+    onError: (error) => {
+      setOfferNotice(error.message);
+      void offers.refetch();
+    },
   });
   const reject = trpc.pediu.courier.rejectOffer.useMutation({
+    onMutate: () => setOfferNotice(""),
     onSuccess: () => void offers.refetch(),
+    onError: (error) => {
+      setOfferNotice(error.message);
+      void offers.refetch();
+    },
   });
   const sendLocation = trpc.pediu.experience.delivery.location.useMutation({
     onSuccess: async () => {
@@ -630,6 +642,11 @@ export default function CourierHomePage() {
       {tab === "offers" ? (
       <>
       <OpsSectionTitle title="Ofertas" count={offers.data?.length ?? 0} />
+      {offerNotice ? (
+        <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>
+          {offerNotice}
+        </Text>
+      ) : null}
       {offers.isLoading ? (
         <OpsCard>
           <ActivityIndicator color={PEDIU.coral} />

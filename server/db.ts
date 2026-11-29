@@ -140,6 +140,7 @@ import {
 import { postgresConnectionOptions } from "./postgres-url";
 import {
   DEFAULT_DISPATCH_OFFER_TTL_MS,
+  answeredOfferOutcome,
   boundedDispatchOfferTtl,
   dispatchOfferExpiresAt,
   dispatchReofferKey,
@@ -4642,6 +4643,12 @@ export async function respondToDeliveryOffer(input: {
           )
           .limit(1)
       )[0];
+      const outcome = answeredOfferOutcome({
+        status: offer.status,
+        accept: input.accept,
+        hasOwnAssignment: Boolean(assignment),
+      });
+      if ("refusal" in outcome) throw new Error(outcome.refusal);
       return { offer, assignment };
     }
     if (!input.accept) {
