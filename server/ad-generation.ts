@@ -1,3 +1,4 @@
+import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL } from "../shared/ai-models";
 import { openAiChat, openAiConfigured, openAiImage, AI_UNAVAILABLE } from "./_core/openai";
 
 export type AdGenerationInput = {
@@ -46,8 +47,8 @@ export async function generateAdCreative(
   models?: { textModel?: string; imageModel?: string; imageQuality?: string },
 ): Promise<GeneratedAdCreative> {
   if (!openAiConfigured()) throw new Error(AI_UNAVAILABLE);
-  const textModel = models?.textModel || "gpt-5-mini";
-  const imageModel = models?.imageModel || "gpt-image-2";
+  const textModel = models?.textModel || DEFAULT_TEXT_MODEL;
+  const imageModel = models?.imageModel || DEFAULT_IMAGE_MODEL;
   const imageQuality = models?.imageQuality || "medium";
   const data = cleanInput(input);
   if (!data.storeName || !data.productName || !data.category || !data.price) {

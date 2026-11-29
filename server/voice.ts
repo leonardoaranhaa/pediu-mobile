@@ -1,3 +1,4 @@
+import { DEFAULT_TEXT_MODEL } from "../shared/ai-models";
 import { AI_UNAVAILABLE, openAiChat, openAiConfigured } from "./_core/openai";
 
 export type VoiceMode = "customer" | "seller";
@@ -11,7 +12,7 @@ const ACTIONS_BY_MODE: Record<VoiceMode, VoiceAction[]> = {
 export async function interpretVoiceCommand(
   mode: VoiceMode,
   command: string,
-  textModel = "gpt-5-mini",
+  textModel = DEFAULT_TEXT_MODEL,
 ) {
   const allowedActions = ACTIONS_BY_MODE[mode];
   if (!openAiConfigured()) {

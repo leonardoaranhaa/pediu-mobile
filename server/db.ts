@@ -1,3 +1,4 @@
+import { DEFAULT_IMAGE_MODEL, DEFAULT_SPEECH_MODEL, DEFAULT_TEXT_MODEL } from "../shared/ai-models";
 import {
   and,
   desc,
@@ -1958,10 +1959,10 @@ export async function holdGeneratedAdForReview(
 
 const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   id: 1,
-  textModel: "gpt-5-mini",
-  imageModel: "gpt-image-2",
+  textModel: DEFAULT_TEXT_MODEL,
+  imageModel: DEFAULT_IMAGE_MODEL,
   imageQuality: "medium",
-  speechModel: "whisper-1",
+  speechModel: DEFAULT_SPEECH_MODEL,
   creditPrice: "1.00",
   dailyCap: 40,
   updatedAt: new Date(),

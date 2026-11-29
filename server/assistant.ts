@@ -1,3 +1,4 @@
+import { DEFAULT_TEXT_MODEL } from "../shared/ai-models";
 import type { AssistantAudience, AssistantCartLine, AssistantCard, AssistantTurn } from "../shared/assistant";
 import { ASSISTANT_UNAVAILABLE, assistantTextForUser, stripAssistantTokens } from "../shared/assistant";
 import { openAiConfigured, openAiToolStep } from "./_core/openai";
@@ -128,7 +129,7 @@ export async function runAssistantChat(input: {
   const audience = await resolveAssistantAudience(input.user);
   if (!openAiConfigured()) return presentTurn(blankTurn(ASSISTANT_UNAVAILABLE));
   const settings = await db.getPlatformSettings().catch(() => null);
-  const model = settings?.textModel?.trim() || "gpt-5-mini";
+  const model = settings?.textModel?.trim() || DEFAULT_TEXT_MODEL;
   const tools = toolsForAudience(audience).map((tool) => ({
     type: "function" as const,
     function: {
