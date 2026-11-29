@@ -1092,8 +1092,10 @@ export const appRouter = router({
     }),
     courier: router({
       profile: router({
-        mine: protectedProcedure.query(({ ctx }) =>
-          db.getCourierProfileByUser(ctx.user.id),
+        // null, not undefined, for someone without a profile yet: React Query
+        // rejects undefined data and the courier screen logged an error.
+        mine: protectedProcedure.query(
+          async ({ ctx }) => (await db.getCourierProfileByUser(ctx.user.id)) ?? null,
         ),
         register: protectedProcedure
           .input(
