@@ -56,6 +56,8 @@ const PASSWORD = process.env.SIM_PASSWORD ?? "Simulacao-Pediu-2026";
 const SEED = intEnv("SIM_SEED", Date.now() % 2_147_483_647);
 const REPORT_PATH = process.env.SIM_REPORT?.trim();
 const STOCK_PER_TRACKED_ITEM = 40;
+/** Share of ride offers a courier declines; raise it to stress accept/decline races. */
+const REJECT_RATE = Number(process.env.SIM_REJECT_RATE ?? 0.05);
 
 const runId = crypto.randomBytes(3).toString("hex");
 const startedAt = Date.now();
@@ -214,7 +216,7 @@ let customersDone = false;
 const emailFor = (role: string, index: number) => `sim-${runId}-${role}${index}@example.test`;
 const phoneFor = (index: number) => `1199${String(1_000_000 + index).slice(-7)}`;
 const notMine = (error: ApiError) =>
-  error.status === 409 || /não está mais disponível|expirou|indisponível|já tem um motoboy|já foi aceito|não encontrada|primeiro/i.test(error.message);
+  error.status === 409 || /não está mais disponível|expirou|indisponível|já tem um motoboy|já foi aceito|já aceitou|recusou|não encontrada|primeiro/i.test(error.message);
 
 async function signup(name: string, email: string, intent: "customer" | "merchant" | "courier", index: number) {
   const result = await call<{ token: string; user: { id: number } }>(
@@ -464,7 +466,7 @@ async function courierOperate(
     }
     const offer = offers[0];
     await think(150, 500); // reading the ride
-    if (chance(0.05)) {
+    if (chance(REJECT_RATE)) {
       await call("pediu.courier.rejectOffer", { offerId: offer.id }, { token, mutation: true, expect: notMine }).catch(() => undefined);
       bump("courier:rejected");
       continue;

@@ -4623,13 +4623,30 @@ export async function respondToDeliveryOffer(input: {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   return db.transaction(async (tx) => {
-    const offer = (
+    const found = (
       await tx
-        .select()
+        .select({ id: deliveryOffers.id, orderId: deliveryOffers.orderId })
         .from(deliveryOffers)
         .where(
           sql`${deliveryOffers.id} = ${input.offerId} AND ${deliveryOffers.courierUserId} = ${input.courierUserId}`,
         )
+        .limit(1)
+    )[0];
+    if (!found) throw new Error("Oferta não encontrada ou não autorizada");
+    // Lock the order before touching any offer, the same order the reoffer path
+    // uses. Otherwise one courier accepting while another declines the same ride
+    // lock the order and the offers in opposite order and deadlock.
+    await tx
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.id, found.orderId))
+      .for("update");
+    // Read the offer again under the lock: another courier may have just won it.
+    const offer = (
+      await tx
+        .select()
+        .from(deliveryOffers)
+        .where(eq(deliveryOffers.id, found.id))
         .limit(1)
     )[0];
     if (!offer) throw new Error("Oferta não encontrada ou não autorizada");
