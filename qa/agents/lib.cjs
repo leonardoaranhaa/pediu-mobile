@@ -29,6 +29,14 @@ const DEVICES = {
 };
 
 let browserPromise;
+/** The persona id the agent wrote to .qa/persona when it started (see RUNBOOK). */
+function readPersona() {
+  try {
+    return fs.readFileSync(path.join(ROOT, ".qa/persona"), "utf8").trim();
+  } catch {
+    return "";
+  }
+}
 function browser() {
   browserPromise ??= chromium.launch({ headless: true });
   return browserPromise;
@@ -333,6 +341,32 @@ async function open(name, options = {}) {
       for (const r of failedRequests) issues.push({ check: "server-error", detail: r });
       fs.appendFileSync(auditPath, JSON.stringify({ screen, at: new Date().toISOString(), issues }) + "\n");
       return issues;
+    },
+    /**
+     * Say how the moment felt, in the persona's own words, right when it happens:
+     *   await me.feedback("+", "Achei a pizza em dois toques", { screen: "home" });
+     *   await me.feedback("-", "Não sei se o pedido foi enviado", { screen: "checkout", severity: "P1" });
+     * Kind: "+" positive, "-" negative, "?" doubt. Saved to .qa/feedback/<name>.jsonl and
+     * printed as a [[FEEDBACK]] line, which the orchestrator collects live.
+     */
+    async feedback(kind, text, { screen, severity, shot } = {}) {
+      const kinds = { "+": "positivo", "-": "negativo", "?": "duvida" };
+      const entry = {
+        id: `${name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        persona: process.env.QA_PERSONA || readPersona() || name,
+        actor: name,
+        at: new Date().toISOString(),
+        kind: kinds[kind] || kind,
+        text: String(text).slice(0, 400),
+        screen: screen || new URL(page.url()).pathname,
+        ...(severity ? { severity } : {}),
+        ...(shot ? { shot } : {}),
+      };
+      const dir = path.join(ROOT, ".qa/feedback");
+      fs.mkdirSync(dir, { recursive: true });
+      fs.appendFileSync(path.join(dir, `${name}.jsonl`), JSON.stringify(entry) + "\n");
+      console.log("[[FEEDBACK]] " + JSON.stringify(entry));
+      return entry;
     },
     /** Log in from the login screen, typing like a person. */
     async login(email, password) {

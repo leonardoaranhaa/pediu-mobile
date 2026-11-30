@@ -31,6 +31,7 @@ tudo que estiver quebrado, confuso ou feio — com passos para reproduzir e prin
 ```bash
 bash scripts/qa-stack.sh        # Postgres + API + web + dados de exemplo
 cat .qa/world.json              # logins de admin, lojistas, motoboys e clientes
+echo "<id-da-sua-persona>" > .qa/persona   # identifica seus feedbacks
 ```
 
 Se falhar, leia `.qa/logs/*.log`, tente de novo uma vez e, se continuar
@@ -75,6 +76,30 @@ Em toda tela, confira também:
 - modo claro **e** escuro, se a persona permitir;
 - recarregar a página no meio do fluxo (o app deve voltar onde estava ou explicar);
 - textos em português correto e sem jargão técnico.
+
+## Feedback em tempo real
+
+O orquestrador acompanha você **enquanto** testa. Sempre que sentir algo como
+a persona — bom ou ruim — registre na hora, com a voz dela:
+
+```js
+await me.feedback("+", "Troquei pro tema Onda e o mascote mudou junto, achei lindo", { screen: "configurações" });
+await me.feedback("-", "O texto do cupom sumiu no escuro, não consigo ler", { screen: "vantagens", severity: "P2", shot: await me.shot("cupom-escuro") });
+await me.feedback("?", "Não sei se esse botão salva ou só fecha", { screen: "perfil" });
+```
+
+- Pelo menos **um feedback por tela ou etapa** da missão, e sempre que algo
+  surpreender (para bem ou para mal).
+- Positivo vale tanto quanto negativo: diga o que agradou, para não ser mexido.
+- Frases curtas, de usuário, não de programador ("não achei onde pagar", não
+  "falta CTA no checkout").
+- **O orquestrador só lê as suas mensagens, não a saída dos scripts.** Depois
+  de cada script, copie para a sua mensagem, sem mudar nada, as linhas
+  `[[FEEDBACK]] {...}` que ele imprimiu. Uma linha por feedback.
+- Se sentir algo fora de um script (ex.: ao olhar um print), escreva você mesmo
+  na mensagem uma linha exatamente assim:
+  `[[FEEDBACK]] {"persona":"<id>","kind":"negativo","screen":"<tela>","text":"<frase>"}`
+  (`kind`: positivo, negativo ou duvida; `severity` e `shot` são opcionais).
 
 ## 3. Critérios da Google Play
 

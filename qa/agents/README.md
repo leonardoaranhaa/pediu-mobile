@@ -12,6 +12,7 @@ dentro do próprio contêiner. Nenhuma toca produção.
 | `qa/agents/personas.json` | As 15 pessoas: papel, aparelho, tema, missão e foco |
 | `qa/agents/RUNBOOK.md` | Regras, passo a passo e formato do relatório |
 | `qa/agents/consolidate.mjs` | Junta os 15 relatórios num `SUMMARY.md` priorizado |
+| `qa/agents/collect-feedback.mjs` | Junta o feedback ao vivo (`[[FEEDBACK]]`) num `feedback.jsonl` e num placar por persona |
 
 ## O que cada agente faz
 
@@ -26,6 +27,18 @@ dentro do próprio contêiner. Nenhuma toca produção.
   permissões no momento certo) e as políticas da loja (excluir conta,
   política de privacidade, dados pedidos, bens digitais × Play Billing,
   denúncia de conteúdo). O `SUMMARY.md` traz uma seção "Prontidão Google Play".
+
+- **Dá feedback ao vivo:** a cada tela ou etapa registra, na voz da persona,
+  o que agradou (👍), o que irritou (👎) e o que deixou em dúvida (🤔), com
+  `me.feedback(...)`, e repete a linha `[[FEEDBACK]]` na própria mensagem.
+
+## Feedback em tempo real
+
+Durante a rodada, o orquestrador lê só as mensagens novas de cada sessão
+(`list_events` com `after_id`), passa as linhas `[[FEEDBACK]]` por
+`node qa/agents/collect-feedback.mjs qa/reports/<rodada>` e grava cada
+feedback na página ao vivo "Pediu QA ao vivo" (dashboard com placar por agente
+e o feed filtrável). Coleta a cada ~10 minutos enquanto houver agente rodando.
 
 ## O que os agentes não substituem
 
