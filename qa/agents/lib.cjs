@@ -8,6 +8,8 @@
 //   await me.tap("Entrar");
 //   await me.field("E-mail", "x@example.test");
 //   await me.shot("login-preenchido");        // .qa/shots/<persona>/NN-login-preenchido.png
+//   await me.swipe(500); await me.back();     // finger gestures, Android back
+//   console.log(await me.playAudit("login")); // Google Play pre-launch style checks
 //   await me.close();
 //
 // Each call to open() is one person on one device. Open two at once to play
@@ -89,15 +91,43 @@ async function open(name, options = {}) {
   });
   let n = fs.readdirSync(shotsDir).length;
 
+  // Real touch gestures go through the DevTools protocol, like a finger on the screen.
+  const cdp = await ctx.newCDPSession(page);
+  const human = (min = 350, max = 900) => page.waitForTimeout(min + Math.random() * (max - min));
+  const auditPath = path.join(ROOT, ".qa/play-audit", `${name}.jsonl`);
+  fs.mkdirSync(path.dirname(auditPath), { recursive: true });
+
+  /** Find a visible element by its text, or failing that by its accessibility label. */
+  async function locate(text, exact) {
+    const byText = page.getByText(text, { exact });
+    if (await byText.count()) return byText.last();
+    return page.getByRole("button", { name: text, exact }).first();
+  }
+
+  /** Finger tap at the element's center, with a few pixels of human imprecision. */
+  async function touch(el) {
+    await el.scrollIntoViewIfNeeded({ timeout: 10_000 });
+    const box = await el.boundingBox();
+    if (!box) throw new Error("element not on screen");
+    const jitter = (size) => (Math.random() - 0.5) * Math.min(8, size / 3);
+    await page.touchscreen.tap(box.x + box.width / 2 + jitter(box.width), box.y + box.height / 2 + jitter(box.height));
+  }
+
   const me = {
     page,
     context: ctx,
     errors,
     failedRequests,
-    /** Open a route, e.g. "/", "/search", "/coupons", "/account/settings". */
+    /**
+     * Open the app at a route. A real user only ever does this once (opening the
+     * app or tapping a notification/link); after that, move with taps and back.
+     */
     async go(route = "/") {
+      const started = Date.now();
       await page.goto(BASE + route, { waitUntil: "networkidle", timeout: 120_000 }).catch((e) => errors.push("goto: " + e.message));
-      await page.waitForTimeout(1000);
+      const ms = Date.now() - started;
+      if (ms > 5000) errors.push(`slow-open: ${route} took ${ms} ms (Play flags slow starts)`);
+      await human(800, 1200);
     },
     /** Screenshot into .qa/shots/<name>/; returns the file path for the report. */
     async shot(label) {
@@ -107,27 +137,38 @@ async function open(name, options = {}) {
       await page.screenshot({ path: file });
       return path.relative(ROOT, file);
     },
-    /** Tap the last visible element with this text (exact by default). */
+    /** Tap with a finger on the element showing this text (or with this accessibility label). */
     async tap(text, { exact = true } = {}) {
-      const el = page.getByText(text, { exact }).last();
-      await el.scrollIntoViewIfNeeded({ timeout: 10_000 });
-      await el.click({ timeout: 10_000 });
-      await page.waitForTimeout(800);
+      await touch(await locate(text, exact));
+      await human();
     },
-    /** Tap a button by its accessibility label, e.g. "Abrir pedidos". */
+    /** Tap a control by its accessibility label, e.g. "Abrir pedidos" (what TalkBack reads). */
     async press(label, { exact = true } = {}) {
-      await page.getByRole("button", { name: label, exact }).first().click({ timeout: 10_000 });
-      await page.waitForTimeout(800);
+      await touch(page.getByRole("button", { name: label, exact }).first());
+      await human();
     },
-    /** Fill the input that follows a visible label, or an input with that placeholder. */
-    async field(label, value) {
+    /** Long press (e.g. 600 ms) on the element with this text. */
+    async longPress(text, ms = 600, { exact = true } = {}) {
+      const el = await locate(text, exact);
+      await el.scrollIntoViewIfNeeded({ timeout: 10_000 });
+      const box = await el.boundingBox();
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      await page.waitForTimeout(ms);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await human();
+    },
+    /** Tap the field under/after this label and type like a person (one key at a time). */
+    async field(label, value, { delay = 60 } = {}) {
       let input = page.getByPlaceholder(label, { exact: false }).first();
       if (!(await input.count())) {
         input = page.getByText(label, { exact: true }).last().locator("xpath=following::input[1] | following::textarea[1]").first();
       }
-      await input.scrollIntoViewIfNeeded({ timeout: 10_000 });
-      await input.fill("");
-      await input.fill(value);
+      await touch(input);
+      await page.keyboard.press("Control+A");
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type(value, { delay });
+      await human(200, 500);
     },
     /** Choose a file in the picker that opens when this text is tapped. */
     async upload(text, file) {
@@ -169,24 +210,141 @@ async function open(name, options = {}) {
           .slice(0, 80),
       );
     },
-    /** Scroll every scrollable area by `dy` pixels (React Native web scrolls inner views, not the page). */
-    async scroll(dy = 600) {
-      await page.evaluate((dy) => {
-        document.querySelectorAll("*").forEach((el) => {
-          if (el.scrollHeight > el.clientHeight + 40 && getComputedStyle(el).overflowY !== "visible") el.scrollTop += dy;
-        });
-      }, dy);
-      await page.waitForTimeout(600);
+    /** Swipe the finger up (positive dy) to scroll down, from the middle of the screen. */
+    async swipe(dy = 500, { x, y } = {}) {
+      const vp = page.viewportSize();
+      await cdp.send("Input.synthesizeScrollGesture", {
+        x: x ?? Math.round(vp.width / 2),
+        y: y ?? Math.round(vp.height * 0.6),
+        yDistance: -dy,
+        gestureSourceType: "touch",
+        speed: 900 + Math.round(Math.random() * 400),
+      });
+      await human(400, 800);
     },
-    /** Log in with e-mail and password from the login screen. */
+    /** Swipe sideways (carousels, category rows): positive dx moves content left. */
+    async swipeSideways(dx = 250, { y } = {}) {
+      const vp = page.viewportSize();
+      await cdp.send("Input.synthesizeScrollGesture", {
+        x: Math.round(vp.width * 0.7),
+        y: y ?? Math.round(vp.height / 2),
+        xDistance: -dx,
+        gestureSourceType: "touch",
+      });
+      await human(400, 800);
+    },
+    /** Same as swipe(); kept for older scripts. */
+    async scroll(dy = 600) {
+      await me.swipe(dy);
+    },
+    /**
+     * The Android back button / back gesture. On the app's first screen Android
+     * closes the app; here that returns "closed" and the app is reopened, the way
+     * a person would tap the icon again.
+     */
+    async back() {
+      const before = page.url();
+      await page.goBack({ waitUntil: "networkidle", timeout: 30_000 }).catch(() => undefined);
+      if (!page.url().startsWith(BASE)) {
+        await page.goto(before, { waitUntil: "networkidle", timeout: 120_000 }).catch((e) => errors.push("reopen: " + e.message));
+        await human(1000, 1500);
+        return "closed";
+      }
+      await human();
+      return "back";
+    },
+    /** Rotate the phone (portrait <-> landscape). */
+    async rotate() {
+      const vp = page.viewportSize();
+      await page.setViewportSize({ width: vp.height, height: vp.width });
+      await human(700, 1200);
+    },
+    /** Send the app to the background (home button / another app) for `ms`, then return. */
+    async background(ms = 5000) {
+      await cdp.send("Page.setWebLifecycleState", { state: "frozen" }).catch(() => undefined);
+      await page.waitForTimeout(ms);
+      await cdp.send("Page.setWebLifecycleState", { state: "active" }).catch(() => undefined);
+      await human(700, 1200);
+    },
+    /** Close the app and open it again (process death): state should come back. */
+    async relaunch() {
+      await page.reload({ waitUntil: "networkidle", timeout: 120_000 }).catch((e) => errors.push("relaunch: " + e.message));
+      await human(1000, 1500);
+    },
+    /**
+     * Check the current screen the way Google Play's pre-launch report does:
+     * touch targets under 48dp, controls without an accessibility label, text
+     * contrast under 4.5:1 (3:1 for large text), plus crashes and server errors
+     * seen so far. Appends to .qa/play-audit/<name>.jsonl and returns the issues.
+     */
+    async playAudit(screen) {
+      const issues = await page.evaluate(() => {
+        const out = [];
+        const onScreen = (r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+        const name = (el) =>
+          (el.getAttribute("aria-label") || el.getAttribute("title") || el.getAttribute("placeholder") || el.textContent || "").trim();
+        for (const el of document.querySelectorAll('[role="button"],button,a[href],[role="link"],[role="switch"],[role="checkbox"],input,textarea')) {
+          const r = el.getBoundingClientRect();
+          if (!onScreen(r) || getComputedStyle(el).visibility === "hidden") continue;
+          const label = name(el).slice(0, 50);
+          if (r.width < 48 || r.height < 48) {
+            // Play measures the tappable area; inline text links inside a sentence are exempt.
+            if (!(el.tagName === "A" && el.closest("p"))) out.push({ check: "touch-target", label: label || "(sem rótulo)", size: `${Math.round(r.width)}x${Math.round(r.height)}` });
+          }
+          if (!label) out.push({ check: "content-label", label: "(sem rótulo)", html: el.outerHTML.slice(0, 120) });
+        }
+        const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+        const lum = ([r, g, b]) => {
+          const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+        };
+        const bgOf = (el) => {
+          for (let n = el; n; n = n.parentElement) {
+            const s = getComputedStyle(n);
+            if (s.backgroundImage !== "none") return null; // text over an image or gradient: not measurable
+            const c = rgb(s.backgroundColor);
+            if (c.length >= 3 && (c[3] === undefined || c[3] > 0.9)) return c;
+          }
+          return [255, 255, 255];
+        };
+        const seen = new Set();
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const t = walker.currentNode.textContent.trim();
+          const el = walker.currentNode.parentElement;
+          if (!t || !el || seen.has(el)) continue;
+          seen.add(el);
+          // Icon fonts (private-use glyphs) and decorative art hidden from screen readers are not text.
+          if (/^[\uE000-\uF8FF\s]+$/.test(t) || el.closest('[aria-hidden="true"]')) continue;
+          const s = getComputedStyle(el);
+          if (!onScreen(el.getBoundingClientRect()) || s.visibility === "hidden" || Number(s.opacity) === 0) continue;
+          const fg = rgb(s.color);
+          const bg = bgOf(el);
+          if (!bg || fg.length < 3) continue;
+          const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+          const ratio = (a + 0.05) / (b + 0.05);
+          const px = parseFloat(s.fontSize);
+          const large = px >= 24 || (px >= 18.66 && Number(s.fontWeight) >= 700);
+          if (ratio < (large ? 3 : 4.5)) out.push({ check: "contrast", text: t.slice(0, 50), ratio: Math.round(ratio * 100) / 100, need: large ? 3 : 4.5 });
+        }
+        return out;
+      });
+      for (const e of errors.filter((e) => e.startsWith("pageerror"))) issues.push({ check: "crash", detail: e });
+      for (const r of failedRequests) issues.push({ check: "server-error", detail: r });
+      fs.appendFileSync(auditPath, JSON.stringify({ screen, at: new Date().toISOString(), issues }) + "\n");
+      return issues;
+    },
+    /** Log in from the login screen, typing like a person. */
     async login(email, password) {
       await me.go("/login");
       await me.field("E-mail", email);
-      await page.locator('input[type="password"]').first().fill(password);
+      await touch(page.locator('input[type="password"]').first());
+      await page.keyboard.type(password, { delay: 50 });
       await me.tap("Entrar");
       await page.waitForTimeout(2500);
       await me.save();
     },
+    /** Lose the connection (airplane mode, elevator) and get it back with offline(false). */
     async offline(on = true) {
       await ctx.setOffline(on);
     },

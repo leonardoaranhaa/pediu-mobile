@@ -41,6 +41,30 @@ for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".md") && f !== 
   }
 }
 
+/** Google Play readiness across every persona's `play` block. */
+function playSection(reports) {
+  const play = reports.map((r) => ({ persona: r.persona, ...(r.play ?? {}) })).filter((p) => Object.keys(p).length > 1);
+  if (!play.length) return ["## Prontidão Google Play", "", "Nenhum relatório trouxe o bloco `play`."];
+  const sum = (k) => play.reduce((n, p) => n + (Number(p[k]) || 0), 0);
+  const failed = (k) => play.filter((p) => p[k] === false).map((p) => p.persona);
+  const found = (k) => [...new Set(play.map((p) => p[k]).filter(Boolean))];
+  const union = (k) => [...new Set(play.flatMap((p) => (Array.isArray(p[k]) ? p[k] : [])))];
+  const where = (k) => (found(k).length ? found(k).join("; ") : "**não encontrado por nenhuma persona**");
+  return [
+    "## Prontidão Google Play",
+    "",
+    `- **Pré-lançamento** (${sum("screens")} telas auditadas): alvos < 48dp ${sum("touchTarget")} · sem rótulo ${sum("contentLabel")} · contraste ${sum("contrast")} · crashes ${sum("crash")}`,
+    `- **Voltar do Android** com problema: ${failed("backOk").join(", ") || "nenhuma"}`,
+    `- **Girar a tela** perdeu estado: ${failed("rotateOk").join(", ") || "nenhuma"}`,
+    `- **Segundo plano / reabrir** perdeu estado: ${failed("resumeOk").join(", ") || "nenhuma"}`,
+    `- **Excluir conta no app:** ${where("deleteAccount")}`,
+    `- **Política de privacidade no app:** ${where("privacyPolicy")}`,
+    `- **Denunciar conteúdo de usuário:** ${where("ugcReport")}`,
+    `- **Compras de bens digitais** (exigem Google Play Billing): ${union("digitalPurchases").join(", ") || "nenhuma"}`,
+    `- **Dados pedidos** (conferir com Segurança dos dados): ${union("dataCollected").join(", ") || "—"}`,
+  ];
+}
+
 const groups = [];
 for (const report of reports) {
   for (const f of report.findings ?? []) {
@@ -70,6 +94,8 @@ const lines = [
   ),
   "",
   "Contagem por severidade: " + ORDER.map((s) => `${s} ${groups.filter((g) => g.severity === s).length}`).join(" · "),
+  "",
+  ...playSection(reports),
   "",
   "Detalhes, passos e prints estão no relatório de cada persona nesta pasta.",
 ];

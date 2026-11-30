@@ -13,6 +13,33 @@ dentro do próprio contêiner. Nenhuma toca produção.
 | `qa/agents/RUNBOOK.md` | Regras, passo a passo e formato do relatório |
 | `qa/agents/consolidate.mjs` | Junta os 15 relatórios num `SUMMARY.md` priorizado |
 
+## O que cada agente faz
+
+- **Mexe como gente:** toque com o dedo (com imprecisão de poucos pixels),
+  digitação tecla por tecla, deslizar, segurar, voltar do Android, girar a
+  tela, sair e voltar ao app, fechar e reabrir, perder a internet — e erra de
+  propósito pelo menos uma vez. Rota direta só para simular notificação/link.
+- **Valida como a Google Play:** em toda tela roda `playAudit`, com os mesmos
+  critérios do relatório de pré-lançamento (alvo de toque ≥ 48dp, rótulos para
+  TalkBack, contraste 4,5:1 / 3:1, crashes, erros de servidor, abertura lenta);
+  confere a qualidade básica de app Android (voltar, girar, segundo plano,
+  permissões no momento certo) e as políticas da loja (excluir conta,
+  política de privacidade, dados pedidos, bens digitais × Play Billing,
+  denúncia de conteúdo). O `SUMMARY.md` traz uma seção "Prontidão Google Play".
+
+## O que os agentes não substituem
+
+- **Os 12 testadores do teste fechado.** Conta pessoal nova na Play Console
+  precisa de 12 pessoas reais, com conta Google, instalando pela Play Store e
+  inscritas por 14 dias seguidos antes de pedir acesso à produção. Agentes não
+  contam e contas falsas violam as regras da Google (risco de banir a conta de
+  desenvolvedor). Use os agentes para chegar ao teste fechado com o app limpo.
+- **O relatório de pré-lançamento real.** Ele roda sozinho em aparelhos Android
+  físicos do Google quando um AAB sobe para uma faixa de teste. Os agentes
+  testam a versão web do mesmo código: pegam a maior parte dos problemas antes,
+  mas travamentos nativos (ANR), câmera e GPS reais só aparecem lá ou num
+  aparelho.
+
 ## Rodada
 
 1. **Piloto:** lance só uma persona (ex.: `02-cliente-noturno-temas`), confira
