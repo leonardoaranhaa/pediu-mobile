@@ -69,7 +69,7 @@ export function ProfileHome() {
 
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ backgroundColor: PEDIU.ink, borderRadius: 24, padding: 18, gap: 4 }}>
+      <View style={{ backgroundColor: PEDIU.deep, borderRadius: 24, padding: 18, gap: 4 }}>
         <Text style={{ color: PEDIU.white, fontSize: 22, fontWeight: "900" }}>{user?.name?.trim() || "Sua conta"}</Text>
         <Text style={{ color: "#F3E6D8", fontSize: 14 }}>{user?.email || "E-mail não informado"}</Text>
         <Text style={{ color: "#F3E6D8", fontSize: 13 }}>{roleLabel}</Text>
@@ -110,6 +110,11 @@ export function ProfileHome() {
         <Row icon="lock-outline" title="Trocar senha" subtitle="Use uma senha que só você sabe" onPress={() => router.push("/account/password")} />
         <Row icon="notifications" title="Notificações" subtitle="Avisos de pedido e entrega" onPress={() => router.push("/account/notifications")} />
         <Row icon="palette" title="Aparência" subtitle="Cores do aplicativo" onPress={() => router.push("/account/settings")} />
+      </Section>
+
+      <Section title="AJUDA E PRIVACIDADE">
+        <Row icon="help-outline" title="Ajuda" subtitle="Dúvidas sobre pedido e pagamento" onPress={() => router.push("/help")} />
+        <Row icon="description" title="Termos e privacidade" subtitle="Uso do Pediu e seus dados (LGPD)" onPress={() => router.push("/account/privacy")} />
       </Section>
 
       <OutlineButton

@@ -16,12 +16,16 @@ import { PediuPressable } from "@/components/pediu-motion";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { bottomSafeInset } from "@/lib/screen-space";
+import { activeThemeVersion, getActiveTheme } from "@/lib/active-theme";
+import type { AppTheme } from "@/lib/app-preferences-core";
 
-export const PEDIU = {
+const PEDIU_BASE = {
   coral: "#E20D2A",
   coralSoft: "#FFE7E7",
   orange: "#FF8A3D",
   ink: "#111111",
+  /** A dark surface in both light and dark mode (hero cards with light text). */
+  deep: "#111111",
   text: "#1A120C",
   muted: "#5F6368",
   canvas: "#FFF4E8",
@@ -31,6 +35,29 @@ export const PEDIU = {
   yellow: "#FFC400",
   peach: "#FFF0D7",
 };
+
+/** Brand colors; the neutral ones (ink, text, muted, canvas, line, deep) follow the active theme. */
+export const PEDIU: typeof PEDIU_BASE = new Proxy(PEDIU_BASE, {
+  get(base, key: string) {
+    const theme = getActiveTheme();
+    if (theme) {
+      switch (key) {
+        case "ink":
+        case "text":
+          return theme.text;
+        case "muted":
+          return theme.muted;
+        case "canvas":
+          return theme.canvas;
+        case "line":
+          return theme.line;
+        case "deep":
+          return theme.deep;
+      }
+    }
+    return base[key as keyof typeof PEDIU_BASE];
+  },
+});
 
 export function Page({
   children,
@@ -311,7 +338,7 @@ export function ToggleRow({
   );
 }
 
-export const s = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: PEDIU.canvas, overflow: "hidden" },
   backgroundOrb: { position: "absolute", borderRadius: 999, opacity: 0.55 },
   backgroundOrbOne: {
@@ -502,4 +529,47 @@ export const s = StyleSheet.create({
   knobOn: { alignSelf: "flex-end" },
   pressed: { transform: [{ scale: 0.98 }], opacity: 0.9 },
   disabled: { opacity: 0.45 },
+});
+
+type PageStyles = typeof baseStyles;
+
+/** The shared styles with the active theme's colors (text, surfaces, lines). */
+function themedStyles(theme: AppTheme): PageStyles {
+  return {
+    ...baseStyles,
+    root: { ...baseStyles.root, backgroundColor: theme.canvas },
+    back: { ...baseStyles.back, backgroundColor: theme.card, borderColor: theme.line },
+    eyebrow: { ...baseStyles.eyebrow, color: theme.primary },
+    title: { ...baseStyles.title, color: theme.text },
+    card: { ...baseStyles.card, backgroundColor: theme.card, borderColor: theme.line },
+    sectionTitle: { ...baseStyles.sectionTitle, color: theme.text },
+    body: { ...baseStyles.body, color: theme.muted },
+    label: { ...baseStyles.label, color: theme.muted },
+    input: { ...baseStyles.input, backgroundColor: theme.canvas, borderColor: theme.line, color: theme.text },
+    primary: { ...baseStyles.primary, backgroundColor: theme.primary, shadowColor: theme.primary },
+    outline: { ...baseStyles.outline, borderColor: theme.primary },
+    outlineText: { ...baseStyles.outlineText, color: theme.primary },
+    row: { ...baseStyles.row, backgroundColor: theme.card, borderColor: theme.line },
+    icon: { ...baseStyles.icon, backgroundColor: theme.primarySoft },
+    rowTitle: { ...baseStyles.rowTitle, color: theme.text },
+    muted: { ...baseStyles.muted, color: theme.muted },
+    toggle: { ...baseStyles.toggle, backgroundColor: theme.line },
+    knob: { ...baseStyles.knob, backgroundColor: theme.card },
+  };
+}
+
+let cached: { version: number; styles: PageStyles } | null = null;
+
+/**
+ * Shared page styles. Screens read `s.muted`, `s.sectionTitle`… directly, so
+ * this follows the active theme instead of fixing light-mode colors.
+ */
+export const s: PageStyles = new Proxy(baseStyles, {
+  get(base, key: string) {
+    const theme = getActiveTheme();
+    if (!theme) return base[key as keyof PageStyles];
+    const version = activeThemeVersion();
+    if (!cached || cached.version !== version) cached = { version, styles: themedStyles(theme) };
+    return cached.styles[key as keyof PageStyles];
+  },
 });

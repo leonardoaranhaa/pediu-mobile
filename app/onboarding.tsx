@@ -148,10 +148,10 @@ export default function OnboardingScreen() {
         />
         <View style={styles.copy}>
           <Text style={[styles.eyebrow, { color: STAGE_PALETTE[item.id as StageId].accent }]}>{item.eyebrow}</Text>
-          <Text style={styles.title} accessibilityRole="header">
+          <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
             {item.title}
           </Text>
-          <Text style={styles.body}>{item.body}</Text>
+          <Text style={[styles.body, { color: theme.muted }]}>{item.body}</Text>
         </View>
       </View>
     ),
@@ -161,24 +161,24 @@ export default function OnboardingScreen() {
   if (phase === "where") {
     const web = Platform.OS === "web";
     return (
-      <View style={[styles.root, styles.where, { paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+      <View style={[styles.root, styles.where, { backgroundColor: theme.canvas, paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
         <StatusBar style="dark" />
         <Pressable
           onPress={() => setPhase("stories")}
           accessibilityRole="button"
           accessibilityLabel="Voltar"
-          style={styles.back}
+          style={[styles.back, { backgroundColor: theme.card, borderColor: theme.line }]}
         >
-          <MaterialIcons name="arrow-back" size={22} color={PEDIU_TOKENS.text} />
+          <MaterialIcons name="arrow-back" size={22} color={theme.text} />
         </Pressable>
         <View style={styles.whereArt}>
           <Pop delay={40} from={0.7}>
-            <View style={styles.whereCircle}>
+            <View style={[styles.whereCircle, { backgroundColor: theme.iconBackground }]}>
               {[0.25, 0.5, 0.75].map((f) => (
-                <View key={`h${f}`} style={[styles.whereStreet, { top: `${f * 100}%`, left: 0, right: 0, height: 8 }]} />
+                <View key={`h${f}`} style={[styles.whereStreet, { backgroundColor: theme.card, top: `${f * 100}%`, left: 0, right: 0, height: 8 }]} />
               ))}
               {[0.33, 0.66].map((f) => (
-                <View key={`v${f}`} style={[styles.whereStreet, { left: `${f * 100}%`, top: 0, bottom: 0, width: 8 }]} />
+                <View key={`v${f}`} style={[styles.whereStreet, { backgroundColor: theme.card, left: `${f * 100}%`, top: 0, bottom: 0, width: 8 }]} />
               ))}
               <View style={styles.whereHalo} />
               <MaterialIcons name="location-on" size={72} color={PEDIU_TOKENS.primary} />
@@ -196,10 +196,10 @@ export default function OnboardingScreen() {
         </View>
         <View style={{ gap: 12 }}>
           <Text style={[styles.eyebrow, { color: theme.primary }]}>QUASE LÁ</Text>
-          <Text style={styles.title} accessibilityRole="header">
+          <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
             Onde você quer receber?
           </Text>
-          <Text style={styles.body}>
+          <Text style={[styles.body, { color: theme.muted }]}>
             {web
               ? "No celular, o Pediu usa a sua localização para mostrar as lojas que entregam aí, com o tempo e a taxa certos."
               : "Com a sua localização, mostramos as lojas que entregam aí, com o tempo e a taxa certos. Dá para trocar o endereço quando quiser."}
@@ -213,7 +213,7 @@ export default function OnboardingScreen() {
           />
           {!web ? (
             <Pressable onPress={() => void finish()} style={styles.secondary} accessibilityRole="button">
-              <Text style={styles.secondaryText}>Agora não</Text>
+              <Text style={[styles.secondaryText, { color: theme.muted }]}>Agora não</Text>
             </Pressable>
           ) : null}
         </View>

@@ -87,7 +87,7 @@ export default function LocationScreen() {
   };
 
   return <Page title="Onde você está?" eyebrow="ENTREGA" back>
-    <View style={{ backgroundColor: PEDIU.ink, borderRadius: 27, padding: 20, gap: 9 }}>
+    <View style={{ backgroundColor: PEDIU.deep, borderRadius: 27, padding: 20, gap: 9 }}>
       <View style={{ width: 48, height: 48, borderRadius: 17, backgroundColor: PEDIU.coral, alignItems: "center", justifyContent: "center" }}><MaterialIcons name="my-location" size={23} color={PEDIU.white} /></View>
       <Text style={{ color: PEDIU.white, fontSize: 23, lineHeight: 28, fontWeight: "900" }}>Entrega no lugar certo.</Text>
       <Text style={{ color: "#BCD0D1", fontSize: 12, lineHeight: 18 }}>Capture sua localização e o Pediu transforma o GPS em um endereço completo para facilitar cada pedido.</Text>
