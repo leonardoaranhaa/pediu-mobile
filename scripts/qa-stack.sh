@@ -86,7 +86,18 @@ wait_http http://127.0.0.1:8081 180 || { tail -30 "$QA/logs/metro.log"; exit 1; 
 # Compile the bundle once so the first screen a tester opens is not a 2-minute wait.
 curl -s -o /dev/null --max-time 400 \
   "http://localhost:8081/node_modules/expo-router/entry.bundle?platform=web&dev=true&hot=false&lazy=true&transform.routerRoot=app" || true
-if grep -q "Bundling failed" "$QA/logs/metro.log"; then grep -A15 "Bundling failed" "$QA/logs/metro.log" | head -30; exit 1; fi
+if grep -q "Bundling failed" "$QA/logs/metro.log"; then
+  # A fresh container sometimes fails the first bundle on a cold NativeWind cache:
+  # restart Metro once with a clean cache before giving up.
+  echo "   first bundle failed; retrying with a clean cache"
+  pkill -f "expo start" 2>/dev/null || true
+  sleep 2
+  (CI=1 nohup pnpm dev:metro --clear > "$QA/logs/metro.log" 2>&1 &)
+  wait_http http://127.0.0.1:8081 180 || { tail -30 "$QA/logs/metro.log"; exit 1; }
+  curl -s -o /dev/null --max-time 400 \
+    "http://localhost:8081/node_modules/expo-router/entry.bundle?platform=web&dev=true&hot=false&lazy=true&transform.routerRoot=app" || true
+  if grep -q "Bundling failed" "$QA/logs/metro.log"; then grep -A15 "Bundling failed" "$QA/logs/metro.log" | head -30; exit 1; fi
+fi
 
 echo
 echo "Pediu QA stack ready."

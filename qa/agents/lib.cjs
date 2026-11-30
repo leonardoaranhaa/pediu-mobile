@@ -218,28 +218,35 @@ async function open(name, options = {}) {
           .slice(0, 80),
       );
     },
-    /** Swipe the finger up (positive dy) to scroll down, from the middle of the screen. */
-    async swipe(dy = 500, { x, y } = {}) {
+    /**
+     * Drag a finger across the screen: touch down, move in small steps, lift.
+     * Positive dy swipes up (content scrolls down); positive dx swipes left.
+     * (Chromium's synthesized scroll gesture is ignored by React Native web lists.)
+     */
+    async drag({ dx = 0, dy = 0, x, y } = {}) {
       const vp = page.viewportSize();
-      await cdp.send("Input.synthesizeScrollGesture", {
-        x: x ?? Math.round(vp.width / 2),
-        y: y ?? Math.round(vp.height * 0.6),
-        yDistance: -dy,
-        gestureSourceType: "touch",
-        speed: 900 + Math.round(Math.random() * 400),
-      });
+      const sx = x ?? Math.round(vp.width / 2);
+      const sy = y ?? Math.round(vp.height * 0.7);
+      const steps = 12;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: sx, y: sy }] });
+      for (let i = 1; i <= steps; i++) {
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: Math.round(sx - (dx * i) / steps), y: Math.round(sy - (dy * i) / steps) }],
+        });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await human(400, 800);
+    },
+    /** Swipe up by `dy` pixels to scroll the screen down (negative scrolls back up). */
+    async swipe(dy = 500, { x, y } = {}) {
+      await me.drag({ dy, x, y });
     },
     /** Swipe sideways (carousels, category rows): positive dx moves content left. */
     async swipeSideways(dx = 250, { y } = {}) {
       const vp = page.viewportSize();
-      await cdp.send("Input.synthesizeScrollGesture", {
-        x: Math.round(vp.width * 0.7),
-        y: y ?? Math.round(vp.height / 2),
-        xDistance: -dx,
-        gestureSourceType: "touch",
-      });
-      await human(400, 800);
+      await me.drag({ dx, x: Math.round(vp.width * 0.75), y: y ?? Math.round(vp.height / 2) });
     },
     /** Same as swipe(); kept for older scripts. */
     async scroll(dy = 600) {
