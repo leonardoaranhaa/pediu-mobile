@@ -26,7 +26,7 @@ dentro do próprio contêiner. Nenhuma toca produção.
 
 O orquestrador (uma sessão do Claude Code) cria as sessões com
 `create_session` passando `source_url` do repositório, `source_revision` com o
-commit testado e o prompt abaixo, e acompanha com `list_sessions` /
+**nome do branch** testado (hash curto de commit não é aceito) e o prompt abaixo, e acompanha com `list_sessions` /
 `list_events`.
 
 ## Prompt de cada agente
