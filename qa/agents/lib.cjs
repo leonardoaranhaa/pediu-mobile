@@ -76,6 +76,11 @@ async function open(name, options = {}) {
   await ctx.addInitScript(
     ([scheme, theme, skipIntro]) => {
       try {
+        // Apply the persona's starting look only on the first open, like a person
+        // choosing it once. Reapplying on every load would hide "the theme reverts
+        // after reopening" bugs, which are exactly what these tests look for.
+        if (localStorage.getItem("pediu:qa-prefs-applied")) return;
+        localStorage.setItem("pediu:qa-prefs-applied", "1");
         if (scheme) localStorage.setItem("pediu:appearance-mode", scheme);
         if (theme) {
           localStorage.setItem("pediu:app-theme:visitor", theme);
@@ -107,9 +112,10 @@ async function open(name, options = {}) {
 
   /** Find a visible element by its text, or failing that by its accessibility label. */
   async function locate(text, exact) {
-    const byText = page.getByText(text, { exact });
+    // Lists can keep hidden copies of a row (virtualized/offscreen): only visible ones count.
+    const byText = page.getByText(text, { exact }).filter({ visible: true });
     if (await byText.count()) return byText.last();
-    return page.getByRole("button", { name: text, exact }).first();
+    return page.getByRole("button", { name: text, exact }).filter({ visible: true }).first();
   }
 
   /** Finger tap at the element's center, with a few pixels of human imprecision. */
@@ -298,7 +304,16 @@ async function open(name, options = {}) {
         const onScreen = (r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
         const name = (el) =>
           (el.getAttribute("aria-label") || el.getAttribute("title") || el.getAttribute("placeholder") || el.textContent || "").trim();
-        for (const el of document.querySelectorAll('[role="button"],button,a[href],[role="link"],[role="switch"],[role="checkbox"],input,textarea')) {
+        const ROLES = '[role="button"],button,a[href],[role="link"],[role="switch"],[role="checkbox"],[role="radio"],[role="tab"],input,textarea';
+        // React Native web renders a Pressable with no accessibilityRole as a focusable div:
+        // TalkBack does not announce it as a control at all.
+        for (const el of document.querySelectorAll('[tabindex="0"]')) {
+          if (el.matches(ROLES) || el.closest(ROLES)) continue;
+          const r = el.getBoundingClientRect();
+          if (!onScreen(r) || getComputedStyle(el).visibility === "hidden") continue;
+          out.push({ check: "no-role", label: name(el).slice(0, 50) || "(sem rótulo)", size: `${Math.round(r.width)}x${Math.round(r.height)}`, at: `${Math.round(r.left)},${Math.round(r.top)}` });
+        }
+        for (const el of document.querySelectorAll(ROLES)) {
           const r = el.getBoundingClientRect();
           if (!onScreen(r) || getComputedStyle(el).visibility === "hidden") continue;
           const label = name(el).slice(0, 50);
@@ -306,7 +321,7 @@ async function open(name, options = {}) {
             // Play measures the tappable area; inline text links inside a sentence are exempt.
             if (!(el.tagName === "A" && el.closest("p"))) out.push({ check: "touch-target", label: label || "(sem rótulo)", size: `${Math.round(r.width)}x${Math.round(r.height)}` });
           }
-          if (!label) out.push({ check: "content-label", label: "(sem rótulo)", html: el.outerHTML.slice(0, 120) });
+          if (!label) out.push({ check: "content-label", label: "(sem rótulo)", role: el.getAttribute("role") || el.tagName.toLowerCase(), at: `${Math.round(r.left)},${Math.round(r.top)}`, html: el.outerHTML.slice(0, 120) });
         }
         const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
         const lum = ([r, g, b]) => {

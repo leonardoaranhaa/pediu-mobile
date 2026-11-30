@@ -109,10 +109,11 @@ O Google Play avalia o app em três frentes. Cubra as três na sua missão.
 `me.playAudit("<tela>")` em **toda tela nova** que visitar. Ele registra em
 `.qa/play-audit/<persona>.jsonl`:
 - `touch-target`: área de toque menor que 48×48 dp;
+- `no-role`: algo tocável que o TalkBack não anuncia como botão (sem papel);
 - `content-label`: controle sem rótulo para o TalkBack;
 - `contrast`: texto abaixo de 4,5:1 (3:1 para texto grande);
 - `crash` (erro de JavaScript) e `server-error` (API respondeu 5xx).
-Confira no print antes de relatar: texto sobre foto/desenho decorativo (ex.: a
+Confira no print antes de relatar (o PIX aqui é manual, então a tela de PIX não mostra QR Code: isso é esperado): texto sobre foto/desenho decorativo (ex.: a
 letra no mascote) não conta. Um alvo pequeno que tem área maior em volta também
 não. Aberturas acima de 5 s aparecem nos erros como `slow-open` (o Play mede
 inicialização lenta e travamentos).
