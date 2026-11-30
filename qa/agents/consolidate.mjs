@@ -30,7 +30,7 @@ const similar = (a, b) => {
 
 const reports = [];
 const missing = [];
-for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".md") && f !== "SUMMARY.md").sort()) {
+for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".md") && f !== "SUMMARY.md" && f !== "FEEDBACK.md").sort()) {
   const text = fs.readFileSync(path.join(dir, file), "utf8");
   const block = [...text.matchAll(/```json\s*([\s\S]*?)```/g)].pop();
   try {
