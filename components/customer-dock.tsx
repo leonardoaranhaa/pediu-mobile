@@ -21,16 +21,24 @@ export type CustomerDockItem = {
 export function CustomerDock({ items }: { items: CustomerDockItem[] }) {
   const { theme } = useAppPreferences();
   const insets = useSafeAreaInsets();
+  const bottom = bottomSafeInset(insets.bottom, Platform.OS);
   return (
+    <>
+      {/* Page content scrolls under the floating bar; this band of canvas keeps
+          it from showing between the bar and the bottom edge. */}
+      <View
+        pointerEvents="none"
+        style={[styles.backdrop, { height: bottom + BAR_HEIGHT / 2, backgroundColor: theme.canvas }]}
+      />
     <View
       style={[
         styles.bar,
-        { bottom: bottomSafeInset(insets.bottom, Platform.OS) },
+        { bottom, backgroundColor: theme.card, borderColor: theme.line },
         cardElevation("raised"),
       ]}
     >
       {items.map((item) => {
-        const color = item.selected ? theme.primary : PEDIU_TOKENS.muted;
+        const color = item.selected ? theme.primary : theme.muted;
         return (
           <PediuPressable
             key={item.id}
@@ -49,19 +57,21 @@ export function CustomerDock({ items }: { items: CustomerDockItem[] }) {
         );
       })}
     </View>
+    </>
   );
 }
 
+const BAR_HEIGHT = 78;
+
 const styles = StyleSheet.create({
+  backdrop: { position: "absolute", left: 0, right: 0, bottom: 0 },
   bar: {
     position: "absolute",
     left: 16,
     right: 16,
-    height: 78,
+    height: BAR_HEIGHT,
     borderRadius: 28,
     borderWidth: 1,
-    borderColor: PEDIU_TOKENS.line,
-    backgroundColor: PEDIU_TOKENS.white,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",

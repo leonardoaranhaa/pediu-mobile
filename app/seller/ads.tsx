@@ -183,7 +183,7 @@ export default function SellerAdsPage() {
       }
     >
       <StoreReviewBanner />
-      <Card style={{ backgroundColor: theme.ink, borderColor: theme.ink }}>
+      <Card style={{ backgroundColor: theme.deep, borderColor: theme.deep }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <View
             style={{

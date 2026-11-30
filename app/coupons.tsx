@@ -27,7 +27,7 @@ export default function CouponsPage() {
     <Page title="Pediu Vantagens" eyebrow="BENEFÍCIOS">
       <View
         style={{
-          backgroundColor: theme.ink,
+          backgroundColor: theme.deep,
           borderRadius: 24,
           padding: 20,
           gap: 7,
@@ -46,7 +46,7 @@ export default function CouponsPage() {
             VANTAGENS REAIS
           </Text>
         </View>
-        <Text style={{ color: PEDIU.white, fontSize: 22, fontWeight: "900" }}>
+        <Text style={{ color: theme.onDeep, fontSize: 22, fontWeight: "900" }}>
           Leve uma vantagem no próximo pedido.
         </Text>
         <Text style={{ color: "#BCD0D1", fontSize: 13, lineHeight: 19 }}>

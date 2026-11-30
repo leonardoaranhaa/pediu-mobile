@@ -7,7 +7,8 @@ import {
   type HomeStoreCard,
   type HomeStoreFilter,
 } from "@/lib/home-stores";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { PEDIU_TOKENS as BASE_TOKENS } from "@/lib/pediu-tokens";
+import { useThemedTokens } from "@/lib/themed-tokens";
 
 export { groupHomeStores, type HomeStoreCard } from "@/lib/home-stores";
 
@@ -24,6 +25,7 @@ export function feeLabel(fee?: string | null) {
 }
 
 function StoreLogo({ store }: { store: HomeStoreCard }) {
+  const PEDIU_TOKENS = useThemedTokens();
   if (store.logoData) {
     return <Image source={{ uri: store.logoData }} style={{ width: 56, height: 56, borderRadius: 14 }} />;
   }
@@ -38,7 +40,7 @@ function StoreLogo({ store }: { store: HomeStoreCard }) {
         justifyContent: "center",
       }}
     >
-      <Text style={{ color: PEDIU_TOKENS.white, fontFamily: PEDIU_TOKENS.fontDisplay, fontWeight: "600", fontSize: 24 }}>
+      <Text style={{ color: BASE_TOKENS.white, fontFamily: PEDIU_TOKENS.fontDisplay, fontWeight: "600", fontSize: 24 }}>
         {store.name.slice(0, 1).toUpperCase()}
       </Text>
     </View>
@@ -53,6 +55,7 @@ export function HomeStoreCards({
   motionEnabled?: boolean;
   onOpen: (store: HomeStoreCard) => void;
 }) {
+  const PEDIU_TOKENS = useThemedTokens();
   const [filter, setFilter] = useState<HomeStoreFilter | null>(null);
   const visible = filterHomeStores(stores, filter);
   const openCount = stores.filter((store) => store.open).length;
@@ -80,12 +83,12 @@ export function HomeStoreCards({
                 justifyContent: "center",
                 borderRadius: PEDIU_TOKENS.radius.pill,
                 paddingHorizontal: 12,
-                backgroundColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.white,
+                backgroundColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.surfaceElevated,
                 borderWidth: 1,
                 borderColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.line,
               }}
             >
-              <Text style={{ color: selected ? PEDIU_TOKENS.white : PEDIU_TOKENS.text, fontWeight: "700", fontSize: 13, fontFamily: PEDIU_TOKENS.fontBody }}>
+              <Text style={{ color: selected ? PEDIU_TOKENS.canvas : PEDIU_TOKENS.text, fontWeight: "700", fontSize: 13, fontFamily: PEDIU_TOKENS.fontBody }}>
                 {item.label}
               </Text>
             </PediuPressable>

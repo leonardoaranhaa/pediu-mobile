@@ -4,12 +4,13 @@ import superjson from "superjson";
 import { recordOperation } from "./observability";
 import type { TrpcContext } from "./context";
 import { publicError } from "./public-error";
+import { forgetAuthUser } from "../auth-request-cache";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
 });
 
-const observabilityMiddleware = t.middleware(async ({ path, next }) => {
+const observabilityMiddleware = t.middleware(async ({ ctx, path, type, next }) => {
   const startedAt = performance.now();
   // In tRPC v11 `next()` does not throw: a failed procedure comes back as
   // `{ ok: false, error }`. Map it here so business rules become 4xx and
@@ -44,6 +45,9 @@ const observabilityMiddleware = t.middleware(async ({ path, next }) => {
     durationMs: performance.now() - startedAt,
     outcome: "ok",
   });
+  // A change someone just made to their own account must not be hidden by
+  // the short auth cache (e.g. the theme reverting on the next app load).
+  if (type === "mutation" && ctx.user?.id) forgetAuthUser(ctx.user.id);
   return result;
 });
 

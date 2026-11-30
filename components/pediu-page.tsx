@@ -78,11 +78,11 @@ export function Page({
     >
       <View
         pointerEvents="none"
-        style={[s.backgroundOrb, s.backgroundOrbOne]}
+        style={[s.backgroundOrb, s.backgroundOrbOne, { backgroundColor: theme.primarySoft }]}
       />
       <View
         pointerEvents="none"
-        style={[s.backgroundOrb, s.backgroundOrbTwo]}
+        style={[s.backgroundOrb, s.backgroundOrbTwo, { backgroundColor: theme.iconBackground, opacity: 0.35 }]}
       />
       <ScrollView
         keyboardShouldPersistTaps="handled"
