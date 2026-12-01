@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { Alert, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { askToJoin } from "@/components/auth-prompt";
 import { Page, Card, Field, OutlineButton, PrimaryButton, s } from "@/components/pediu-page";
 import { router } from "expo-router";
+import { confirmAction } from "@/lib/confirm";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/hooks/use-auth";
 import { PinMap } from "@/components/pin-map";
@@ -134,10 +135,16 @@ export default function AddressesPage() {
     else create.mutate({ ...payload, isDefault: (addresses.data?.length ?? 0) === 0 });
   };
 
-  const confirmDelete = (addressId: number) => Alert.alert("Excluir endereço", "Esse endereço será removido da sua conta.", [
-    { text: "Cancelar", style: "cancel" },
-    { text: "Excluir", style: "destructive", onPress: () => remove.mutate({ addressId }) },
-  ]);
+  const confirmDelete = (addressId: number) =>
+    void confirmAction({
+      title: "Excluir endereço?",
+      message: "Esse endereço será removido da sua conta.",
+      confirmText: "Excluir",
+      cancelText: "Cancelar",
+      destructive: true,
+    }).then((confirmed) => {
+      if (confirmed) remove.mutate({ addressId });
+    });
 
   if (!isAuthenticated) {
     return <Page title="Meus endereços" eyebrow="SUA CONTA" back><Card><Text style={s.sectionTitle}>Entre para salvar seus endereços</Text><Text style={s.muted}>Os endereços ficam na sua conta e aparecem na hora de pedir.</Text><PrimaryButton title="Criar conta ou entrar" onPress={() => askToJoin({ action: "account", returnTo: "/account/addresses" })} /></Card></Page>;
