@@ -14,7 +14,7 @@ export default function OrdersPage() {
 
   return (
     <Page title="Meus pedidos" eyebrow="HISTÓRICO">
-      <View style={{ backgroundColor: PEDIU.ink, borderRadius: 26, padding: 19, gap: 8, overflow: "hidden" }}>
+      <View style={{ backgroundColor: PEDIU.deep, borderRadius: 26, padding: 19, gap: 8, overflow: "hidden" }}>
         <MaterialIcons name="local-mall" size={24} color={PEDIU.yellow} />
         <Text style={{ color: PEDIU.white, fontSize: 21, fontWeight: "900", letterSpacing: -0.5 }}>Tudo que você pediu, em um só lugar.</Text>
         <Text style={{ color: "#BCD0D1", fontSize: 12, lineHeight: 18 }}>Acompanhe cada etapa e volte a pedir seus favoritos quando quiser.</Text>

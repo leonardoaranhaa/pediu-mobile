@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { setActiveTheme } from "@/lib/active-theme";
 import {
   createContext,
   useCallback,
@@ -233,6 +234,9 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
       updateCustomization,
     ],
   );
+
+  // Module-level styles (components/pediu-page `s` and `PEDIU`) follow this.
+  setActiveTheme(value.theme);
 
   return (
     <AppPreferencesContext.Provider value={value}>

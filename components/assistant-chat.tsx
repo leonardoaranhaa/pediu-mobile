@@ -289,7 +289,7 @@ export function AssistantChat({
                 {bubble.text}
               </Text>
               {bubble.cards?.map((card, index) => (
-                <View key={`${bubble.id}-${card.productId ?? card.storeId ?? index}`} style={[styles.card, { borderColor: theme.line }]}>
+                <View key={`${bubble.id}-${card.productId ?? card.storeId ?? index}`} style={[styles.card, { borderColor: theme.line, backgroundColor: theme.card }]}>
                   <Text style={[styles.cardTitle, { color: theme.ink }]}>{card.title}</Text>
                   {card.subtitle ? <Text style={{ color: theme.muted }}>{card.subtitle}</Text> : null}
                   <View style={styles.cardMeta}>
@@ -326,7 +326,7 @@ export function AssistantChat({
             </View>
           ))}
         </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow} contentContainerStyle={styles.chips}>
           {CHIPS[audience].map((chip) => (
             <Pressable key={chip} style={[styles.chip, { borderColor: theme.line, backgroundColor: theme.canvas }]} onPress={() => void send(chip)} disabled={busy}>
               <Text style={{ color: theme.ink }}>{chip}</Text>
@@ -365,16 +365,19 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: "800" },
   thread: { gap: 10, paddingVertical: 8 },
   bubble: { maxWidth: "88%", borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, gap: 8 },
-  card: { borderWidth: 1, borderRadius: 14, padding: 10, gap: 2, backgroundColor: "#FFFFFF" },
+  card: { borderWidth: 1, borderRadius: 14, padding: 10, gap: 2 },
   cardTitle: { fontWeight: "800", fontSize: 16 },
   cardMeta: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   confirmRow: { flexDirection: "row", gap: 8, marginTop: 4 },
   confirm: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   confirmText: { color: "#FFFFFF", fontWeight: "800" },
-  chips: { gap: 8, paddingVertical: 2 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  // A horizontal ScrollView grows on the vertical axis by default; on the web
+  // that stretched the suggestions into tall ovals. Keep the row as tall as its chips.
+  chipRow: { flexGrow: 0, flexShrink: 0 },
+  chips: { gap: 8, paddingVertical: 2, alignItems: "center" },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, minHeight: 40, justifyContent: "center", alignSelf: "center" },
   composer: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 22, padding: 6 },
-  input: { flex: 1, fontSize: 16, paddingHorizontal: 8, minHeight: 40 },
+  input: { flex: 1, minWidth: 0, fontSize: 16, paddingHorizontal: 8, minHeight: 40 },
   close: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  send: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  send: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", flexShrink: 0 },
 });

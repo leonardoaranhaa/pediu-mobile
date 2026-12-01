@@ -4,12 +4,14 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 import { Card, Field, OutlineButton, Page, PEDIU, PrimaryButton, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
+import { useAppPreferences } from "@/lib/app-preferences";
 import { takeAuthReturn } from "@/lib/guest-access";
 import * as Auth from "@/lib/_core/auth";
 import { userFacingError } from "@/lib/user-message";
 import { trpc } from "@/lib/trpc";
 
 export default function LoginScreen() {
+  const { theme } = useAppPreferences();
   const { refresh } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -52,7 +54,7 @@ export default function LoginScreen() {
           Esqueci a senha
         </Text>
       </Card>
-      <View style={{ backgroundColor: PEDIU.coralSoft, borderRadius: 18, padding: 15, flexDirection: "row", gap: 10 }}>
+      <View style={{ backgroundColor: theme.primarySoft, borderRadius: 18, padding: 15, flexDirection: "row", gap: 10 }}>
         <MaterialIcons name="lock" size={19} color={PEDIU.coral} />
         <Text style={[s.muted, { flex: 1 }]}>Use uma senha que só você conhece. Neste celular guardamos o acesso, e você pode encerrá-lo quando sair.</Text>
       </View>

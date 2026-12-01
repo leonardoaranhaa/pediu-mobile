@@ -12,7 +12,7 @@ import {
 } from "@/components/pediu-page";
 import { askToJoin } from "@/components/auth-prompt";
 import { useAuth } from "@/hooks/use-auth";
-import { cartFlashEligible } from "@/lib/cart";
+import { cartFlashEligible, cartNoteForOrder } from "@/lib/cart";
 import { cancellationPolicyCopy, deliverySummaryCopy } from "@/lib/checkout-copy";
 import { confirmAction } from "@/lib/confirm";
 import { friendlyUserMessage } from "@/lib/user-message";
@@ -97,7 +97,7 @@ export default function CheckoutScreen() {
       items: items.map((item) => ({
         productId: item.id,
         quantity: item.quantity,
-        note: item.note,
+        note: cartNoteForOrder(item.note),
         optionIds: item.options?.map((option) => option.id),
       })),
       couponCode: appliedCouponCode || undefined,
@@ -254,7 +254,7 @@ export default function CheckoutScreen() {
         productId: item.productId,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
-        note: items[index]?.note,
+        note: cartNoteForOrder(items[index]?.note),
         optionIds: items[index]?.options?.map((option) => option.id) ?? item.optionIds,
       })),
     });

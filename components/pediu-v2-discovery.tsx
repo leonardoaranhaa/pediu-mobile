@@ -246,7 +246,7 @@ export function PediuV2Discovery({
         onPress={onSearch}
         style={[
           styles.searchAction,
-          { backgroundColor: theme.ink, borderColor: theme.ink },
+          { backgroundColor: theme.deep, borderColor: theme.deep },
         ]}
       >
         <MaterialIcons name="search" size={19} color={theme.highlight} />
@@ -371,7 +371,7 @@ function LiveBanner({
   return (
     <PediuPressable
       onPress={onPress}
-      style={[styles.liveBanner, { backgroundColor: theme.ink }]}
+      style={[styles.liveBanner, { backgroundColor: theme.deep }]}
     >
       <View style={styles.liveBannerDotWrap}>
         <PediuPulse style={styles.liveBannerPulse}>
@@ -538,7 +538,7 @@ function DealsStrip({
             Ofertas que correm
           </Text>
         </View>
-        <View style={[styles.dealsStatus, { backgroundColor: theme.ink }]}>
+        <View style={[styles.dealsStatus, { backgroundColor: theme.deep }]}>
           <MaterialIcons name="timer" size={14} color={theme.highlight} />
           <Text style={styles.dealsStatusText}>AGORA</Text>
         </View>
@@ -801,7 +801,7 @@ function FeatureTiles({
       {showMarket ? (
         <PediuPressable
           onPress={onMarket}
-          style={[styles.featureTile, { backgroundColor: theme.ink }]}
+          style={[styles.featureTile, { backgroundColor: theme.deep }]}
         >
           <MaterialIcons name="storefront" size={22} color={theme.highlight} />
           <Text style={styles.featureTileTitle}>Mercado Flash</Text>
@@ -824,7 +824,7 @@ function FlashRadar({
   return (
     <PediuPressable
       onPress={onPress}
-      style={[styles.radar, { backgroundColor: theme.ink }]}
+      style={[styles.radar, { backgroundColor: theme.deep }]}
     >
       <View style={styles.radarGrid} pointerEvents="none">
         <View style={styles.radarGridHorizontal} />
