@@ -14,7 +14,6 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@/hooks/use-auth";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Alert,
   Animated,
   BackHandler,
   Easing,
@@ -43,7 +42,6 @@ import { StoreSignupForm } from "@/components/store-signup-form";
 import { StoreSignupResumeCard } from "@/components/store-signup-resume-card";
 import { CourierProgressLine } from "@/components/courier-progress-line";
 import { StoreTour } from "@/components/store-tour";
-import { courierIsAssigned, storeCourierLine } from "@/lib/order-copy";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenContainer } from "@/components/screen-container";
 import { edgeModalProps } from "@/components/edge-modal";
@@ -64,6 +62,12 @@ import {
   maskBrlTyping,
 } from "@/lib/br-fields";
 import { friendlyUserMessage } from "@/lib/user-message";
+import { confirmAction, confirmSignOut, showMessage } from "@/lib/confirm";
+import {
+  CANCEL_ORDER_CONFIRMATION,
+  courierIsAssigned,
+  storeCourierLine,
+} from "@/lib/order-copy";
 import { useNewOrderChime } from "@/lib/new-order-chime";
 import {
   missingOptionChoice,
@@ -597,14 +601,14 @@ export default function HomeScreen() {
         return true;
       }
       if (showCheckout) {
-        Alert.alert(
-          "Sair do pedido?",
-          "Sua sacola continua salva. O pedido ainda não foi enviado.",
-          [
-            { text: "Continuar pedido", style: "cancel" },
-            { text: "Sair", onPress: () => setShowCheckout(false) },
-          ],
-        );
+        void confirmAction({
+          title: "Sair do pedido?",
+          message: "Sua sacola continua salva. O pedido ainda não foi enviado.",
+          confirmText: "Sair",
+          cancelText: "Continuar pedido",
+        }).then((leave) => {
+          if (leave) setShowCheckout(false);
+        });
         return true;
       }
       if (showCart) {
@@ -635,10 +639,15 @@ export default function HomeScreen() {
         changeSellerTab("home");
         return true;
       }
-      Alert.alert("Sair do Pediu?", "Você pode voltar quando quiser.", [
-        { text: "Ficar", style: "cancel" },
-        { text: "Sair", style: "destructive", onPress: () => BackHandler.exitApp() },
-      ]);
+      void confirmAction({
+        title: "Sair do Pediu?",
+        message: "Você pode voltar quando quiser.",
+        confirmText: "Sair",
+        cancelText: "Ficar",
+        destructive: true,
+      }).then((leave) => {
+        if (leave) BackHandler.exitApp();
+      });
       return true;
     });
     return () => subscription.remove();
@@ -1266,10 +1275,15 @@ export default function HomeScreen() {
                   isAuthenticated={isAuthenticated}
                   onLogin={() => requestLogin("orders")}
                   onCancel={(orderId) =>
-                    updateOrderStatusMutation.mutate({
-                      orderId,
-                      status: "Cancelado",
-                    })
+                    void confirmAction(CANCEL_ORDER_CONFIRMATION).then(
+                      (confirmed) => {
+                        if (confirmed)
+                          updateOrderStatusMutation.mutate({
+                            orderId,
+                            status: "Cancelado",
+                          });
+                      },
+                    )
                   }
                   onDiscover={() => changeCustomerTab("discover")}
                 />
@@ -2280,6 +2294,7 @@ function CustomerOrders({
             )}
             {order.status === "Pendente" || order.status === "Aceito" ? (
               <Pressable
+                accessibilityRole="button"
                 style={styles.outlineButtonSmall}
                 onPress={() => onCancel(order.id)}
               >
@@ -2720,21 +2735,21 @@ function SellerCatalog({
   const archive = trpc.pediu.products.archive.useMutation({
     onSuccess: () => void utils.pediu.products.mine.invalidate(),
     onError: (error) =>
-      Alert.alert("Não foi possível arquivar", friendlyUserMessage(error.message)),
+      showMessage({
+        title: "Não foi possível arquivar",
+        message: friendlyUserMessage(error.message),
+      }),
   });
   const confirmArchive = (product: Product) => {
-    Alert.alert(
-      "Arquivar produto?",
-      `${product.name} sai do cardápio e dos anúncios. Pedidos antigos continuam com o nome.`,
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Arquivar",
-          style: "destructive",
-          onPress: () => archive.mutate({ productId: product.id }),
-        },
-      ],
-    );
+    void confirmAction({
+      title: "Arquivar produto?",
+      message: `${product.name} sai do cardápio e dos anúncios. Pedidos antigos continuam com o nome.`,
+      confirmText: "Arquivar",
+      cancelText: "Cancelar",
+      destructive: true,
+    }).then((confirmed) => {
+      if (confirmed) archive.mutate({ productId: product.id });
+    });
   };
   return (
     <>
@@ -3343,12 +3358,12 @@ function SellerSettings({
         <Text style={styles.outlineButtonText}>Minha conta</Text>
       </Pressable>
       <Pressable
+        accessibilityRole="button"
         style={styles.outlineButton}
         onPress={() =>
-          Alert.alert("Sair da conta?", "Você volta para a tela de entrada.", [
-            { text: "Continuar conectado", style: "cancel" },
-            { text: "Sair", style: "destructive", onPress: () => void logout() },
-          ])
+          void confirmSignOut().then((confirmed) => {
+            if (confirmed) void logout();
+          })
         }
       >
         <Text style={styles.outlineButtonText}>Sair da conta</Text>

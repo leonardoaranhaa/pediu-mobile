@@ -130,6 +130,15 @@ export function customerCourierLine(
   }
 }
 
+/** Asked before a customer cancels an order, from the orders list or the tracking screen. */
+export const CANCEL_ORDER_CONFIRMATION = {
+  title: "Cancelar pedido?",
+  message: "Dá para cancelar enquanto a loja ainda não começou a preparar.",
+  confirmText: "Cancelar pedido",
+  cancelText: "Manter pedido",
+  destructive: true,
+} as const;
+
 export function trackingFreshnessLabel(freshness: string) {
   switch (freshness) {
     case "fresh":

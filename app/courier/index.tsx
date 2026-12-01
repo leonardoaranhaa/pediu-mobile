@@ -2,12 +2,13 @@ import { MaterialIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Image, Linking, Modal, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Linking, Modal, Text, TextInput, View } from "react-native";
 import { AssistantChat } from "@/components/assistant-chat";
 import { edgeModalProps } from "@/components/edge-modal";
 import { askToJoin } from "@/components/auth-prompt";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppPreferences } from "@/lib/app-preferences";
+import { confirmSignOut } from "@/lib/confirm";
 import {
   collectsOnDelivery,
   courierRequestNotice,
@@ -1170,10 +1171,9 @@ export default function CourierHomePage() {
             title="Sair da conta"
             variant="ghost"
             onPress={() =>
-              Alert.alert("Sair da conta?", "Você volta para a tela de entrada.", [
-                { text: "Continuar conectado", style: "cancel" },
-                { text: "Sair", style: "destructive", onPress: () => void logout() },
-              ])
+              void confirmSignOut().then((confirmed) => {
+                if (confirmed) void logout();
+              })
             }
           />
         </OpsCard>

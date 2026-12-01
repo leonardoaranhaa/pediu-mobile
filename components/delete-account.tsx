@@ -1,8 +1,9 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, Text } from "react-native";
+import { Text } from "react-native";
 import { Card, Field, PEDIU, PrimaryButton, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
+import { confirmAction } from "@/lib/confirm";
 import { userFacingError } from "@/lib/user-message";
 import { trpc } from "@/lib/trpc";
 
@@ -18,18 +19,16 @@ export function DeleteAccount() {
   });
 
   const ask = () => {
-    Alert.alert(
-      "Excluir sua conta?",
-      "A conta sai do Pediu e o e-mail pode ser usado numa conta nova. Pedidos antigos continuam no histórico, sem os seus dados. Para usar outro papel, crie uma conta nova.",
-      [
-        { text: "Manter conta", style: "cancel" },
-        {
-          text: "Excluir",
-          style: "destructive",
-          onPress: () => closeAccount.mutate({ password }),
-        },
-      ],
-    );
+    void confirmAction({
+      title: "Excluir sua conta?",
+      message:
+        "A conta sai do Pediu e o e-mail pode ser usado numa conta nova. Pedidos antigos continuam no histórico, sem os seus dados. Para usar outro papel, crie uma conta nova.",
+      confirmText: "Excluir",
+      cancelText: "Manter conta",
+      destructive: true,
+    }).then((confirmed) => {
+      if (confirmed) closeAccount.mutate({ password });
+    });
   };
 
   if (!open) {

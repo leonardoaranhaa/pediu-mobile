@@ -3,11 +3,12 @@ import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ProductExtrasFields, type ProductExtras } from "@/components/product-extras-fields";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { edgeModalProps } from "@/components/edge-modal";
 import { SellerDock } from "@/components/seller-dock";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { useAuth } from "@/hooks/use-auth";
+import { confirmAction, showMessage } from "@/lib/confirm";
 import { trpc } from "@/lib/trpc";
 import { StoreReviewBanner } from "@/components/store-review-banner";
 import { Card, Field, Page, PrimaryButton, Row, s } from "@/components/pediu-page";
@@ -171,21 +172,18 @@ export default function SellerCatalogPage() {
       setSavedNotice("Produto arquivado. Ele saiu do cardápio.");
       void products.refetch();
     },
-    onError: (error) => Alert.alert("Não foi possível arquivar", error.message),
+    onError: (error) => showMessage({ title: "Não foi possível arquivar", message: error.message }),
   });
   const confirmArchive = (product: { id: number; name: string }) => {
-    Alert.alert(
-      "Arquivar produto?",
-      `${product.name} sai do cardápio e dos anúncios. Pedidos antigos continuam com o nome.`,
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Arquivar",
-          style: "destructive",
-          onPress: () => archive.mutate({ productId: product.id }),
-        },
-      ],
-    );
+    void confirmAction({
+      title: "Arquivar produto?",
+      message: `${product.name} sai do cardápio e dos anúncios. Pedidos antigos continuam com o nome.`,
+      confirmText: "Arquivar",
+      cancelText: "Cancelar",
+      destructive: true,
+    }).then((confirmed) => {
+      if (confirmed) archive.mutate({ productId: product.id });
+    });
   };
   const availability = trpc.pediu.products.availability.useMutation({ onSuccess: () => void products.refetch() });
 
@@ -206,10 +204,15 @@ export default function SellerCatalogPage() {
       router.back();
       return;
     }
-    Alert.alert("Sair sem salvar?", "O que você preencheu neste produto será perdido.", [
-      { text: "Continuar editando", style: "cancel" },
-      { text: "Sair", style: "destructive", onPress: () => router.back() },
-    ]);
+    void confirmAction({
+      title: "Sair sem salvar?",
+      message: "O que você preencheu neste produto será perdido.",
+      confirmText: "Sair",
+      cancelText: "Continuar editando",
+      destructive: true,
+    }).then((leaveAnyway) => {
+      if (leaveAnyway) router.back();
+    });
   };
   const saveProduct = () => {
     const normalized = price.replace(",", ".").trim();

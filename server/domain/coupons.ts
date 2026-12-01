@@ -1,3 +1,35 @@
+import { randomBytes } from "node:crypto";
+
+/**
+ * The form a coupon code is compared in. Lookups and redemptions compare it
+ * with upper(code), so a code works however the customer types it, including
+ * older Club codes that were stored with lowercase letters.
+ */
+export function normalizeCouponCode(code: string): string {
+  return code.trim().toUpperCase();
+}
+
+export const CLUB_COUPON_PREFIX = "CLUBE-";
+// 32 symbols without 0/O and 1/I, so a code copied by hand is not misread.
+const CLUB_COUPON_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+const CLUB_COUPON_LENGTH = 8;
+
+/**
+ * A short code for a Club reward, such as CLUBE-7KQ2M9XP: uppercase, so it
+ * reads the same as the checkout field, with 40 random bits.
+ */
+export function generateClubCouponCode(
+  random: (size: number) => Uint8Array = randomBytes,
+): string {
+  const bytes = random(CLUB_COUPON_LENGTH);
+  let suffix = "";
+  for (let index = 0; index < CLUB_COUPON_LENGTH; index += 1) {
+    // 256 is a multiple of 32, so every symbol is equally likely.
+    suffix += CLUB_COUPON_ALPHABET[bytes[index] % CLUB_COUPON_ALPHABET.length];
+  }
+  return `${CLUB_COUPON_PREFIX}${suffix}`;
+}
+
 export type CouponForCalculation = {
   code: string;
   type: string;

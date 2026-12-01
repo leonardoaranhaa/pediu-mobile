@@ -676,6 +676,11 @@ export const appRouter = router({
             input.idempotencyKey,
           ),
         ),
+      // Rewards already paid for with points and still usable, so a code
+      // is never lost once the customer leaves the Club screen.
+      coupons: protectedProcedure.query(({ ctx }) =>
+        db.listOwnedCoupons(ctx.user.id),
+      ),
     }),
     checkout: router({
       quote: protectedProcedure

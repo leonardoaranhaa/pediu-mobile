@@ -1,10 +1,17 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { Alert, Image, Linking, Pressable, Text, View } from "react-native";
+import { Image, Linking, Pressable, Text, View } from "react-native";
 import { Page, Card, OutlineButton, PrimaryButton, PEDIU, s } from "@/components/pediu-page";
 import { useAppPreferences } from "@/lib/app-preferences";
-import { customerCourierLine, orderStatusCopy, paymentStatusLabel } from "@/lib/order-copy";
+import { confirmAction } from "@/lib/confirm";
+import {
+  CANCEL_ORDER_CONFIRMATION,
+  customerCourierLine,
+  orderStatusCopy,
+  paymentStatusLabel,
+} from "@/lib/order-copy";
 import { trpc } from "@/lib/trpc";
+import { friendlyUserMessage } from "@/lib/user-message";
 
 const states = [
   "Pendente",
@@ -278,25 +285,18 @@ export default function TrackOrderPage() {
           <OutlineButton
             title={cancelOrder.isPending ? "Cancelando..." : "Cancelar pedido"}
             disabled={cancelOrder.isPending}
-            onPress={() =>
-              Alert.alert(
-                "Cancelar pedido?",
-                "Dá para cancelar enquanto a loja ainda não começou a preparar.",
-                [
-                  { text: "Manter pedido", style: "cancel" },
-                  {
-                    text: "Cancelar pedido",
-                    style: "destructive",
-                    onPress: () =>
-                      cancelOrder.mutate({
-                        orderId: query.data.id,
-                        status: "Cancelado",
-                      }),
-                  },
-                ],
-              )
-            }
+            onPress={() => {
+              const orderId = query.data.id;
+              void confirmAction(CANCEL_ORDER_CONFIRMATION).then((confirmed) => {
+                if (confirmed) cancelOrder.mutate({ orderId, status: "Cancelado" });
+              });
+            }}
           />
+        ) : null}
+        {cancelOrder.error ? (
+          <Text style={{ color: PEDIU.coral, fontSize: 12 }}>
+            {friendlyUserMessage(cancelOrder.error.message)}
+          </Text>
         ) : null}
         {query.data.status === "Entregue" ? (
           <PrimaryButton

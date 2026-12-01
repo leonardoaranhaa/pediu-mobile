@@ -1,9 +1,10 @@
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Page, Card, PrimaryButton, OutlineButton, PEDIU, s } from "@/components/pediu-page";
+import { showMessage } from "@/lib/confirm";
 import { trpc } from "@/lib/trpc";
 import { resolveCurrentLocation, type ResolvedLocation } from "@/lib/location";
 import { useAuth } from "@/hooks/use-auth";
@@ -43,10 +44,10 @@ export default function LocationScreen() {
   const [loading, setLoading] = useState(false);
   const createAddress = trpc.pediu.addresses.create.useMutation({
     onSuccess: () => {
-      Alert.alert("Endereço salvo", "Sua localização agora entra no pedido.");
+      showMessage({ title: "Endereço salvo", message: "Sua localização agora entra no pedido." });
       router.replace("/(tabs)");
     },
-    onError: (error) => Alert.alert("Endereço", error.message),
+    onError: (error) => showMessage({ title: "Endereço", message: error.message }),
   });
 
   const requestGps = async () => {
@@ -58,7 +59,7 @@ export default function LocationScreen() {
       setShortAddress(next.shortAddress);
       setCoordinates({ latitude: next.latitude, longitude: next.longitude });
     } catch (error) {
-      Alert.alert("Localização", error instanceof Error ? error.message : "Não foi possível capturar seu endereço.");
+      showMessage({ title: "Localização", message: error instanceof Error ? error.message : "Não foi possível capturar seu endereço." });
     } finally {
       setLoading(false);
     }
@@ -72,17 +73,17 @@ export default function LocationScreen() {
 
   const saveAddress = () => {
     if (!isAuthenticated) {
-      Alert.alert("Entre na sua conta", "Salve o endereço depois de fazer login.");
+      showMessage({ title: "Entre na sua conta", message: "Salve o endereço depois de fazer login." });
       return;
     }
     if (!resolved) {
-      Alert.alert("Localização", "Capture sua localização antes de salvar.");
+      showMessage({ title: "Localização", message: "Capture sua localização antes de salvar." });
       return;
     }
     try {
       createAddress.mutate(addressPayload(resolved, user?.name));
     } catch (error) {
-      Alert.alert("Endereço", error instanceof Error ? error.message : "Endereço incompleto");
+      showMessage({ title: "Endereço", message: error instanceof Error ? error.message : "Endereço incompleto" });
     }
   };
 

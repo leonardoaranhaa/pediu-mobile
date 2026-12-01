@@ -3,15 +3,17 @@ import { Alert, Text } from "react-native";
 import { Page, Card, Field, PrimaryButton, OutlineButton, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppPreferences } from "@/lib/app-preferences";
+import { showMessage } from "@/lib/confirm";
 import { trpc } from "@/lib/trpc";
 
 export default function PersonalDataPage() {
   const { isAuthenticated, refresh } = useAuth();
   const { theme } = useAppPreferences();
   const profile = trpc.pediu.account.profile.mine.useQuery(undefined, { enabled: isAuthenticated });
-  const update = trpc.pediu.account.profile.update.useMutation({ onSuccess: async () => { await profile.refetch(); await refresh(); Alert.alert("Perfil atualizado", "Seu nome foi salvo."); } });
+  const update = trpc.pediu.account.profile.update.useMutation({ onSuccess: async () => { await profile.refetch(); await refresh(); showMessage({ title: "Perfil atualizado", message: "Seu nome foi salvo." }); } });
   const requestEmailChange = trpc.pediu.account.profile.requestEmailChange.useMutation({
-    onSuccess: (result) => Alert.alert(result.verificationSent ? "Verifique seu e-mail" : "Confirmação pendente", result.verificationSent ? "Enviamos um link de confirmação para o novo endereço." : "Ainda não conseguimos enviar o e-mail de confirmação. A troca do endereço só vale depois dessa confirmação."),
+    onSuccess: (result) => showMessage({ title: result.verificationSent ? "Verifique seu e-mail" : "Confirmação pendente", message: result.verificationSent ? "Enviamos um link de confirmação para o novo endereço." : "Ainda não conseguimos enviar o e-mail de confirmação. A troca do endereço só vale depois dessa confirmação." }),
+    // The error is also written under the field, which is what the web shows.
     onError: (error) => Alert.alert("E-mail", error.message),
   });
   const [name, setName] = useState("");

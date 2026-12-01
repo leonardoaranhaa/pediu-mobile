@@ -1,10 +1,11 @@
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { Alert, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { DeleteAccount } from "@/components/delete-account";
 import { OutlineButton, PEDIU, PrimaryButton, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
+import { confirmSignOut } from "@/lib/confirm";
 import { trpc } from "@/lib/trpc";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -120,10 +121,9 @@ export function ProfileHome() {
       <OutlineButton
         title="Sair da conta"
         onPress={() =>
-          Alert.alert("Sair da conta?", "Você volta para a tela de entrada.", [
-            { text: "Continuar conectado", style: "cancel" },
-            { text: "Sair", style: "destructive", onPress: () => void logout() },
-          ])
+          void confirmSignOut().then((confirmed) => {
+            if (confirmed) void logout();
+          })
         }
       />
       <DeleteAccount />

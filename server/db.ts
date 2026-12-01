@@ -11,8 +11,8 @@ import {
   notExists,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
-import crypto from "node:crypto";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import {
@@ -179,6 +179,8 @@ import { planOptionSync } from "./domain/option-sync";
 import {
   COUPON_ALREADY_USED_REASON,
   couponRedemptionRefusal,
+  generateClubCouponCode,
+  normalizeCouponCode,
 } from "./domain/coupons";
 import { TRPCError } from "@trpc/server";
 import { PIX_TTL_MS, classifyPendingOrder } from "./pix-lifecycle";
@@ -983,17 +985,31 @@ export async function updateSupportTicketStatus(
     throw new Error("Support ticket not found");
 }
 
+/**
+ * Matches a coupon however its code was stored or typed: Club codes issued
+ * before codes were uppercase still hold lowercase letters.
+ */
+export function couponCodeMatches(code: string): SQL {
+  return sql`upper(${coupons.code}) = ${normalizeCouponCode(code)}`;
+}
+
+// Codes that differ only in case are not issued; if two exist anyway, the one
+// typed exactly wins, then the oldest, so lookup and redemption pick the same.
+function couponCodeOrder(code: string): SQL[] {
+  return [sql`(${coupons.code} = ${code.trim()}) desc`, sql`${coupons.id}`];
+}
+
 export async function getCouponByCode(
   code: string,
 ): Promise<Coupon | undefined> {
   const db = await getDb();
   if (!db) return undefined;
-  const normalized = code.trim().toUpperCase();
-  if (!normalized) return undefined;
+  if (!normalizeCouponCode(code)) return undefined;
   const result = await db
     .select()
     .from(coupons)
-    .where(eq(coupons.code, normalized))
+    .where(couponCodeMatches(code))
+    .orderBy(...couponCodeOrder(code))
     .limit(1);
   return result[0];
 }
@@ -1031,34 +1047,47 @@ async function redeemCouponInTx(
   userId: number,
   orderId: number,
 ) {
-  const normalized = code.trim().toUpperCase();
-  const taken = await tx
-    .update(coupons)
-    .set({ usedCount: sql`${coupons.usedCount} + 1` })
-    .where(
-      and(
-        eq(coupons.code, normalized),
-        eq(coupons.active, 1),
-        or(isNull(coupons.ownerUserId), eq(coupons.ownerUserId, userId)),
-        or(
-          isNull(coupons.usageLimit),
-          sql`${coupons.usedCount} < ${coupons.usageLimit}`,
-        ),
-      ),
-    )
-    .returning({
-      id: coupons.id,
-      perUserLimit: coupons.perUserLimit,
-    });
+  // Resolve the row first (codes are matched ignoring case), then take the
+  // use with a conditional UPDATE on that one row.
+  const target = (
+    await tx
+      .select({ id: coupons.id })
+      .from(coupons)
+      .where(couponCodeMatches(code))
+      .orderBy(...couponCodeOrder(code))
+      .limit(1)
+  )[0];
+  const taken = target
+    ? await tx
+        .update(coupons)
+        .set({ usedCount: sql`${coupons.usedCount} + 1` })
+        .where(
+          and(
+            eq(coupons.id, target.id),
+            eq(coupons.active, 1),
+            or(isNull(coupons.ownerUserId), eq(coupons.ownerUserId, userId)),
+            or(
+              isNull(coupons.usageLimit),
+              sql`${coupons.usedCount} < ${coupons.usageLimit}`,
+            ),
+          ),
+        )
+        .returning({
+          id: coupons.id,
+          perUserLimit: coupons.perUserLimit,
+        })
+    : [];
   const coupon = taken[0];
   if (!coupon) {
-    const current = (
-      await tx
-        .select({ ownerUserId: coupons.ownerUserId, active: coupons.active, expiresAt: coupons.expiresAt })
-        .from(coupons)
-        .where(eq(coupons.code, normalized))
-        .limit(1)
-    )[0];
+    const current = target
+      ? (
+          await tx
+            .select({ ownerUserId: coupons.ownerUserId, active: coupons.active, expiresAt: coupons.expiresAt })
+            .from(coupons)
+            .where(eq(coupons.id, target.id))
+            .limit(1)
+        )[0]
+      : undefined;
     throw new TRPCError({
       code: "CONFLICT",
       message: couponRedemptionRefusal(current, userId),
@@ -6573,6 +6602,73 @@ export async function listLoyaltyHistory(
     .offset(Math.max(offset, 0));
 }
 
+/**
+ * Saves the Club reward under a fresh code inside the redemption transaction.
+ * A clash with an existing code (in any case) is very unlikely with 40 random
+ * bits; it is retried rather than failing the redemption. ON CONFLICT keeps a
+ * concurrent clash from aborting the transaction.
+ */
+async function insertClubCoupon(
+  tx: DbTx,
+  userId: number,
+  creditAmount: string,
+): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const code = generateClubCouponCode();
+    const clash = await tx
+      .select({ id: coupons.id })
+      .from(coupons)
+      .where(couponCodeMatches(code))
+      .limit(1);
+    if (clash[0]) continue;
+    const inserted = await tx
+      .insert(coupons)
+      .values({
+        code,
+        type: "fixed",
+        value: creditAmount,
+        minSubtotal: "0.00",
+        maxDiscount: creditAmount,
+        active: 1,
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60_000),
+        ownerUserId: userId,
+        isPublic: 0,
+        usageLimit: 1,
+      })
+      .onConflictDoNothing({ target: coupons.code })
+      .returning({ code: coupons.code });
+    if (inserted[0]) return inserted[0].code;
+  }
+  throw new Error("Não foi possível gerar o cupom agora. Tente de novo.");
+}
+
+/** Club rewards this customer can still use, newest first. */
+export async function listOwnedCoupons(userId: number, limit = 20) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      code: coupons.code,
+      type: coupons.type,
+      value: coupons.value,
+      expiresAt: coupons.expiresAt,
+    })
+    .from(coupons)
+    .where(
+      and(
+        eq(coupons.ownerUserId, userId),
+        eq(coupons.active, 1),
+        or(isNull(coupons.expiresAt), gt(coupons.expiresAt, new Date())),
+        or(
+          isNull(coupons.usageLimit),
+          sql`${coupons.usedCount} < ${coupons.usageLimit}`,
+        ),
+      ),
+    )
+    .orderBy(desc(coupons.createdAt), desc(coupons.id))
+    .limit(Math.min(Math.max(limit, 1), 50));
+}
+
 export async function redeemLoyaltyPoints(
   userId: number,
   blocks = 1,
@@ -6625,21 +6721,11 @@ export async function redeemLoyaltyPoints(
 
       const plan = planLoyaltyRedeem(account.points, blocks);
       if (!plan.ok) throw new Error(plan.reason);
-      const couponCode = `CLUBE${userId}${crypto
-        .randomBytes(12)
-        .toString("hex")}`.slice(0, 40);
-      await tx.insert(coupons).values({
-        code: couponCode,
-        type: "fixed",
-        value: plan.creditAmount,
-        minSubtotal: "0.00",
-        maxDiscount: plan.creditAmount,
-        active: 1,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60_000),
-        ownerUserId: userId,
-        isPublic: 0,
-        usageLimit: 1,
-      });
+      const couponCode = await insertClubCoupon(
+        tx,
+        userId,
+        plan.creditAmount,
+      );
 
       const newPoints = account.points - plan.pointsSpent;
       await tx
