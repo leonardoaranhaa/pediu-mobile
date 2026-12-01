@@ -16,7 +16,8 @@ import { PediuPressable, PediuReveal } from "@/components/pediu-motion";
 import { HomeSkeleton } from "@/components/ui/skeleton";
 import { useCoachTarget } from "@/lib/coach-marks";
 import { groupHomeStores, prepEstimateLabel, priceValue, type HomeStoreCard } from "@/lib/home-stores";
-import { cardElevation, FOOD_THUMBS, PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { cardElevation, FOOD_THUMBS, PEDIU_TOKENS as BASE_TOKENS } from "@/lib/pediu-tokens";
+import { useThemedTokens } from "@/lib/themed-tokens";
 import { trpc } from "@/lib/trpc";
 
 type Category = {
@@ -77,6 +78,7 @@ function shortMoney(value?: string | number | null) {
 }
 
 function SectionTitle({ children, aside }: { children: string; aside?: string }) {
+  const PEDIU_TOKENS = useThemedTokens();
   return (
     <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
       <Text accessibilityRole="header" style={{ fontFamily: PEDIU_TOKENS.fontDisplay, fontWeight: "600", fontSize: 21, color: PEDIU_TOKENS.text }}>
@@ -90,6 +92,7 @@ function SectionTitle({ children, aside }: { children: string; aside?: string })
 }
 
 function PromoCarousel({ banners, width }: { banners: Banner[]; width: number }) {
+  const PEDIU_TOKENS = useThemedTokens();
   const [page, setPage] = useState(0);
   const gap = 12;
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -221,6 +224,7 @@ export function DiscoverFeed({
 }) {
   const stores = groupHomeStores(products);
   const { width } = useWindowDimensions();
+  const PEDIU_TOKENS = useThemedTokens();
   const rowWidth = Math.min(width, 430) - 32;
   const dishes = products.filter((item) => item.available !== false && item.storeOpen !== false && priceValue(item.price) > 0).slice(0, 8);
   const dishWidth = dishes.length > 1 ? Math.round(rowWidth * 0.82) : rowWidth;
@@ -260,8 +264,8 @@ export function DiscoverFeed({
     title: "Pedido vira ponto",
     body: "Junte pontos nos seus pedidos e troque por desconto.",
     cta: "Conhecer o Clube",
-    background: PEDIU_TOKENS.accent,
-    ink: PEDIU_TOKENS.text,
+    background: BASE_TOKENS.accent,
+    ink: BASE_TOKENS.text,
     photo: FOOD_THUMBS.acai,
     onPress: onClub,
   });
@@ -310,7 +314,7 @@ export function DiscoverFeed({
             width: 44,
             height: 44,
             borderRadius: 22,
-            backgroundColor: PEDIU_TOKENS.white,
+            backgroundColor: PEDIU_TOKENS.surfaceElevated,
             borderWidth: 1,
             borderColor: PEDIU_TOKENS.line,
             alignItems: "center",
@@ -347,7 +351,7 @@ export function DiscoverFeed({
           {
             flexDirection: "row",
             alignItems: "center",
-            backgroundColor: PEDIU_TOKENS.white,
+            backgroundColor: PEDIU_TOKENS.surfaceElevated,
             borderRadius: 16,
             borderWidth: 1,
             borderColor: PEDIU_TOKENS.line,
@@ -439,7 +443,7 @@ export function DiscoverFeed({
                     borderRadius: PEDIU_TOKENS.radius.lg,
                     borderWidth: 1,
                     borderColor: PEDIU_TOKENS.line,
-                    backgroundColor: PEDIU_TOKENS.white,
+                    backgroundColor: PEDIU_TOKENS.surfaceElevated,
                   },
                   cardElevation("rest"),
                 ]}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addProductToCart, cartDeliveryFee, cartFlashEligible, cartItemCount, cartStoreKind, cartSubtotal, cartTotal, updateCartNote, updateCartQuantity, type CartProduct } from "../lib/cart";
+import { addProductToCart, cartDeliveryFee, cartFlashEligible, cartItemCount, cartStoreKind, cartSubtotal, cartTotal, cartNoteForOrder, updateCartNote, updateCartQuantity, type CartProduct } from "../lib/cart";
 
 const burger: CartProduct = {
   id: 1,
@@ -66,7 +66,11 @@ describe("cart domain", () => {
 
   it("stores a bounded item note", () => {
     const current = addProductToCart([], burger).items;
-    expect(updateCartNote(current, burger.id, "  sem cebola  ")[0]?.note).toBe("sem cebola");
+    // Typed one key at a time: the space before the next word must survive.
+    expect(updateCartNote(current, burger.id, "sem ")[0]?.note).toBe("sem ");
+    expect(updateCartNote(current, burger.id, "sem sal por favor")[0]?.note).toBe("sem sal por favor");
+    expect(cartNoteForOrder("  sem cebola  ")).toBe("sem cebola");
+    expect(cartNoteForOrder("   ")).toBeUndefined();
     expect(updateCartNote(current, burger.id, "   ")[0]?.note).toBeUndefined();
   });
 

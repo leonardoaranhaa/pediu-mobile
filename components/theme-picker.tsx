@@ -19,6 +19,7 @@ import { edgeModalProps } from "@/components/edge-modal";
 import { bottomSafeInset } from "@/lib/screen-space";
 import { s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
+import * as Auth from "@/lib/_core/auth";
 import {
   APP_THEMES,
   useAppPreferences,
@@ -455,6 +456,7 @@ export function ThemePicker({
     staleTime: 60_000,
   });
   const updateTheme = trpc.pediu.account.profile.theme.update.useMutation();
+  const utils = trpc.useUtils();
   const [visible, setVisible] = useState(false);
   const modalProgress = useRef(new Animated.Value(0)).current;
   const { width: windowWidth } = useWindowDimensions();
@@ -488,6 +490,17 @@ export function ThemePicker({
   const chooseTheme = (nextTheme: AppTheme["id"]) => {
     if (user?.id) setThemeForUser(user.id, nextTheme);
     else setTheme(nextTheme);
+    // Keep every cached copy of the preference in step. Otherwise the next app
+    // start applies the old theme from the cached user until the API answers,
+    // and reopening this screen re-applies the old one from the query cache.
+    utils.pediu.account.profile.mine.setData(undefined, (old) =>
+      old ? { ...old, themePreference: nextTheme } : old,
+    );
+    if (user?.id) {
+      void Auth.getUserInfo().then((cached) => {
+        if (cached?.id === user.id) void Auth.setUserInfo({ ...cached, themePreference: nextTheme });
+      });
+    }
     if (isAuthenticated) updateTheme.mutate({ themeId: nextTheme });
   };
 
