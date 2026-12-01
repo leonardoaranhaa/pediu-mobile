@@ -1,3 +1,4 @@
+import { MaterialIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -6,6 +7,13 @@ import { AssistantChat } from "@/components/assistant-chat";
 import { edgeModalProps } from "@/components/edge-modal";
 import { askToJoin } from "@/components/auth-prompt";
 import { useAuth } from "@/hooks/use-auth";
+import { useAppPreferences } from "@/lib/app-preferences";
+import {
+  collectsOnDelivery,
+  courierRequestNotice,
+  deliveryConfirmationGap,
+  type CourierRequestNotice,
+} from "@/lib/courier-delivery";
 import { pickPhotoDataUrl } from "@/lib/pick-photo";
 import { trpc } from "@/lib/trpc";
 import {
@@ -79,6 +87,86 @@ function pointOf(latitude: unknown, longitude: unknown) {
   return { latitude: lat, longitude: lng };
 }
 
+/** True once `active` stayed on for `ms`: tells a slow request from a quick one. */
+function useSlowFlag(active: boolean, ms = 10_000) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!active) {
+      setSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), ms);
+    return () => clearTimeout(timer);
+  }, [active, ms]);
+  return slow;
+}
+
+function successGreen(colorScheme: "light" | "dark") {
+  return colorScheme === "dark" ? "#5EE0A8" : "#0B8A5C";
+}
+
+/** Progress, "Sem internet" or the refusal of a ride step, right under its button. */
+function RequestNotice({ notice }: { notice: CourierRequestNotice | null }) {
+  const { theme } = useAppPreferences();
+  if (!notice) return null;
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+    >
+      {notice.tone === "progress" ? (
+        <ActivityIndicator size="small" color={theme.primary} />
+      ) : (
+        <MaterialIcons
+          name={notice.tone === "offline" ? "wifi-off" : "error-outline"}
+          size={20}
+          color={theme.primary}
+        />
+      )}
+      <Text
+        style={{
+          flex: 1,
+          color: notice.tone === "progress" ? theme.ink : theme.primary,
+          fontFamily: "Fredoka",
+          fontWeight: "700",
+          fontSize: 15,
+        }}
+      >
+        {notice.text}
+      </Text>
+    </View>
+  );
+}
+
+/** One step of the delivery checklist, ticked when done. */
+function ChecklistItem({ done, label }: { done: boolean; label: string }) {
+  const { theme, colorScheme } = useAppPreferences();
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}. ${done ? "Feito" : "Falta fazer"}`}
+      style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+    >
+      <MaterialIcons
+        name={done ? "check-circle" : "radio-button-unchecked"}
+        size={22}
+        color={done ? successGreen(colorScheme) : theme.muted}
+      />
+      <Text
+        style={{
+          flex: 1,
+          color: theme.ink,
+          fontFamily: "Fredoka",
+          fontWeight: done ? "700" : "400",
+          fontSize: 16,
+        }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 function PhotoButton({
   title,
   value,
@@ -118,6 +206,7 @@ function PhotoButton({
 
 export default function CourierHomePage() {
   const { user, isAuthenticated, logout } = useAuth();
+  const { theme, colorScheme } = useAppPreferences();
   const [vehicleType, setVehicleType] = useState<VehicleType>("bike");
   const [vehiclePlate, setVehiclePlate] = useState("");
   const [phone, setPhone] = useState("");
@@ -135,7 +224,20 @@ export default function CourierHomePage() {
   const [deliveryCode, setDeliveryCode] = useState("");
   const [cashReceived, setCashReceived] = useState(false);
   const [deliveryPhoto, setDeliveryPhoto] = useState<string>();
-  const [deliveryNotice, setDeliveryNotice] = useState("");
+  // Set by a tap on "Confirmar entrega", so what is missing shows under it.
+  const [confirmAttempted, setConfirmAttempted] = useState(false);
+  // The ride just delivered, kept on screen after it leaves the active list.
+  const [lastDelivery, setLastDelivery] = useState<{
+    orderId: number;
+    storeName: string;
+    earning: number | null;
+  } | null>(null);
+  const deliveringRide = useRef<{
+    orderId: number;
+    storeName: string;
+    earning: number;
+  } | null>(null);
+  const codeInput = useRef<TextInput>(null);
   // Why the last accept/decline did not go through (e.g. another courier took the ride).
   const [offerNotice, setOfferNotice] = useState("");
   const [tab, setTab] = useState<"offers" | "ride" | "earnings" | "account">("offers");
@@ -187,6 +289,7 @@ export default function CourierHomePage() {
   const accept = trpc.pediu.courier.acceptOffer.useMutation({
     onMutate: () => setOfferNotice(""),
     onSuccess: async () => {
+      setLastDelivery(null);
       setTab("ride");
       await offers.refetch();
       await active.refetch();
@@ -231,17 +334,28 @@ export default function CourierHomePage() {
   }, []);
 
   const complete = trpc.pediu.experience.delivery.complete.useMutation({
-    onSuccess: async () => {
+    // Also reached when an earlier tap already delivered the order and only
+    // its answer got lost: the server then replies as a duplicate.
+    onSuccess: async (_result, variables) => {
       stopTracking();
       setDeliveryCode("");
       setCashReceived(false);
       setDeliveryPhoto(undefined);
-      setDeliveryNotice("Entrega confirmada. O valor entrou nos seus ganhos.");
+      setConfirmAttempted(false);
+      const ride = deliveringRide.current;
+      setLastDelivery(
+        ride?.orderId === variables.orderId
+          ? ride
+          : { orderId: variables.orderId, storeName: "", earning: null },
+      );
       await active.refetch();
       await profile.refetch();
       await earnings.refetch();
     },
   });
+  const arriveSlow = useSlowFlag(arrive.isPending && !arrive.isPaused);
+  const pickupSlow = useSlowFlag(pickup.isPending && !pickup.isPaused);
+  const completeSlow = useSlowFlag(complete.isPending && !complete.isPaused);
 
   useEffect(() => () => stopTracking(), [stopTracking]);
   useEffect(() => {
@@ -561,7 +675,7 @@ export default function CourierHomePage() {
   const cashOrder = current?.paymentMethod === "cash";
   const cardOnDelivery =
     current?.paymentMethod === "card_credit" || current?.paymentMethod === "card_debit";
-  const collectOnDelivery = cashOrder || cardOnDelivery;
+  const collectOnDelivery = collectsOnDelivery(current?.paymentMethod);
   const paymentLine = cashOrder
     ? `Dinheiro${current?.order.changeFor ? ` · troco para ${formatMoney(current.order.changeFor)}` : ""}`
     : current?.paymentMethod === "card_credit"
@@ -571,6 +685,69 @@ export default function CourierHomePage() {
         : current?.paymentMethod === "pix"
           ? "PIX"
           : "Pagamento já combinado com a loja";
+
+  const codeReady = /^\d{4}$/.test(deliveryCode);
+  const confirmGap = current
+    ? deliveryConfirmationGap({
+        code: deliveryCode,
+        paymentMethod: current.paymentMethod,
+        paymentReceived: cashReceived,
+      })
+    : null;
+  const arriveNotice = courierRequestNotice({
+    pending: arrive.isPending,
+    paused: arrive.isPaused,
+    slow: arriveSlow,
+    errorMessage: arrive.error?.message,
+    progressText: "Avisando a loja que você chegou...",
+  });
+  const pickupNotice = courierRequestNotice({
+    pending: pickup.isPending,
+    paused: pickup.isPaused,
+    slow: pickupSlow,
+    errorMessage: pickup.error?.message,
+    progressText: "Confirmando a retirada...",
+  });
+  // Position updates go out on their own; only a failure is worth a line.
+  const locationNotice = courierRequestNotice({
+    pending: false,
+    paused: false,
+    slow: false,
+    errorMessage: sendLocation.error?.message,
+    progressText: "",
+    offlineText: "Sem internet. Sua posição volta a ser enviada quando a conexão voltar.",
+  });
+  // Under "Confirmar entrega": the request first, then what is still missing.
+  const confirmNotice: CourierRequestNotice | null =
+    courierRequestNotice({
+      pending: complete.isPending,
+      paused: complete.isPaused,
+      slow: completeSlow,
+      errorMessage: complete.error?.message,
+      progressText: "Confirmando a entrega...",
+    }) ??
+    (confirmAttempted && confirmGap ? { tone: "error", text: confirmGap.message } : null);
+
+  const confirmDelivery = () => {
+    if (!current || complete.isPending) return;
+    setConfirmAttempted(true);
+    if (confirmGap) {
+      complete.reset();
+      if (confirmGap.step === "code") codeInput.current?.focus();
+      return;
+    }
+    deliveringRide.current = {
+      orderId: current.order.id,
+      storeName: current.store.name,
+      earning: courierEarning(current.order.deliveryFeeSnapshot, current.order.tipAmount),
+    };
+    complete.mutate({
+      orderId: current.order.id,
+      code: deliveryCode,
+      photo: deliveryPhoto,
+      cashReceived: collectOnDelivery ? cashReceived : undefined,
+    });
+  };
 
   return (
     <OpsShell
@@ -738,6 +915,43 @@ export default function CourierHomePage() {
       {tab === "ride" ? (
       <>
       <OpsSectionTitle title="Corrida" count={active.data?.length ?? 0} />
+      {lastDelivery ? (
+        <OpsCard style={{ borderColor: successGreen(colorScheme), borderWidth: 1.5 }}>
+          <View
+            accessibilityLiveRegion="polite"
+            style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+          >
+            <MaterialIcons name="check-circle" size={30} color={successGreen(colorScheme)} />
+            <Text
+              style={{ flex: 1, fontFamily: "Fredoka", fontSize: 22, fontWeight: "900", color: theme.ink }}
+            >
+              {lastDelivery.earning != null
+                ? `Entrega concluída · +${formatMoney(lastDelivery.earning)}`
+                : "Entrega concluída"}
+            </Text>
+          </View>
+          <Text style={{ fontFamily: "Fredoka", fontSize: 15, color: theme.muted }}>
+            Pedido #{lastDelivery.orderId}
+            {lastDelivery.storeName ? ` · ${lastDelivery.storeName}` : ""}. O valor entrou nos seus ganhos.
+          </Text>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <OpsButton
+              title="Ver ganhos"
+              variant="outline"
+              onPress={() => setTab("earnings")}
+              style={{ flex: 1 }}
+            />
+            <OpsButton
+              title="Novas ofertas"
+              onPress={() => {
+                setLastDelivery(null);
+                setTab("offers");
+              }}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </OpsCard>
+      ) : null}
       {current ? (
         <OpsCard>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
@@ -784,73 +998,111 @@ export default function CourierHomePage() {
             </View>
           ) : null}
           {current.assignment.status === "assigned" ? (
-            <OpsButton
-              title={arrive.isPending ? "Marcando..." : "Cheguei na loja"}
-              onPress={() => arrive.mutate({ orderId: current.order.id })}
-              disabled={arrive.isPending}
-            />
+            <>
+              <OpsButton
+                title={
+                  arrive.isPending
+                    ? arrive.isPaused
+                      ? "Sem internet · aguardando"
+                      : "Avisando a loja..."
+                    : "Cheguei na loja"
+                }
+                onPress={() => arrive.mutate({ orderId: current.order.id })}
+                disabled={arrive.isPending}
+              />
+              <RequestNotice notice={arriveNotice} />
+            </>
           ) : null}
           {current.assignment.status === "arrived" ? (
-            <OpsButton
-              title={pickup.isPending ? "Confirmando..." : "Pedido retirado"}
-              onPress={() => {
-                pickup.mutate({ orderId: current.order.id });
-                void startTracking(current.order.id, current.assignment.etaMinutes);
-              }}
-              disabled={pickup.isPending}
-            />
+            <>
+              <OpsButton
+                title={
+                  pickup.isPending
+                    ? pickup.isPaused
+                      ? "Sem internet · aguardando"
+                      : "Confirmando..."
+                    : "Pedido retirado"
+                }
+                onPress={() => {
+                  pickup.mutate({ orderId: current.order.id });
+                  void startTracking(current.order.id, current.assignment.etaMinutes);
+                }}
+                disabled={pickup.isPending}
+              />
+              <RequestNotice notice={pickupNotice} />
+            </>
           ) : null}
           {headingToCustomer ? (
-            <View style={{ gap: 8 }}>
-              <Text style={s.label}>CÓDIGO QUE O CLIENTE MOSTRAR</Text>
+            <View style={{ gap: 10 }}>
+              <Text style={s.label}>NA PORTA DO CLIENTE</Text>
+              <ChecklistItem
+                done={codeReady}
+                label="1. Digite o código que o cliente mostrar no app"
+              />
               <TextInput
+                ref={codeInput}
                 value={deliveryCode}
-                onChangeText={(value) => setDeliveryCode(value.replace(/\D/g, "").slice(0, 4))}
+                onChangeText={(value) => {
+                  setDeliveryCode(value.replace(/\D/g, "").slice(0, 4));
+                  // A new code makes the last refusal ("não confere") stale.
+                  if (complete.isError) complete.reset();
+                }}
                 placeholder="4 dígitos"
+                placeholderTextColor={theme.muted}
                 keyboardType="number-pad"
+                accessibilityLabel="Código de entrega, 4 números"
                 style={{
                   borderWidth: 1,
-                  borderColor: "#F0E4D8",
+                  borderColor: confirmAttempted && confirmGap?.step === "code" ? theme.primary : theme.line,
                   borderRadius: 12,
                   padding: 12,
                   fontSize: 22,
                   fontWeight: "900",
                   letterSpacing: 4,
-                  color: "#111111",
+                  color: theme.ink,
                 }}
               />
-              <PhotoButton title="Foto da entrega (opcional)" value={deliveryPhoto} onPick={setDeliveryPhoto} />
               {collectOnDelivery ? (
-                <OpsButton
-                  title={
-                    cashReceived
-                      ? cardOnDelivery
-                        ? "Cartão recebido"
-                        : "Dinheiro recebido"
-                      : cardOnDelivery
-                        ? "Recebi no cartão"
-                        : "Recebi o dinheiro"
-                  }
-                  variant={cashReceived ? "accent" : "outline"}
-                  onPress={() => setCashReceived((value) => !value)}
-                />
+                <>
+                  <ChecklistItem
+                    done={cashReceived}
+                    label={
+                      cardOnDelivery
+                        ? "2. Passe o cartão na maquininha e marque abaixo"
+                        : `2. Receba o dinheiro${current.order.changeFor ? ` (troco para ${formatMoney(current.order.changeFor)})` : ""} e marque abaixo`
+                    }
+                  />
+                  <OpsButton
+                    title={
+                      cashReceived
+                        ? cardOnDelivery
+                          ? "Cartão recebido"
+                          : "Dinheiro recebido"
+                        : cardOnDelivery
+                          ? "Recebi no cartão"
+                          : "Recebi o dinheiro"
+                    }
+                    variant={cashReceived ? "accent" : "outline"}
+                    onPress={() => {
+                      setCashReceived((value) => !value);
+                      if (complete.isError) complete.reset();
+                    }}
+                  />
+                </>
               ) : null}
+              <PhotoButton title="Foto da entrega (opcional)" value={deliveryPhoto} onPick={setDeliveryPhoto} />
               <OpsButton
-                title={complete.isPending ? "Finalizando..." : "Confirmar entrega"}
-                onPress={() =>
-                  complete.mutate({
-                    orderId: current.order.id,
-                    code: deliveryCode,
-                    photo: deliveryPhoto,
-                    cashReceived: collectOnDelivery ? cashReceived : undefined,
-                  })
+                title={
+                  complete.isPending
+                    ? complete.isPaused
+                      ? "Sem internet · aguardando"
+                      : "Confirmando..."
+                    : "Confirmar entrega"
                 }
-                disabled={
-                  complete.isPending ||
-                  deliveryCode.length !== 4 ||
-                  (collectOnDelivery && !cashReceived)
-                }
+                onPress={confirmDelivery}
+                disabled={complete.isPending}
               />
+              <RequestNotice notice={confirmNotice} />
             </View>
           ) : null}
           {!tracking && headingToCustomer ? (
@@ -863,18 +1115,8 @@ export default function CourierHomePage() {
           {tracking ? (
             <OpsButton title="Posição compartilhada nesta entrega" variant="accent" onPress={stopTracking} />
           ) : null}
-          {arrive.error ? <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{arrive.error.message}</Text> : null}
-          {pickup.error ? <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{pickup.error.message}</Text> : null}
           {locationError ? <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{locationError}</Text> : null}
-          {sendLocation.error ? (
-            <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{sendLocation.error.message}</Text>
-          ) : null}
-          {deliveryNotice ? (
-            <Text style={{ color: "#0B8A5C", fontFamily: "Fredoka", fontWeight: "700" }}>{deliveryNotice}</Text>
-          ) : null}
-          {complete.error ? (
-            <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{complete.error.message}</Text>
-          ) : null}
+          <RequestNotice notice={locationNotice} />
         </OpsCard>
       ) : (
         <OpsCard>

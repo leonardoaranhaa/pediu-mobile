@@ -133,6 +133,7 @@ import {
 import { isAdminEmail } from "./_core/env";
 import {
   CITY_OFFER_TTL_MS,
+  COURIER_AT_STORE_EVENT,
   NEARBY_COURIER_RADIUS_KM,
   STORE_NEVER_ACCEPTED_REASON,
   courierEarning,
@@ -149,6 +150,15 @@ import {
   dispatchReofferKey,
   offerStillBlocksCourier,
 } from "./domain/dispatch";
+import {
+  PICKUP_BEFORE_ACCEPT_MESSAGE,
+  RIDE_NOT_YOURS_MESSAGE,
+  courierArrivalOutcome,
+  courierPickupOutcome,
+  deriveCourierStage,
+  hasLiveOffer,
+  type CourierStage,
+} from "./domain/courier-stage";
 import {
   fiadoChargeDecision,
   fiadoPaymentDecision,
@@ -4059,22 +4069,73 @@ export async function dispatchNearbyOffers(ownerId: number, orderId: number) {
   });
 }
 
-export async function markCourierArrival(orderId: number, courierUserId: number) {
+/**
+ * "Cheguei na loja": moves the assignment to "arrived" and stores a delivery
+ * event, whose time is the arrival the store and the customer see. Repeating
+ * the tap returns what is stored instead of failing.
+ */
+export async function markCourierArrival(
+  orderId: number,
+  courierUserId: number,
+): Promise<{
+  status: "arrived" | "in_transit";
+  arrivedAt: Date | null;
+  changed: boolean;
+}> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  const result = await db
-    .update(deliveryAssignments)
-    .set({ status: "arrived", updatedAt: new Date() })
-    .where(
-      and(
-        eq(deliveryAssignments.orderId, orderId),
-        eq(deliveryAssignments.courierId, courierUserId),
-        eq(deliveryAssignments.status, "assigned"),
-      ),
-    );
-  if (getAffectedRows(result) !== 1)
-    throw new Error("Não foi possível marcar a chegada na loja.");
-  return { status: "arrived" as const };
+  return db.transaction(async (tx) => {
+    const assignment = (
+      await tx
+        .select({ id: deliveryAssignments.id, status: deliveryAssignments.status })
+        .from(deliveryAssignments)
+        .where(
+          and(
+            eq(deliveryAssignments.orderId, orderId),
+            eq(deliveryAssignments.courierId, courierUserId),
+          ),
+        )
+        .for("update")
+        .limit(1)
+    )[0];
+    if (!assignment) throw new Error(RIDE_NOT_YOURS_MESSAGE);
+    const outcome = courierArrivalOutcome(assignment.status);
+    if ("refusal" in outcome) throw new Error(outcome.refusal);
+    if (outcome.action === "keep") {
+      const arrival = (
+        await tx
+          .select({ createdAt: deliveryEvents.createdAt })
+          .from(deliveryEvents)
+          .where(
+            and(
+              eq(deliveryEvents.orderId, orderId),
+              eq(deliveryEvents.eventType, COURIER_AT_STORE_EVENT),
+            ),
+          )
+          .orderBy(desc(deliveryEvents.createdAt))
+          .limit(1)
+      )[0];
+      return {
+        status:
+          assignment.status === "in_transit"
+            ? ("in_transit" as const)
+            : ("arrived" as const),
+        arrivedAt: arrival?.createdAt ?? null,
+        changed: false,
+      };
+    }
+    const arrivedAt = new Date();
+    await tx
+      .update(deliveryAssignments)
+      .set({ status: "arrived", updatedAt: arrivedAt })
+      .where(eq(deliveryAssignments.id, assignment.id));
+    await tx.insert(deliveryEvents).values({
+      orderId,
+      eventType: COURIER_AT_STORE_EVENT,
+      createdAt: arrivedAt,
+    });
+    return { status: "arrived" as const, arrivedAt, changed: true };
+  });
 }
 
 export async function markCourierPickup(orderId: number, courierUserId: number) {
@@ -4093,8 +4154,11 @@ export async function markCourierPickup(orderId: number, courierUserId: number) 
         )
         .limit(1)
     )[0];
-    if (!assignment || !["assigned", "arrived"].includes(assignment.status))
-      throw new Error("Retire o pedido só depois de aceitar a corrida.");
+    if (!assignment) throw new Error(PICKUP_BEFORE_ACCEPT_MESSAGE);
+    const outcome = courierPickupOutcome(assignment.status);
+    if ("refusal" in outcome) throw new Error(outcome.refusal);
+    // A retry after the pickup went through (answer lost on a bad connection).
+    if (outcome.action === "keep") return { status: "A caminho" as const };
     await tx
       .update(deliveryAssignments)
       .set({ status: "in_transit", updatedAt: new Date() })
@@ -4443,15 +4507,128 @@ export type StoreOrderLine = {
   available: boolean;
 };
 
+/** The courier side of a delivery order, as the store list and the tracking show it. */
+export type OrderCourierProgress = {
+  courierStage: CourierStage;
+  courierName: string | null;
+  /** When the courier tapped "Cheguei na loja", while that is still news. */
+  courierArrivedAt: Date | null;
+};
+
+type CourierFacts = {
+  assignments: { orderId: number; courierName: string; status: string }[];
+  arrivals: { orderId: number; createdAt: Date }[];
+  offers: { orderId: number; status: string; expiresAt: Date }[];
+};
+
+function courierProgressFor(
+  order: { id: number; status?: string | null; fulfillmentMode?: string | null },
+  facts: CourierFacts,
+  now: Date,
+): OrderCourierProgress {
+  const assignment = facts.assignments.find((row) => row.orderId === order.id);
+  const live = assignment && assignment.status !== "cancelled" ? assignment : undefined;
+  const courierStage = deriveCourierStage({
+    orderStatus: order.status ?? "",
+    fulfillmentMode: order.fulfillmentMode,
+    assignmentStatus: live?.status,
+    hasPendingOffer: hasLiveOffer(
+      facts.offers.filter((offer) => offer.orderId === order.id),
+      now,
+    ),
+  });
+  const arrivedAt =
+    courierStage === "at_store"
+      ? facts.arrivals
+          .filter((row) => row.orderId === order.id)
+          .reduce<Date | null>(
+            (latest, row) => (!latest || row.createdAt > latest ? row.createdAt : latest),
+            null,
+          )
+      : null;
+  return {
+    courierStage,
+    courierName: live?.courierName ?? null,
+    courierArrivedAt: arrivedAt,
+  };
+}
+
+/** Assignment, arrival and open offers of the delivery orders still with the store. */
+async function loadCourierFacts(
+  db: AppDatabase,
+  rows: { id: number; status?: string | null; fulfillmentMode?: string | null }[],
+): Promise<CourierFacts> {
+  const delivery = rows.filter((order) => order.fulfillmentMode !== "pickup");
+  const liveIds = delivery
+    .filter((order) => order.status === "Pronto" || order.status === "A caminho")
+    .map((order) => order.id);
+  const readyIds = delivery
+    .filter((order) => order.status === "Pronto")
+    .map((order) => order.id);
+  if (!liveIds.length) return { assignments: [], arrivals: [], offers: [] };
+  const assignments = await db
+    .select({
+      orderId: deliveryAssignments.orderId,
+      courierName: deliveryAssignments.courierName,
+      status: deliveryAssignments.status,
+    })
+    .from(deliveryAssignments)
+    .where(inArray(deliveryAssignments.orderId, liveIds));
+  const arrivals = readyIds.length
+    ? await db
+        .select({
+          orderId: deliveryEvents.orderId,
+          createdAt: deliveryEvents.createdAt,
+        })
+        .from(deliveryEvents)
+        .where(
+          and(
+            inArray(deliveryEvents.orderId, readyIds),
+            eq(deliveryEvents.eventType, COURIER_AT_STORE_EVENT),
+          ),
+        )
+    : [];
+  const unassignedReadyIds = readyIds.filter(
+    (id) =>
+      !assignments.some(
+        (row) => row.orderId === id && row.status !== "cancelled",
+      ),
+  );
+  const offers = unassignedReadyIds.length
+    ? await db
+        .select({
+          orderId: deliveryOffers.orderId,
+          status: deliveryOffers.status,
+          expiresAt: deliveryOffers.expiresAt,
+        })
+        .from(deliveryOffers)
+        .where(
+          and(
+            inArray(deliveryOffers.orderId, unassignedReadyIds),
+            eq(deliveryOffers.status, "pending"),
+          ),
+        )
+    : [];
+  return { assignments, arrivals, offers };
+}
+
 export async function enrichOrdersForStore<
-  T extends { id: number; customerId: number },
+  T extends {
+    id: number;
+    customerId: number;
+    status?: string | null;
+    fulfillmentMode?: string | null;
+  },
 >(rows: T[]) {
+  const now = new Date();
+  const noFacts: CourierFacts = { assignments: [], arrivals: [], offers: [] };
   const empty = rows.map((order) => ({
     ...order,
     lines: [] as StoreOrderLine[],
     customerName: null as string | null,
     paymentMethod: null as string | null,
     paymentLabel: paymentMethodLabel(null),
+    ...courierProgressFor(order, noFacts, now),
   }));
   const db = await getDb();
   if (!db || rows.length === 0) return empty;
@@ -4478,6 +4655,7 @@ export async function enrichOrdersForStore<
     .select({ orderId: payments.orderId, method: payments.method })
     .from(payments)
     .where(inArray(payments.orderId, orderIds));
+  const courierFacts = await loadCourierFacts(db, rows);
   const nameById = new Map(names.map((row) => [row.id, row.name]));
   const payByOrder = new Map(pays.map((row) => [row.orderId, row.method]));
   return rows.map((order) => {
@@ -4502,6 +4680,7 @@ export async function enrichOrdersForStore<
           ? (order as { changeFor?: string | number | null }).changeFor
           : null,
       ),
+      ...courierProgressFor(order, courierFacts, now),
     };
   });
 }

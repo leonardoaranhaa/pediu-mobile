@@ -569,9 +569,44 @@ export const experienceRouter = router({
       }),
     arrive: protectedProcedure
       .input(z.object({ orderId: z.number().int().positive() }))
-      .mutation(({ ctx, input }) =>
-        data.markCourierArrival(input.orderId, ctx.user.id),
-      ),
+      .mutation(async ({ ctx, input }) => {
+        const arrival = await data.markCourierArrival(
+          input.orderId,
+          ctx.user.id,
+        );
+        if (arrival.changed) {
+          // The store list shows the arrival on its next poll; the notice
+          // reaches a store that is not looking at the screen.
+          try {
+            const order = await data.getOrderForUser(
+              input.orderId,
+              ctx.user.id,
+            );
+            const store = order
+              ? await data.getStoreById(order.storeId)
+              : undefined;
+            if (store) {
+              const courier = ctx.user.name?.trim() || "O motoboy";
+              await sendPushToUser(
+                store.ownerId,
+                "Motoboy na loja",
+                `${courier} chegou para retirar o pedido #${input.orderId}.`,
+                {
+                  type: "delivery",
+                  orderId: input.orderId,
+                  actionPath: "/seller/orders",
+                },
+              );
+            }
+          } catch (error) {
+            console.warn(
+              "[Delivery] Failed to tell the store the courier arrived:",
+              error,
+            );
+          }
+        }
+        return arrival;
+      }),
     pickup: protectedProcedure
       .input(z.object({ orderId: z.number().int().positive() }))
       .mutation(({ ctx, input }) =>

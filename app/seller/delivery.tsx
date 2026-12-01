@@ -178,12 +178,19 @@ export default function SellerDeliveryPage() {
               ]}
             />
             <Text style={s.muted}>
-              O pedido continua em “Pronto” até o motoboy aceitar e enviar a
-              posição. Só então ele fica “A caminho”.
+              O pedido continua em “Pronto” até o motoboy confirmar a
+              retirada. Só então ele fica “A caminho”.
             </Text>
             {current.data?.assignment ? (
               <Text style={s.muted}>
                 Motoboy: {current.data.assignment.courierName}
+                {current.data.assignment.status === "assigned"
+                  ? " · a caminho da loja"
+                  : current.data.assignment.status === "arrived"
+                    ? " · chegou na loja"
+                    : current.data.assignment.status === "in_transit"
+                      ? " · saiu para entrega"
+                      : ""}
                 {current.data.latestLocation
                   ? ` · última posição ${new Date(current.data.latestLocation.capturedAt).toLocaleString("pt-BR")}`
                   : " · ainda sem posição"}

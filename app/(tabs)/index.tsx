@@ -40,7 +40,10 @@ import { askToJoin } from "@/components/auth-prompt";
 import { AssistantChat } from "@/components/assistant-chat";
 import { ProfileHome } from "@/components/profile-home";
 import { StoreSignupForm } from "@/components/store-signup-form";
+import { StoreSignupResumeCard } from "@/components/store-signup-resume-card";
+import { CourierProgressLine } from "@/components/courier-progress-line";
 import { StoreTour } from "@/components/store-tour";
+import { courierIsAssigned, storeCourierLine } from "@/lib/order-copy";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenContainer } from "@/components/screen-container";
 import { edgeModalProps } from "@/components/edge-modal";
@@ -1313,6 +1316,13 @@ export default function HomeScreen() {
               showsVerticalScrollIndicator={false}
             >
               <StoreReviewBanner />
+              {/* A merchant who closed the app mid sign-up lands here without a store. */}
+              {storeQuery.isSuccess && !storeQuery.data ? (
+                <StoreSignupResumeCard
+                  userId={user?.id}
+                  onContinue={() => router.push("/seller")}
+                />
+              ) : null}
               {sellerTab === "home" && user?.id && storeQuery.data ? (
                 <StoreTour userId={user.id} storeName={storeQuery.data.name} productCount={sellerProducts.length} />
               ) : null}
@@ -2529,6 +2539,9 @@ function SellerOrders({
     deliveryAddress: string | null;
     fulfillmentMode?: "delivery" | "pickup";
     createdAt: Date | string | null;
+    courierStage?: string;
+    courierName?: string | null;
+    courierArrivedAt?: Date | string | null;
   }[];
   onUpdateStatus: (
     orderId: number,
@@ -2644,22 +2657,33 @@ function SellerOrders({
                     </Pressable>
                   )}
                 </View>
+              ) : order.status === "Pronto" && delivery && courierIsAssigned(order.courierStage) ? (
+                <CourierProgressLine
+                  line={storeCourierLine(order.courierStage, order.courierName) ?? "Motoboy a caminho da loja"}
+                  at={order.courierStage === "at_store" ? order.courierArrivedAt : null}
+                />
               ) : order.status === "Pronto" && delivery ? (
-                <View style={styles.orderActions}>
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.primaryButtonSmall,
-                      pressed && styles.pressed,
-                    ]}
-                    onPress={() => onCallCourier(order.id)}
-                  >
-                    <Text style={styles.primaryButtonText}>Chamar motoboy</Text>
-                  </Pressable>
-                </View>
+                <>
+                  {storeCourierLine(order.courierStage) ? (
+                    <Text style={styles.muted}>{storeCourierLine(order.courierStage)}</Text>
+                  ) : null}
+                  <View style={styles.orderActions}>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.primaryButtonSmall,
+                        pressed && styles.pressed,
+                      ]}
+                      onPress={() => onCallCourier(order.id)}
+                    >
+                      <Text style={styles.primaryButtonText}>Chamar motoboy</Text>
+                    </Pressable>
+                  </View>
+                </>
               ) : order.status === "A caminho" ? (
-                <Text style={styles.muted}>
-                  O motoboy aceitou ou está na rota. A entrega é concluída por ele.
-                </Text>
+                <CourierProgressLine
+                  line={storeCourierLine("to_customer") ?? "Saiu para entrega"}
+                  detail="A entrega é concluída na central do motoboy."
+                />
               ) : (
                 <Text style={styles.muted}>Pedido encerrado.</Text>
               )}
