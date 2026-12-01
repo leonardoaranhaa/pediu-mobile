@@ -1,0 +1,85 @@
+# Correções dos achados de QA
+
+Rastreador de cada achado dos agentes de QA: situação, commit da correção e observações.
+Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens **Corrigido** da sua área (veja o RUNBOOK) e avisam se algo voltou.
+
+Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
+
+Rodada 1: 13 corrigidos, 5 parciais, 5 em andamento, 29 pendentes, de 52. Piloto: 3 corrigidos, 3 em andamento, 7 pendentes, de 13.
+
+## Rodada 1 (personas 01, 10, 13, 15)
+
+| ID | Sev. | Achado | Visto por | Situação | Correção | Observação |
+|---|---|---|---|---|---|---|
+| R1-01 | P0 | Política de privacidade e termos não podem ser lidos no app; consentimento nunca pedido | 01-cliente-primeira-vez | Corrigido | b04cc9a | Falta preencher dados da empresa em shared/legal.ts e revisão jurídica |
+| R1-02 | P0 | Cupom do Clube sempre inválido (maiúsc./minúsc.) e pontos descontados | 15-ponta-a-ponta | Corrigido | 2378c67 | Vale para cupons já emitidos assim que o servidor for publicado |
+| R1-03 | P1 | Compra de créditos de anúncio por PIX no código (bem digital fora do Play Billing) | 10-lojista-novo, 15-ponta-a-ponta | Corrigido | b04cc9a | Escondido na interface nativa; o servidor ainda venderia se chamado direto |
+| R1-04 | P1 | No web, Sair da conta não faz nada (Alert.alert); excluir conta e cancelar pedido pelo mesmo caminho | 01-cliente-primeira-vez | Corrigido | 4870e3a, c4ee4f3 |  |
+| R1-05 | P1 | Fechar o app no meio do cadastro deixa lojista em painel sem loja e sem caminho de volta | 10-lojista-novo | Corrigido | f07499b |  |
+| R1-06 | P1 | Cadastro da loja em 8 passos perde tudo ao fechar o app | 10-lojista-novo | Corrigido | f07499b |  |
+| R1-07 | P1 | Modo escuro: valor da oferta, nome da loja e ganhos ilegíveis | 13-motoboy-entregas | Em andamento (onda 2) | — |  |
+| R1-08 | P1 | Confirmar entrega não faz nada e não explica o que falta (código/pagamento) | 13-motoboy-entregas | Corrigido | f07499b |  |
+| R1-09 | P1 | Modo escuro esconde nome/preço da loja, status do pedido e ganho da oferta | 15-ponta-a-ponta | Em andamento (onda 2) | — |  |
+| R1-10 | P1 | Loja mostra 'Chamar motoboy' com motoboy já em rota; chegada na loja não aparece | 15-ponta-a-ponta | Corrigido | f07499b |  |
+| R1-11 | P2 | Apresentação promete chat com o entregador que não existe para o cliente | 01-cliente-primeira-vez | Pendente | — |  |
+| R1-12 | P2 | Cadastro: botão apagado sem dizer o que está errado (e-mail sem @) | 01-cliente-primeira-vez | Pendente | — |  |
+| R1-13 | P2 | Adicionar sem escolha obrigatória não avisa nada | 01-cliente-primeira-vez | Pendente | — |  |
+| R1-14 | P2 | Voltar de telas do Perfil cai no Início; voltar do formulário pula escolha do papel | 01-cliente-primeira-vez | Pendente | — |  |
+| R1-15 | P2 | Fonte grande corta a aba Perfil e espreme o cupom | 01-cliente-primeira-vez | Pendente | — |  |
+| R1-16 | P2 | Sem internet, checkout culpa o endereço em vez da conexão | 01-cliente-primeira-vez | Pendente | — |  |
+| R1-17 | P2 | Controles pequenos na sacola e estrelas de avaliação com contraste 1,32 | 01-cliente-primeira-vez | Parcial | — | Contraste na onda 2; tamanho dos controles pendente |
+| R1-18 | P2 | Botões sem papel e campos/interruptores sem rótulo para TalkBack | 01-cliente-primeira-vez | Pendente | — |  |
+| R1-19 | P2 | Horário aceita e salva 25:00 | 10-lojista-novo | Pendente | — |  |
+| R1-20 | P2 | Foto do produto não aparece no catálogo do lojista (mostra 🍰) | 10-lojista-novo | Pendente | — |  |
+| R1-21 | P2 | Sem controle de estoque para restaurante, embora a dica prometa | 10-lojista-novo | Pendente | — |  |
+| R1-22 | P2 | Loja em análise mostra botão verde Aberta | 10-lojista-novo | Pendente | — |  |
+| R1-23 | P2 | E-mail inválido só desabilita o botão, sem mensagem | 10-lojista-novo | Pendente | — |  |
+| R1-24 | P2 | Letra grande corta valores, aba Ajustes e campos de horário | 10-lojista-novo | Pendente | — |  |
+| R1-25 | P2 | Campos de cadastro sem rótulo acessível | 10-lojista-novo | Pendente | — |  |
+| R1-26 | P2 | Lojista vê 'Procurando motoboy' após corrida aceita; Chamar de novo falha calado | 13-motoboy-entregas | Corrigido | f07499b |  |
+| R1-27 | P2 | Oferta expira sem aviso, Aceitar ativo em 0:00 | 13-motoboy-entregas | Pendente | — |  |
+| R1-28 | P2 | Mapa captura o gesto de rolar na corrida | 13-motoboy-entregas | Pendente | — |  |
+| R1-29 | P2 | Código digitado e botões de pagamento com contraste ruim no escuro | 13-motoboy-entregas | Em andamento (onda 2) | — |  |
+| R1-30 | P2 | Etiqueta Offline branca sobre branco | 13-motoboy-entregas | Em andamento (onda 2) | — |  |
+| R1-31 | P2 | Voltar do Android com assistente aberto fecha o app | 13-motoboy-entregas | Pendente | — |  |
+| R1-32 | P2 | Botões do motoboy sem papel de botão para TalkBack | 13-motoboy-entregas | Pendente | — |  |
+| R1-33 | P2 | Letra grande quebra nome e barra cobre cards | 13-motoboy-entregas | Pendente | — |  |
+| R1-34 | P2 | Cancelar em Meus pedidos sem confirmação | 15-ponta-a-ponta | Corrigido | 4870e3a |  |
+| R1-35 | P2 | Outros textos ilegíveis no escuro (produto, sacola, checkout, ganhos, código) | 15-ponta-a-ponta | Em andamento (onda 2) | — |  |
+| R1-36 | P2 | Tema Oceano volta para Clássico após login | 15-ponta-a-ponta | Pendente | — | Tema escolhido como visitante não passa para a conta ao entrar |
+| R1-37 | P2 | Acessibilidade: estrelas 31x36, interruptores/senha sem rótulo, contraste do Continuar, opção obrigatória sem aviso | 15-ponta-a-ponta | Parcial | — | Contraste do Continuar na onda 2; rótulos e estrelas pendentes |
+| R1-38 | P3 | Endereço: cabeçalho só GPS no web, exemplos parecem preenchidos, CEP por último, sem confirmação | 01-cliente-primeira-vez | Pendente | — |  |
+| R1-39 | P3 | Termos difíceis, prazo divergente, preço quebrado, botões concorrentes, alfinetes iguais no mapa | 01-cliente-primeira-vez | Pendente | — |  |
+| R1-40 | P3 | Primeira abertura levou 15 s (provável bundle de desenvolvimento) | 01-cliente-primeira-vez | Pendente | — |  |
+| R1-41 | P3 | CNPJ com dígito verificador errado é aceito | 10-lojista-novo | Pendente | — |  |
+| R1-42 | P3 | Termos de uso não são aceitos no cadastro | 10-lojista-novo | Corrigido | b04cc9a |  |
+| R1-43 | P3 | Ver no mapa falha sem explicar | 10-lojista-novo | Pendente | — |  |
+| R1-44 | P3 | Textos e polimento (jargão, exemplos que parecem dados, horário padrão 11-23, sem aviso de aprovação) | 10-lojista-novo | Pendente | — |  |
+| R1-45 | P3 | Sem confirmação visual após entregar | 13-motoboy-entregas | Corrigido | f07499b |  |
+| R1-46 | P3 | Recusar sem confirmação nem desfazer | 13-motoboy-entregas | Pendente | — |  |
+| R1-47 | P3 | Oferta que vence antes aparece embaixo | 13-motoboy-entregas | Pendente | — |  |
+| R1-48 | P3 | Sem aviso de sem internet; paisagem esconde a corrida; assistente não responde ganhos | 13-motoboy-entregas | Parcial | f07499b | Aviso de sem internet feito; paisagem e assistente pendentes |
+| R1-49 | P3 | Cupom difícil: código gigante sem copiar, exemplo BEMVINDO10 inválido, botão Remover após erro | 15-ponta-a-ponta | Corrigido | 2378c67 |  |
+| R1-50 | P3 | Voltar na aba Perfil fecha o app; Continuar escolhendo vai à home; barra da sacola cobre itens | 15-ponta-a-ponta | Pendente | — |  |
+| R1-51 | P3 | Textos confusos: PIX promete QR, Pendente sem contexto, Termos pendentes, Lifetime, endereço errado na oferta, pinos sem legenda | 15-ponta-a-ponta | Parcial | 2378c67, b04cc9a | Lifetime traduzido e termos aceitos no cadastro; demais textos pendentes |
+| R1-52 | P3 | Instabilidades vistas uma vez: atraso no A caminho, Confirmar entrega silencioso, som da loja com erro | 15-ponta-a-ponta | Parcial | f07499b | Confirmar entrega silencioso resolvido; demais pendentes |
+
+## Piloto (persona 02, versão anterior do app)
+
+| ID | Sev. | Achado | Visto por | Situação | Correção | Observação |
+|---|---|---|---|---|---|---|
+| P-01 | P1 | Textos principais ilegíveis no escuro (sacola, checkout, código do motoboy) | 02-cliente-noturno-temas | Em andamento (onda 2) | 47b28e0 (estilos compartilhados) + onda 2 |  |
+| P-02 | P1 | Observação do item perde os espaços ao digitar | 02-cliente-noturno-temas | Corrigido | 538bcec |  |
+| P-03 | P2 | Títulos do onboarding invisíveis no escuro | 02-cliente-noturno-temas | Corrigido | 47b28e0 |  |
+| P-04 | P2 | Cores do Clássico vazam nos temas Pôr do sol/Onda | 02-cliente-noturno-temas | Em andamento (onda 2) | — |  |
+| P-05 | P2 | Cartões e campos brancos/creme no modo escuro | 02-cliente-noturno-temas | Em andamento (onda 2) | — |  |
+| P-06 | P2 | Estilo do mascote não sincroniza com a conta apesar do texto prometer | 02-cliente-noturno-temas | Pendente | — |  |
+| P-07 | P2 | Sem opção Sistema; Restaurar não volta a seguir o celular | 02-cliente-noturno-temas | Pendente | — |  |
+| P-08 | P2 | Tela de localização clara no meio do onboarding escuro | 02-cliente-noturno-temas | Corrigido | 47b28e0 |  |
+| P-09 | P2 | Fonte grande: dock sai da tela e Clube corta o texto | 02-cliente-noturno-temas | Pendente | — |  |
+| P-10 | P2 | Busca não filtra ao digitar; Adicionar sem retorno | 02-cliente-noturno-temas | Pendente | — |  |
+| P-11 | P2 | Placeholders de endereço parecem valores no escuro | 02-cliente-noturno-temas | Pendente | — |  |
+| P-12 | P3 | Controles sem papel/rótulo acessível (X da folha, cartões, switches, campos) | 02-cliente-noturno-temas | Pendente | — |  |
+| P-13 | P3 | Jargão e textos (Identidade persistida, 'esse pedido' na busca) | 02-cliente-noturno-temas | Pendente | — |  |
+
+Relatórios completos (passos, prints) ficam em `.qa/reports/<rodada>/` na máquina do orquestrador; o resumo de cada rodada é gerado por `node qa/agents/consolidate.mjs`.

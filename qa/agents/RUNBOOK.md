@@ -26,6 +26,14 @@ tudo que estiver quebrado, confuso ou feio — com passos para reproduzir e prin
 7. **Erre como gente.** Pelo menos uma vez na missão: digite algo errado e
    corrija, toque no lugar errado e volte, desista no meio e retome depois.
 
+## 0. Reverificar correções
+
+Antes da missão, leia `qa/agents/CORRECOES.md`. Durante a missão, confira de
+novo todo item **Corrigido** ou **Parcial** que passe pela área da sua persona
+(mesmos passos do achado). No relatório, diga para cada um se a correção se
+confirmou ou se o problema voltou, com print. Problema que voltou é achado novo
+com a mesma severidade.
+
 ## 1. Subir o ambiente (≈10 min)
 
 ```bash
@@ -163,6 +171,10 @@ O orquestrador lê essa mensagem; não precisa salvar arquivo.
 
 (repita para cada achado, do mais grave ao menos grave)
 
+## Reverificação de correções
+- R1-02: confirmado · `.qa/shots/...png`
+- R1-08: voltou — <o que aconteceu> · `.qa/shots/...png`
+
 ## Prontidão Google Play
 - **Pré-lançamento:** <n> telas auditadas · alvos <48dp: <n> · sem rótulo: <n> · contraste: <n> · crashes: <n> (detalhe os reais como achados)
 - **Core app quality:** voltar <ok/problema> · girar <ok/problema> · segundo plano/reabrir <ok/problema> · permissões <ok/problema>
@@ -172,7 +184,7 @@ O orquestrador lê essa mensagem; não precisa salvar arquivo.
 - …
 
 ```json
-{"persona":"<id>","completed":true,"findings":[{"severity":"P1","title":"...","screen":"...","area":"tema|layout|fluxo|dados|acessibilidade|texto|desempenho|segurança|erro|play-policy"}],"play":{"screens":0,"touchTarget":0,"contentLabel":0,"contrast":0,"crash":0,"backOk":true,"rotateOk":true,"resumeOk":true,"deleteAccount":"onde ou null","privacyPolicy":"onde ou null","digitalPurchases":[],"ugcReport":"onde ou null","dataCollected":[]}}
+{"persona":"<id>","completed":true,"rechecks":[{"id":"R1-02","result":"confirmado|voltou"}],"findings":[{"severity":"P1","title":"...","screen":"...","area":"tema|layout|fluxo|dados|acessibilidade|texto|desempenho|segurança|erro|play-policy"}],"play":{"screens":0,"touchTarget":0,"contentLabel":0,"contrast":0,"crash":0,"backOk":true,"rotateOk":true,"resumeOk":true,"deleteAccount":"onde ou null","privacyPolicy":"onde ou null","digitalPurchases":[],"ugcReport":"onde ou null","dataCollected":[]}}
 ```
 ````
 

@@ -97,7 +97,24 @@ const lines = [
   "",
   ...playSection(reports),
   "",
+  "## Reverificação de correções (qa/agents/CORRECOES.md)",
+  "",
+  ...(() => {
+    const all = reports.flatMap((r) => (r.rechecks ?? []).map((c) => ({ ...c, persona: r.persona })));
+    if (!all.length) return ["Nenhum relatório trouxe reverificações."];
+    const back = all.filter((c) => /voltou/i.test(c.result ?? ""));
+    return [
+      `${all.length} reverificações · ${all.length - back.length} confirmadas · ${back.length} voltaram`,
+      ...back.map((c) => `- **${c.id} voltou** (visto por ${c.persona})`),
+    ];
+  })(),
+  "",
   "Detalhes, passos e prints estão no relatório de cada persona nesta pasta.",
 ];
 fs.writeFileSync(path.join(dir, "SUMMARY.md"), lines.join("\n") + "\n");
+// Machine-readable groups, used to keep qa/agents/CORRECOES.md (the fix tracker) in sync.
+fs.writeFileSync(
+  path.join(dir, "groups.json"),
+  JSON.stringify(groups.map((g) => ({ severity: g.severity, title: g.title, area: g.area, screens: [...new Set(g.items.map((i) => i.screen).filter(Boolean))], personas: [...new Set(g.items.map((i) => i.persona))] })), null, 1),
+);
 console.log(lines.join("\n"));
