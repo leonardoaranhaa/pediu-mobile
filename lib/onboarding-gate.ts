@@ -10,6 +10,10 @@ const EXEMPT_PATHS = new Set([
   "/auth/mfa",
 ]);
 
+// Terms, privacy policy and account deletion are public web pages too (store
+// listings link to them), so a first visit must show the text, not onboarding.
+const EXEMPT_PREFIXES = ["/legal/"];
+
 let rememberedComplete = false;
 
 export function hasCompletedOnboarding(value: string | null | undefined): boolean {
@@ -25,7 +29,10 @@ export function onboardingRememberedComplete(): boolean {
 }
 
 export function isOnboardingExemptPath(pathname: string): boolean {
-  return EXEMPT_PATHS.has(pathname);
+  return (
+    EXEMPT_PATHS.has(pathname) ||
+    EXEMPT_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  );
 }
 
 export function shouldRedirectToOnboarding({

@@ -2,13 +2,14 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto
 import bcrypt from "bcryptjs";
 import { and, eq, isNull } from "drizzle-orm";
 import { sendPasswordResetCode, passwordResetEmailConfigured } from "./email-verification";
-import { passwordResets, users, type User } from "../drizzle/schema";
+import { passwordResets, privacyConsents, users, type User } from "../drizzle/schema";
 import { isAdminEmail } from "./_core/env";
 import { sdk } from "./_core/sdk";
 import { getDb, getUserByOpenId, grantAccountRole } from "./db";
 import { isUniqueConstraintError } from "./domain/idempotency";
 import { revokeAuthSessionsForUser } from "./auth-sessions";
 import { SESSION_TTL_MS } from "../shared/const";
+import { LEGAL_CONSENT_KINDS } from "../shared/legal";
 
 const BCRYPT_ROUNDS = 12;
 const RESET_TTL_MS = 30 * 60 * 1000;
@@ -98,9 +99,12 @@ export async function signupAccount(input: {
   phone?: string;
   password: string;
   intent?: "customer" | "merchant" | "courier";
+  /** Version of the Terms of Use and Privacy Policy accepted on the sign-up screen. */
+  acceptedLegalVersion?: string;
 }) {
   const email = normalizeEmail(input.email);
   const phone = normalizePhone(input.phone);
+  const legalVersion = input.acceptedLegalVersion?.trim();
   const passwordHash = await hashPassword(input.password);
   const openId = `p${randomBytes(16).toString("hex")}`;
   const admin = isAdminEmail(email);
@@ -123,20 +127,34 @@ export async function signupAccount(input: {
   if (!db) throw new Error("Database not available");
   let created: User | undefined;
   try {
-    const inserted = await db
-      .insert(users)
-      .values({
-        openId,
-        name: input.name.trim(),
-        email,
-        phone,
-        passwordHash,
-        loginMethod: "password",
-        role,
-        usesCustomerApp: accountRole === "customer" ? 1 : 0,
-      })
-      .returning();
-    created = inserted[0];
+    // The account and the acceptance given on the sign-up screen are written
+    // together: an account never exists without the consent its owner just gave.
+    created = await db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(users)
+        .values({
+          openId,
+          name: input.name.trim(),
+          email,
+          phone,
+          passwordHash,
+          loginMethod: "password",
+          role,
+          usesCustomerApp: accountRole === "customer" ? 1 : 0,
+        })
+        .returning();
+      const user = inserted[0];
+      if (user && legalVersion) {
+        await tx.insert(privacyConsents).values(
+          LEGAL_CONSENT_KINDS.map((kind) => ({
+            userId: user.id,
+            kind,
+            version: legalVersion,
+          })),
+        );
+      }
+      return user;
+    });
   } catch (error) {
     if (isUniqueConstraintError(error)) throw new Error(SIGNUP_ERROR);
     throw error;

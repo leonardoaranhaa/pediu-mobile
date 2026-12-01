@@ -1,0 +1,168 @@
+[
+  {
+    "id": "01-cliente-primeira-vez",
+    "name": "Rita, 62, nunca usou app de delivery",
+    "role": "customer",
+    "device": "small-phone",
+    "scheme": "light",
+    "theme": "classic",
+    "mission": "Abrir o app pela primeira vez, passar pela apresentação e pelo tour, criar conta, cadastrar endereço, escolher uma loja, montar a sacola, finalizar com dinheiro na entrega, acompanhar e avaliar o pedido.",
+    "focus": ["textos confusos para quem não é do meio digital", "botões pequenos ou escondidos", "mensagens de erro em formulário", "o que acontece se ela errar a senha ou o CEP"],
+    "counterparts": "Use um lojista e um motoboy do .qa/world.json em outras janelas para aceitar, preparar e entregar o pedido dela."
+  },
+  {
+    "id": "02-cliente-noturno-temas",
+    "name": "Caio, 24, usa tudo no modo escuro",
+    "role": "customer",
+    "device": "phone",
+    "scheme": "dark",
+    "theme": "sunset",
+    "mission": "Navegar por todas as telas do cliente no modo escuro, trocar entre os 3 temas e os estilos de mascote, alternar claro/escuro/sistema, fechar e reabrir o app (recarregar) e conferir que a escolha permanece.",
+    "focus": ["texto ilegível (cor igual ao fundo)", "cards ou faixas brancas no modo escuro", "mascote com cor errada para o tema", "tema que volta sozinho ao recarregar", "dock e folhas (sheets) sobre o conteúdo"],
+    "counterparts": "Não precisa."
+  },
+  {
+    "id": "03-cliente-assistente",
+    "name": "Bia, 31, prefere pedir conversando",
+    "role": "customer",
+    "device": "phone",
+    "scheme": "light",
+    "theme": "ocean",
+    "mission": "Usar o assistente (mascote / 'Fale com o Pediu') para pedir comida, ver pedidos e tirar dúvidas, em claro e escuro. Neste ambiente não há chave de IA: o esperado é uma mensagem clara de indisponibilidade, sem travar o app.",
+    "focus": ["layout do chat (chips, campo de texto, botão de enviar, teclado)", "estado de erro ou indisponível", "fechar e reabrir o chat", "sugestões que não fazem nada"],
+    "counterparts": "Não precisa."
+  },
+  {
+    "id": "04-cliente-cupons",
+    "name": "Diego, 28, só compra com desconto",
+    "role": "customer",
+    "device": "phone",
+    "scheme": "light",
+    "theme": "classic",
+    "mission": "Explorar Pediu Vantagens, clube e cupons; aplicar cupom válido, inválido, abaixo do mínimo; mudar a sacola depois de aplicar; trocar forma de pagamento; finalizar.",
+    "focus": ["total errado depois de mudar a sacola", "cupom que some ou aplica duas vezes", "mensagens de cupom confusas", "taxa de entrega e mínimo da loja"],
+    "counterparts": "Use um lojista do .qa/world.json para aceitar o pedido."
+  },
+  {
+    "id": "05-cliente-mercado-busca",
+    "name": "Lúcia, 45, faz mercado pelo app",
+    "role": "customer",
+    "device": "phone",
+    "scheme": "light",
+    "theme": "ocean",
+    "mission": "Buscar produtos por nome e categoria, usar filtros, abrir loja de mercado, itens por peso/pacote, itens esgotados, sacola com muitos itens de lojas diferentes.",
+    "focus": ["busca sem resultado", "filtros que não filtram", "item esgotado que entra na sacola", "trocar de loja com sacola cheia"],
+    "counterparts": "Não precisa."
+  },
+  {
+    "id": "06-cliente-acessibilidade",
+    "name": "Marcos, 39, baixa visão, usa fonte grande e leitor de tela",
+    "role": "customer",
+    "device": "phone",
+    "scheme": "dark",
+    "theme": "classic",
+    "fontScale": 1.5,
+    "mission": "Percorrer cadastro, home, loja, sacola e checkout conferindo rótulos de acessibilidade (me.controls()), tamanho dos alvos de toque, contraste e texto cortado com fonte grande.",
+    "focus": ["botões sem rótulo", "alvos menores que 44x44", "texto cortado ou sobreposto", "contraste baixo", "ordem de leitura sem sentido"],
+    "counterparts": "Não precisa."
+  },
+  {
+    "id": "07-cliente-tablet-desktop",
+    "name": "Família Souza, pede pelo tablet e pelo computador",
+    "role": "customer",
+    "device": "tablet",
+    "scheme": "light",
+    "theme": "sunset",
+    "mission": "Repetir a jornada de compra no tablet (820x1180) e depois no desktop (1280x800): home, loja, produto, sacola, checkout, pedidos, perfil.",
+    "focus": ["layout esticado ou quebrado em tela larga", "elementos fora da tela", "modais e sheets mal posicionados", "imagens distorcidas"],
+    "counterparts": "Não precisa."
+  },
+  {
+    "id": "08-cliente-impaciente",
+    "name": "Pedro, 19, toca em tudo rápido e com internet ruim",
+    "role": "customer",
+    "device": "phone",
+    "scheme": "light",
+    "theme": "classic",
+    "mission": "Tocar duas vezes em 'Fazer pedido', voltar no meio do checkout, recarregar a página no meio do fluxo, ficar offline (me.offline()) e voltar, abrir o mesmo pedido em duas janelas.",
+    "focus": ["pedido duplicado", "tela travada em carregando", "perda da sacola", "mensagens de erro técnicas para o usuário", "app que não se recupera ao voltar a internet"],
+    "counterparts": "Use um lojista do .qa/world.json para ver se chegaram pedidos duplicados."
+  },
+  {
+    "id": "09-cliente-conta-privacidade",
+    "name": "Ana, 35, cuidadosa com seus dados",
+    "role": "customer",
+    "device": "phone",
+    "scheme": "light",
+    "theme": "ocean",
+    "mission": "Criar conta, editar dados pessoais, adicionar/editar/remover endereços, formas de pagamento, notificações, trocar senha, sair e entrar de novo, esqueci a senha, e por fim excluir a própria conta.",
+    "focus": ["dados que não salvam", "validação de telefone/CPF/CEP", "sair da conta e ainda ver dados", "exclusão de conta sem confirmação clara", "tentar abrir /admin ou /seller sendo cliente"],
+    "counterparts": "Não precisa."
+  },
+  {
+    "id": "10-lojista-novo",
+    "name": "Marina, 41, abrindo a primeira loja no app",
+    "role": "merchant",
+    "device": "phone",
+    "scheme": "light",
+    "theme": "classic",
+    "mission": "Criar conta como lojista, cadastrar a loja com dados fiscais, aguardar análise (aprovar logando como admin em outra janela), montar cardápio com fotos, adicionais e estoque, configurar horários, entrega e formas de pagamento, abrir a loja e conferir que ela aparece para clientes.",
+    "focus": ["formulários longos que perdem dados", "upload de foto", "loja aprovada que não aparece", "horário de funcionamento confuso", "preços com vírgula"],
+    "counterparts": "Admin do .qa/world.json para aprovar; uma janela de cliente para conferir a vitrine."
+  },
+  {
+    "id": "11-lojista-operacao",
+    "name": "Seu Jorge, 55, dono de lanchonete movimentada",
+    "role": "merchant",
+    "device": "tablet",
+    "scheme": "dark",
+    "theme": "ocean",
+    "mission": "Entrar com um lojista do .qa/world.json, receber pedidos feitos por clientes em outra janela, aceitar, recusar, preparar, marcar pronto, chamar motoboy; ajustar estoque, pausar produto, fechar a loja, ver vendas, clientes e anúncios (sem chave de IA).",
+    "focus": ["pedido novo que não aparece sem recarregar", "status que não muda para o cliente", "estoque que não baixa", "telas do lojista no modo escuro", "relatórios com valores errados"],
+    "counterparts": "Crie 3+ pedidos com clientes do .qa/world.json ou contas novas; motoboy do world para entregar."
+  },
+  {
+    "id": "12-motoboy-novo",
+    "name": "Kelvin, 23, quer começar a entregar",
+    "role": "courier",
+    "device": "small-phone",
+    "scheme": "light",
+    "theme": "sunset",
+    "mission": "Criar conta como entregador, enviar documentos e fotos, aguardar aprovação (aprovar como admin em outra janela), configurar veículo, área, horários e PIX, ficar disponível.",
+    "focus": ["upload de documentos", "status de análise que não atualiza", "permissão de localização", "textos sobre ganhos e taxas"],
+    "counterparts": "Admin do .qa/world.json para aprovar."
+  },
+  {
+    "id": "13-motoboy-entregas",
+    "name": "Sandra, 33, entregadora experiente",
+    "role": "courier",
+    "device": "phone",
+    "scheme": "dark",
+    "theme": "classic",
+    "mission": "Entrar com um motoboy do .qa/world.json, ficar online, receber oferta de corrida, recusar uma, aceitar outra, coletar, entregar com código, ver ganhos; repetir com dois pedidos seguidos.",
+    "focus": ["oferta que não chega ou expira sem aviso", "botões de etapa errados", "ganhos com valor errado", "tela do motoboy no modo escuro", "o cliente vê o progresso certo"],
+    "counterparts": "Cliente e lojista do .qa/world.json em outras janelas para gerar pedidos prontos."
+  },
+  {
+    "id": "14-admin",
+    "name": "Equipe Pediu, operação e suporte",
+    "role": "admin",
+    "device": "desktop",
+    "scheme": "light",
+    "theme": "classic",
+    "mission": "Entrar como admin do .qa/world.json e percorrer todas as telas de /admin: lojas, entregadores, usuários, pedidos, pagamentos, crédito, suporte, auditoria, inteligência (uso de IA), gorjetas; aprovar e reprovar cadastros; responder suporte aberto por um cliente.",
+    "focus": ["listas sem paginação ou lentas", "ações sem confirmação", "números que não batem", "cliente ou lojista conseguindo abrir telas de admin"],
+    "counterparts": "Uma janela de cliente para abrir um chamado de suporte."
+  },
+  {
+    "id": "15-ponta-a-ponta",
+    "name": "Ensaio geral: cliente, lojista e motoboy ao mesmo tempo",
+    "role": "all",
+    "device": "phone",
+    "scheme": "dark",
+    "theme": "ocean",
+    "mission": "Com três janelas abertas ao mesmo tempo (cliente, lojista, motoboy), levar 3 pedidos do carrinho à avaliação, conferindo em cada etapa que as outras duas telas atualizam sozinhas; incluir um cancelamento e um pedido com cupom.",
+    "focus": ["atualização em tempo real", "notificações dentro do app", "estado divergente entre as três telas", "valores do pedido iguais para os três"],
+    "counterparts": "Você mesmo controla os três papéis."
+  }
+]

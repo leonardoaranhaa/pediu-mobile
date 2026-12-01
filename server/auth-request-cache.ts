@@ -8,11 +8,11 @@ const cache = new Map<string, CachedAuth & { user: unknown }>();
 
 export const AUTH_REQUEST_CACHE_MS = 45_000;
 
-export function rememberAuth<T>(key: string, user: T, sessionId: number, now = Date.now()) {
+export function rememberAuth<T extends { id: number }>(key: string, user: T, sessionId: number, now = Date.now()) {
   cache.set(key, {
     user,
     sessionId,
-    userId: 0,
+    userId: user.id,
     expiresAt: now + AUTH_REQUEST_CACHE_MS,
   });
 }
@@ -29,6 +29,14 @@ export function takeCachedAuth<T>(key: string, now = Date.now()): { user: T; ses
 export function forgetAuthSession(sessionId: number) {
   for (const key of cache.keys()) {
     if (key.startsWith(`${sessionId}:`)) cache.delete(key);
+  }
+}
+
+/** Drop every cached copy of this person, so the next request reads their
+ * row again (a theme, name or role they just changed shows up at once). */
+export function forgetAuthUser(userId: number) {
+  for (const [key, row] of cache) {
+    if (row.userId === userId) cache.delete(key);
   }
 }
 

@@ -107,8 +107,18 @@ export function updateCartQuantity(items: CartItem[], productId: number | string
   return items.map((item) => matchesLine(item, productId) ? { ...item, quantity } : item);
 }
 
+/**
+ * Keeps the note exactly as typed: this runs on every keystroke, so trimming
+ * here would eat the space before the next word ("sem sal" → "semsal").
+ * Trim only when the order is sent (cartNoteForOrder).
+ */
 export function updateCartNote(items: CartItem[], productId: number | string, note: string): CartItem[] {
-  return items.map((item) => matchesLine(item, productId) ? { ...item, note: note.trim().slice(0, 500) || undefined } : item);
+  return items.map((item) => matchesLine(item, productId) ? { ...item, note: note.trim() ? note.slice(0, 500) : undefined } : item);
+}
+
+/** The note as it goes out with the order: trimmed, or nothing. */
+export function cartNoteForOrder(note: string | undefined): string | undefined {
+  return note?.trim() || undefined;
 }
 
 export function removeCartItem(items: CartItem[], productId: number | string): CartItem[] {

@@ -2126,6 +2126,14 @@ function CustomerOrders({
   onCancel: (orderId: number) => void;
   onDiscover: () => void;
 }) {
+  // Fixed COLORS kept light-theme text and white cards in dark mode.
+  const { theme } = useAppPreferences();
+  const t = {
+    title: { color: theme.text },
+    card: { backgroundColor: theme.card, borderColor: theme.line },
+    text: { color: theme.text },
+    muted: { color: theme.muted },
+  };
   const progress: OrderStatus[] = [
     "Pendente",
     "Aceito",
@@ -2143,16 +2151,16 @@ function CustomerOrders({
     return (
       <>
         <View style={styles.simpleHeader}>
-          <Text style={styles.pageTitle}>Meus pedidos</Text>
+          <Text style={[styles.pageTitle, t.title]}>Meus pedidos</Text>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>?</Text>
           </View>
         </View>
         <View style={styles.emptyState}>
-          <Text style={styles.emptyTitle}>
+          <Text style={[styles.emptyTitle, t.text]}>
             Entre para ver seus pedidos
           </Text>
-          <Text style={styles.emptyText}>
+          <Text style={[styles.emptyText, t.muted]}>
             Seus pedidos ficam salvos na sua conta, neste celular e nos outros.
           </Text>
           <Pressable style={styles.primaryButton} onPress={onLogin}>
@@ -2167,25 +2175,25 @@ function CustomerOrders({
   return (
     <>
       <View style={styles.simpleHeader}>
-        <Text style={styles.pageTitle}>Meus pedidos</Text>
+        <Text style={[styles.pageTitle, t.title]}>Meus pedidos</Text>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>?</Text>
         </View>
       </View>
       {loading ? (
         <View style={styles.emptyState}>
-          <Text style={styles.emptyTitle}>Carregando pedidos...</Text>
-          <Text style={styles.emptyText}>
+          <Text style={[styles.emptyTitle, t.text]}>Carregando pedidos...</Text>
+          <Text style={[styles.emptyText, t.muted]}>
             Buscando seus pedidos mais recentes.
           </Text>
         </View>
       ) : orders.length ? (
         orders.map((order) => (
-          <View style={[styles.orderCard, cardElevation("rest")]} key={order.id}>
+          <View style={[styles.orderCard, t.card, cardElevation("rest")]} key={order.id}>
             <View style={styles.orderTop}>
               <View>
                 <Text style={styles.eyebrow}>PEDIDO #{order.id}</Text>
-                <Text style={styles.orderStore}>
+                <Text style={[styles.orderStore, t.text]}>
                   {order.storeName || "Loja"}
                 </Text>
               </View>
@@ -2220,13 +2228,13 @@ function CustomerOrders({
               </View>
             </View>
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Total</Text>
-              <Text style={styles.totalValue}>
+              <Text style={[styles.totalLabel, t.muted]}>Total</Text>
+              <Text style={[styles.totalValue, t.text]}>
                 {`R$ ${Number(order.total).toFixed(2).replace(".", ",")}`}
               </Text>
             </View>
             {order.deliveryAddress ? (
-              <Text style={styles.muted}>Entrega: {order.deliveryAddress}</Text>
+              <Text style={[styles.muted, t.muted]}>Entrega: {order.deliveryAddress}</Text>
             ) : null}
             {order.status !== "Cancelado" ? (
               <>
@@ -2259,14 +2267,14 @@ function CustomerOrders({
                 </View>
                 <View style={styles.progressLabels}>
                   {progress.map((status) => (
-                    <Text key={status} style={styles.progressLabelsText}>
+                    <Text key={status} style={[styles.progressLabelsText, t.muted]}>
                       {status}
                     </Text>
                   ))}
                 </View>
               </>
             ) : (
-              <Text style={styles.muted}>
+              <Text style={[styles.muted, t.muted]}>
                 {order.cancelReason || "Este pedido foi cancelado."}
               </Text>
             )}
@@ -2283,8 +2291,8 @@ function CustomerOrders({
       ) : (
         <View style={styles.emptyState}>
           <Text style={styles.emptyIllustration}>🛍️</Text>
-          <Text style={styles.emptyTitle}>Você ainda não fez um pedido</Text>
-          <Text style={styles.emptyText}>
+          <Text style={[styles.emptyTitle, t.text]}>Você ainda não fez um pedido</Text>
+          <Text style={[styles.emptyText, t.muted]}>
             Encontre algo gostoso perto de você e peça em poucos toques.
           </Text>
           <Pressable style={styles.primaryButton} onPress={onDiscover}>
@@ -2334,7 +2342,7 @@ function SellerHome({
   const firstName = ownerName?.trim().split(/\s+/)[0];
   return (
     <>
-      <View style={[styles.sellerHeader, { backgroundColor: theme.ink }]}>
+      <View style={[styles.sellerHeader, { backgroundColor: theme.deep }]}>
         <View>
           <Text style={[styles.eyebrowLight, { color: theme.highlight }]}>
             PAINEL DA LOJA
@@ -3431,7 +3439,7 @@ function SellerNav({
         styles.bottomNav,
         {
           borderColor: theme.ink,
-          backgroundColor: theme.ink,
+          backgroundColor: theme.deep,
           bottom: bottomSafeInset(bottomInset, Platform.OS),
         },
       ]}

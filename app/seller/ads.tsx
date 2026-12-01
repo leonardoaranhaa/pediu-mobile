@@ -1,7 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { Image, Pressable, Share, Text, View } from "react-native";
+import { Image, Platform, Pressable, Share, Text, View } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 
 import {
@@ -58,6 +58,13 @@ type Ad = {
   imageUrl: string | null;
   createdAt: Date | string;
 };
+
+// AI ad credits are a digital good used inside the app. Google Play and the App
+// Store only allow selling those through their own billing, and the apps may not
+// show a price, a buy button or a link to buy elsewhere. So the Android and iOS
+// apps only show the balance; the packs and the PIX purchase stay on the web
+// build, which is the store's web panel.
+const CAN_BUY_AD_CREDITS = Platform.OS === "web";
 
 function statusLabel(status: Ad["status"]) {
   if (status === "published") return "Publicado";
@@ -183,7 +190,7 @@ export default function SellerAdsPage() {
       }
     >
       <StoreReviewBanner />
-      <Card style={{ backgroundColor: theme.ink, borderColor: theme.ink }}>
+      <Card style={{ backgroundColor: theme.deep, borderColor: theme.deep }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <View
             style={{
@@ -388,9 +395,11 @@ export default function SellerAdsPage() {
             {generate.error.message}
           </Text>
         ) : null}
-        {!productId ? (
+        {!CAN_BUY_AD_CREDITS && credits.data && !credits.data.balance ? (
+          <Text style={[s.muted, { color: theme.muted }]}>Seus créditos de anúncio acabaram.</Text>
+        ) : !productId ? (
           <Text style={s.muted}>Escolha um produto do catálogo para gerar o anúncio.</Text>
-        ) : !credits.data?.balance ? (
+        ) : CAN_BUY_AD_CREDITS && !credits.data?.balance ? (
           <Text style={s.muted}>Você precisa de créditos para gerar a imagem.</Text>
         ) : null}
         <PrimaryButton
@@ -401,27 +410,31 @@ export default function SellerAdsPage() {
           onPress={submit}
         />
         <Text style={s.muted}>Cada imagem usa 1 crédito. Publicar no Explorar não gasta outro.</Text>
-        {credits.data?.purchaseAvailable ? (
-          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-            {[10, 30, 100].map((pack) => {
-              const price = (Number(credits.data?.unitPrice ?? 0) * pack).toFixed(2).replace(".", ",");
-              return (
-                <OutlineButton
-                  key={pack}
-                  title={buy.isPending ? "..." : `${pack} créditos · R$ ${price}`}
-                  onPress={() => buy.mutate({ credits: pack as 10 | 30 | 100 })}
-                />
-              );
-            })}
-          </View>
+        {CAN_BUY_AD_CREDITS ? (
+          <>
+            {credits.data?.purchaseAvailable ? (
+              <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                {[10, 30, 100].map((pack) => {
+                  const price = (Number(credits.data?.unitPrice ?? 0) * pack).toFixed(2).replace(".", ",");
+                  return (
+                    <OutlineButton
+                      key={pack}
+                      title={buy.isPending ? "..." : `${pack} créditos · R$ ${price}`}
+                      onPress={() => buy.mutate({ credits: pack as 10 | 30 | 100 })}
+                    />
+                  );
+                })}
+              </View>
+            ) : null}
+            {buy.data?.qrCode ? (
+              <Text style={s.muted}>PIX de R$ {buy.data.amount.replace(".", ",")} para {buy.data.credits} créditos. O saldo entra quando o pagamento for confirmado.</Text>
+            ) : null}
+            {buy.data?.qrCodeBase64 ? (
+              <Image source={{ uri: `data:image/png;base64,${buy.data.qrCodeBase64}` }} style={{ width: 180, height: 180 }} />
+            ) : null}
+            {buy.error ? <Text style={{ color: PEDIU.coral }}>{buy.error.message}</Text> : null}
+          </>
         ) : null}
-        {buy.data?.qrCode ? (
-          <Text style={s.muted}>PIX de R$ {buy.data.amount.replace(".", ",")} para {buy.data.credits} créditos. O saldo entra quando o pagamento for confirmado.</Text>
-        ) : null}
-        {buy.data?.qrCodeBase64 ? (
-          <Image source={{ uri: `data:image/png;base64,${buy.data.qrCodeBase64}` }} style={{ width: 180, height: 180 }} />
-        ) : null}
-        {buy.error ? <Text style={{ color: PEDIU.coral }}>{buy.error.message}</Text> : null}
       </Card>
 
       {selectedAd ? (

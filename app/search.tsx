@@ -1,6 +1,6 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/pediu/empty-state";
 import { Page, PEDIU, s } from "@/components/pediu-page";
 import { CustomerDock } from "@/components/customer-dock";
 import { SEARCH_QUICK_CATEGORIES } from "@/lib/catalog-copy";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { useThemedTokens, type ThemedTokens } from "@/lib/themed-tokens";
 import { trpc } from "@/lib/trpc";
 import { formatCatalogPrice } from "@/shared/market-units";
 
@@ -33,6 +33,8 @@ function parsePrice(value: string) {
 }
 
 export default function SearchScreen() {
+  const PEDIU_TOKENS = useThemedTokens();
+  const styles = useMemo(() => makeStyles(PEDIU_TOKENS), [PEDIU_TOKENS]);
   const params = useLocalSearchParams<{ q?: string }>();
   const initialQuery = typeof params.q === "string" ? params.q : "";
   const [query, setQuery] = useState(initialQuery);
@@ -358,7 +360,8 @@ export default function SearchScreen() {
   );
 }
 
-const styles = {
+// Built per theme: fixed light-theme colors left Search white in dark mode.
+const makeStyles = (PEDIU_TOKENS: ThemedTokens) => ({
   searchRow: {
     flexDirection: "row" as const,
     gap: 8,
@@ -421,7 +424,7 @@ const styles = {
     gap: 10,
   },
   priceTitle: {
-    color: PEDIU_TOKENS.ink,
+    color: PEDIU_TOKENS.text,
     fontSize: 14,
     fontWeight: "800" as const,
   },
@@ -438,7 +441,7 @@ const styles = {
     fontSize: 13,
   },
   sectionLabel: {
-    color: PEDIU_TOKENS.ink,
+    color: PEDIU_TOKENS.text,
     fontSize: 14,
     fontWeight: "800" as const,
   },
@@ -452,7 +455,7 @@ const styles = {
     justifyContent: "center" as const,
   },
   quickText: {
-    color: PEDIU_TOKENS.ink,
+    color: PEDIU_TOKENS.text,
     fontSize: 12,
     fontWeight: "700" as const,
   },
@@ -483,7 +486,7 @@ const styles = {
   },
   resultImg: { width: 64, height: 64, borderRadius: 16 },
   resultName: {
-    color: PEDIU_TOKENS.ink,
+    color: PEDIU_TOKENS.text,
     fontSize: 14,
     fontWeight: "800" as const,
   },
@@ -494,4 +497,4 @@ const styles = {
     fontWeight: "900" as const,
     marginTop: 2,
   },
-};
+});
