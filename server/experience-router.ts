@@ -6,7 +6,6 @@ import { getDb } from "./db";
 import * as data from "./db";
 import { sendPushToUser } from "./push";
 import {
-  coupons,
   orders,
   deliveryEvents,
   privacyConsents,
@@ -223,14 +222,10 @@ export const experienceRouter = router({
         }),
       )
       .query(async ({ input }) => {
-        const db = await getDb();
-        if (!db) throw new Error("Database unavailable");
-        const rows = await db
-          .select()
-          .from(coupons)
-          .where(eq(coupons.code, input.code.toUpperCase()))
-          .limit(1);
-        return calculateCouponDiscount(rows[0], input.subtotal);
+        if (!(await getDb())) throw new Error("Database unavailable");
+        // Same lookup as the checkout: the code matches whatever its case.
+        const coupon = await data.getCouponByCode(input.code);
+        return calculateCouponDiscount(coupon, input.subtotal);
       }),
   }),
   reviews: router({

@@ -146,8 +146,8 @@ async function main() {
           ids,
         );
         await connection.execute(
-          `DELETE FROM pediu_coupons WHERE code LIKE ?`,
-          [`CLUBE${customerId ?? 0}%`],
+          `DELETE FROM pediu_coupons WHERE ownerUserId IN (${placeholders})`,
+          ids,
         );
         await connection.execute(
           `DELETE FROM pediu_customer_addresses WHERE userId IN (${placeholders})`,
@@ -614,6 +614,117 @@ async function main() {
       ["debit"],
     );
     assert.equal((debitRows as any[])[0]?.points, 100);
+
+    // The Club coupon has to work however it is typed and be used only once;
+    // using it must not touch the points again. It used to be refused for
+    // case while the points were already gone.
+    const clubCode = String(redeemResults[0].couponCode);
+    assert.match(clubCode, /^CLUBE-[2-9A-HJ-NP-Z]{8}$/);
+    const ownedBefore = await callTrpc<{ code: string }[]>(
+      "pediu.loyalty.coupons",
+      undefined,
+      customerToken,
+      "query",
+    );
+    assert.deepEqual(
+      ownedBefore.map((coupon) => coupon.code),
+      [clubCode],
+    );
+    const pickupWithCoupon = (couponCode: string) => ({
+      storeId,
+      fulfillmentMode: "pickup",
+      fulfillment: "standard",
+      couponCode,
+      items: [{ productId, quantity: 1 }],
+    });
+    const orderWithCoupon = async (couponCode: string, key: string) => {
+      const quote = await callTrpc<any>(
+        "pediu.checkout.quote",
+        pickupWithCoupon(couponCode),
+        customerToken,
+        "query",
+      );
+      assert.equal(quote.discount, "5.00", `cupom ${couponCode} sem desconto`);
+      assert.equal(quote.total, "55.00");
+      const order = await callTrpc<any>(
+        "pediu.orders.create",
+        {
+          idempotencyKey: `${idempotencyPrefix}-${key}`,
+          storeId,
+          total: quote.total,
+          paymentMethod: "cash",
+          fulfillmentMode: "pickup",
+          fulfillment: "standard",
+          tipAmount: 0,
+          couponCode,
+          items: [{ productId, quantity: 1, unitPrice: "0.01" }],
+        },
+        customerToken,
+      );
+      assert.ok(order.orderId > 0);
+      orderIds.push(order.orderId);
+      return { quote, orderId: order.orderId as number };
+    };
+
+    const clubUse = await orderWithCoupon(clubCode.toLowerCase(), "club-order");
+    assert.equal(clubUse.quote.couponCode, clubCode);
+    await expectRejected(
+      () =>
+        callTrpc(
+          "pediu.checkout.quote",
+          pickupWithCoupon(clubCode),
+          customerToken,
+          "query",
+        ),
+      /limite de usos/i,
+    );
+
+    // Codes issued before the fix kept lowercase letters and must still work.
+    const legacyCode = `CLUBE${customerId}${crypto.randomBytes(12).toString("hex")}`.slice(0, 40);
+    await connection.execute(
+      `INSERT INTO pediu_coupons
+        (code, type, value, minSubtotal, maxDiscount, active, usageLimit, ownerUserId, isPublic)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [legacyCode, "fixed", "5.00", "0.00", "5.00", 1, 1, customerId, 0],
+    );
+    const legacyUse = await orderWithCoupon(legacyCode.toUpperCase(), "legacy-club-order");
+    assert.equal(legacyUse.quote.couponCode, legacyCode);
+
+    const [usedRows] = await connection.execute(
+      `SELECT code, usedCount FROM pediu_coupons WHERE ownerUserId = ? ORDER BY id`,
+      [customerId],
+    );
+    assert.deepEqual(
+      (usedRows as any[]).map((row) => [row.code, Number(row.usedCount)]),
+      [
+        [clubCode, 1],
+        [legacyCode, 1],
+      ],
+    );
+    const [couponOrderRows] = await connection.execute(
+      `SELECT couponCode, discount, total FROM pediu_orders WHERE id IN (?, ?) ORDER BY id`,
+      [clubUse.orderId, legacyUse.orderId],
+    );
+    assert.deepEqual(couponOrderRows, [
+      { couponCode: clubCode, discount: "5.00", total: "55.00" },
+      { couponCode: legacyCode, discount: "5.00", total: "55.00" },
+    ]);
+    const ownedAfter = await callTrpc<{ code: string }[]>(
+      "pediu.loyalty.coupons",
+      undefined,
+      customerToken,
+      "query",
+    );
+    assert.deepEqual(ownedAfter, []);
+    const [afterCouponRows] = await connection.execute(
+      "SELECT points FROM pediu_loyalty_accounts WHERE userId = ?",
+      [customerId],
+    );
+    assert.equal(
+      (afterCouponRows as any[])[0]?.points,
+      142,
+      "usar o cupom do Clube não pode descontar pontos de novo",
+    );
 
     console.log(
       JSON.stringify(

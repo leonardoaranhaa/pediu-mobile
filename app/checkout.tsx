@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Alert, BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -146,13 +146,16 @@ export default function CheckoutScreen() {
     if (!idempotencyKey) setIdempotencyKey(checkoutKey());
   }, [idempotencyKey]);
 
+  // A coupon passed in the link is applied once, so removing or editing it sticks.
+  const linkedCoupon = useRef("");
   useEffect(() => {
     const coupon = params.coupon?.trim().toUpperCase();
-    if (coupon && !appliedCouponCode) {
+    if (coupon && coupon !== linkedCoupon.current) {
+      linkedCoupon.current = coupon;
       setCouponCode(coupon);
       setAppliedCouponCode(coupon);
     }
-  }, [appliedCouponCode, params.coupon]);
+  }, [params.coupon]);
 
   useEffect(() => {
     const preferred =
@@ -204,6 +207,12 @@ export default function CheckoutScreen() {
       return;
     }
     if (normalizedCouponInput) setAppliedCouponCode(normalizedCouponInput);
+  };
+  const editCoupon = (text: string) => {
+    setCouponCode(text);
+    // Editing a code that was refused drops it: the quote works again and the
+    // button goes back to "Aplicar" for the corrected code.
+    if (appliedCouponCode && quote.isError) setAppliedCouponCode("");
   };
 
   const submit = () => {
@@ -389,8 +398,8 @@ export default function CheckoutScreen() {
             <Field
               label="CÓDIGO"
               value={couponCode}
-              onChangeText={setCouponCode}
-              placeholder="Ex.: BEMVINDO10"
+              onChangeText={editCoupon}
+              placeholder="Digite o código"
               autoCapitalize="characters"
             />
           </View>
