@@ -23,6 +23,17 @@ describe("onboarding first-access gate", () => {
     expect(isOnboardingExemptPath("/(tabs)")).toBe(false);
   });
 
+  it("opens the public legal pages on a first visit", () => {
+    expect(isOnboardingExemptPath("/legal/terms")).toBe(true);
+    expect(isOnboardingExemptPath("/legal/privacy")).toBe(true);
+    expect(isOnboardingExemptPath("/legal/delete-account")).toBe(true);
+    expect(isOnboardingExemptPath("/legal")).toBe(false);
+    expect(isOnboardingExemptPath("/account/privacy")).toBe(false);
+    expect(
+      shouldRedirectToOnboarding({ hydrated: true, completed: false, pathname: "/legal/privacy" }),
+    ).toBe(false);
+  });
+
   it("redirects only after hydration for an incomplete user", () => {
     expect(
       shouldRedirectToOnboarding({ hydrated: false, completed: false, pathname: "/login" }),
