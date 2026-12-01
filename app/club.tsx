@@ -65,7 +65,7 @@ function ClubCoupon({
   };
   return (
     <Card>
-      <Text style={[s.rowTitle, { color: theme.ink }]}>{heading}</Text>
+      <Text style={s.rowTitle}>{heading}</Text>
       <Text
         selectable
         accessibilityLabel={`Código do cupom: ${code.split("").join(" ")}`}
@@ -73,12 +73,12 @@ function ClubCoupon({
           styles.code,
           // Codes issued before the short format are about 30 characters long.
           code.length > 16 ? styles.longCode : null,
-          { color: theme.ink, backgroundColor: theme.canvas, borderColor: theme.line },
+          { color: theme.text, backgroundColor: theme.canvas, borderColor: theme.line },
         ]}
       >
         {code}
       </Text>
-      <Text style={[s.muted, { color: theme.muted }]}>{detail}</Text>
+      <Text style={s.muted}>{detail}</Text>
       {canCopyOnWeb() ? (
         <OutlineButton
           title={copy === "done" ? "Código copiado" : "Copiar código"}
@@ -149,12 +149,12 @@ export default function ClubScreen() {
       <View style={styles.stats}>
         <Card style={styles.stat}>
           <Text style={[styles.statLabel, { color: theme.muted }]}>Pontos acumulados</Text>
-          <Text style={[styles.statValue, { color: theme.ink }]}>{loyalty.data?.lifetimePoints ?? "—"}</Text>
+          <Text style={[styles.statValue, { color: theme.text }]}>{loyalty.data?.lifetimePoints ?? "—"}</Text>
           <Text style={[styles.statHint, { color: theme.muted }]}>Tudo o que você já ganhou. Define seu nível.</Text>
         </Card>
         <Card style={styles.stat}>
           <Text style={[styles.statLabel, { color: theme.muted }]}>Troca</Text>
-          <Text style={[styles.statValue, { color: theme.ink }]}>R$ 5</Text>
+          <Text style={[styles.statValue, { color: theme.text }]}>R$ 5</Text>
           <Text style={[styles.statHint, { color: theme.muted }]}>de desconto a cada 100 pontos.</Text>
         </Card>
       </View>
