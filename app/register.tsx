@@ -1,9 +1,12 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { Image, Text, View } from "react-native";
+import { LegalConsentCheckbox } from "@/components/legal-page";
 import { StoreSignupForm } from "@/components/store-signup-form";
 import { Card, Field, OutlineButton, Page, PEDIU, PrimaryButton, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
+import { useAppPreferences } from "@/lib/app-preferences";
+import { CONSENT_VERSION } from "@/shared/legal";
 import * as Auth from "@/lib/_core/auth";
 import { clearAuthIntent, peekAuthIntent, signupSteps, takeAuthReturn, type SignupRole } from "@/lib/guest-access";
 import { geocodeTypedAddress } from "@/lib/location";
@@ -32,6 +35,7 @@ const roleCopy: Record<SignupRole, { title: string; body: string }> = {
 
 export default function RegisterScreen() {
   const { refresh } = useAuth();
+  const { theme } = useAppPreferences();
   const preset = peekAuthIntent()?.role ?? "customer";
   const [role, setRole] = useState<SignupRole>(preset);
   const [step, setStep] = useState<"role" | "account" | "store" | "vehicle" | "pending">("role");
@@ -39,6 +43,7 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [storeName, setStoreName] = useState("");
   const [storeAddress, setStoreAddress] = useState("");
   const [vehicleType, setVehicleType] = useState<"bike" | "moto" | "car">("moto");
@@ -110,10 +115,16 @@ export default function RegisterScreen() {
           <Field label="Telefone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
           <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
           <Text style={s.muted}>A senha precisa ter pelo menos 8 caracteres.</Text>
+          <LegalConsentCheckbox checked={acceptedLegal} onChange={setAcceptedLegal} />
+          {accountReady && !acceptedLegal ? (
+            <Text style={[s.muted, { color: theme.ink, fontWeight: "700" }]}>
+              Para {role === "customer" ? "criar a conta" : "continuar"}, marque que você leu e aceita os Termos de uso e a Política de privacidade.
+            </Text>
+          ) : null}
           {signup.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{messageOf(signup.error)}</Text> : null}
           <PrimaryButton
             title={signup.isPending ? "Criando..." : role === "customer" ? "Criar conta" : "Continuar"}
-            disabled={signup.isPending || !accountReady}
+            disabled={signup.isPending || !accountReady || !acceptedLegal}
             onPress={() =>
               signup.mutate({
                 name: name.trim(),
@@ -121,6 +132,8 @@ export default function RegisterScreen() {
                 phone: phone.trim() || undefined,
                 password,
                 intent: role === "customer" ? "customer" : role,
+                // Stored with the new account in the same write, for every role.
+                acceptedLegalVersion: CONSENT_VERSION,
               })
             }
           />

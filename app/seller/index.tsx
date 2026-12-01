@@ -2,12 +2,14 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { askToJoin } from "@/components/auth-prompt";
+import { CourierProgressLine } from "@/components/courier-progress-line";
 import { StoreSignupForm } from "@/components/store-signup-form";
 import { SellerDock } from "@/components/seller-dock";
 import { StoreTour } from "@/components/store-tour";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import { useAppPreferences } from "@/lib/app-preferences";
+import { courierIsAssigned, storeCourierLine } from "@/lib/order-copy";
 import {
   Card,
   Field,
@@ -59,6 +61,9 @@ function SellerOrderCard({
     fulfillmentMode: string | null;
     customerName?: string | null;
     paymentLabel?: string | null;
+    courierStage?: string;
+    courierName?: string | null;
+    courierArrivedAt?: Date | string | null;
     lines?: Array<{
       productId: number;
       name: string;
@@ -71,6 +76,7 @@ function SellerOrderCard({
   onCancel: () => void;
   busy: boolean;
 }) {
+  const { theme } = useAppPreferences();
   const delivery = order.fulfillmentMode !== "pickup";
   const next =
     order.status === "Pronto"
@@ -82,6 +88,14 @@ function SellerOrderCard({
         : nextStatus[order.status];
   const isFlash = order.isFlash === 1;
   const isReady = order.status === "Pronto";
+  // Once a courier took the ride the store follows it instead of calling again.
+  const courierOnIt = delivery && courierIsAssigned(order.courierStage);
+  const courierLine = delivery
+    ? storeCourierLine(
+        order.status === "A caminho" ? "to_customer" : order.courierStage,
+        order.courierName,
+      )
+    : null;
   return (
     <OpsCard
       style={isFlash ? { borderColor: "#E20D2A", borderWidth: 1.5 } : undefined}
@@ -160,7 +174,16 @@ function SellerOrderCard({
         variant="ghost"
         onPress={() => router.push("/seller/orders")}
       />
-      {next || (isReady && delivery) ? (
+      {courierLine && (courierOnIt || order.status === "A caminho") ? (
+        <CourierProgressLine
+          line={courierLine}
+          at={order.courierStage === "at_store" ? order.courierArrivedAt : null}
+        />
+      ) : null}
+      {courierLine && isReady && !courierOnIt ? (
+        <Text style={{ fontFamily: "Nunito", color: theme.muted }}>{courierLine}</Text>
+      ) : null}
+      {next || (isReady && delivery && !courierOnIt) ? (
         <View style={{ flexDirection: "row", gap: 10 }}>
           <OpsButton
             title={

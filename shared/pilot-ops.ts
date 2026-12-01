@@ -7,6 +7,12 @@ export const CITY_OFFER_TTL_MS = 90_000;
 
 export const NEARBY_COURIER_RADIUS_KM = 8;
 
+/**
+ * Delivery event stored when the courier taps "Cheguei na loja". Its time is
+ * the arrival time the store and the customer see (fits eventType's 32 chars).
+ */
+export const COURIER_AT_STORE_EVENT = "Motoboy na loja";
+
 export type WeekdayHours = {
   open: string;
   close: string;

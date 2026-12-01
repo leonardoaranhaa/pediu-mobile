@@ -1,9 +1,17 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { Alert, Image, Linking, Pressable, Text, View } from "react-native";
+import { Image, Linking, Pressable, Text, View } from "react-native";
 import { Page, Card, OutlineButton, PrimaryButton, PEDIU, s } from "@/components/pediu-page";
-import { orderStatusCopy, paymentStatusLabel } from "@/lib/order-copy";
+import { useAppPreferences } from "@/lib/app-preferences";
+import { confirmAction } from "@/lib/confirm";
+import {
+  CANCEL_ORDER_CONFIRMATION,
+  customerCourierLine,
+  orderStatusCopy,
+  paymentStatusLabel,
+} from "@/lib/order-copy";
 import { trpc } from "@/lib/trpc";
+import { friendlyUserMessage } from "@/lib/user-message";
 
 const states = [
   "Pendente",
@@ -20,6 +28,7 @@ export default function TrackOrderPage() {
     paymentId?: string;
     pixUrl?: string;
   }>();
+  const { theme } = useAppPreferences();
   const orderId = Number(params.orderId);
   const paymentId = Number(params.paymentId);
   const pixUrl = typeof params.pixUrl === "string" ? params.pixUrl : "";
@@ -84,6 +93,9 @@ export default function TrackOrderPage() {
       : states.indexOf(query.data.status as (typeof states)[number]);
   const paymentLink = paymentQuery.data?.pixTicketUrl || pixUrl;
   const currentCopy = orderStatusCopy(query.data.status);
+  // The order stays "Pronto" until pickup; this says where the courier is meanwhile.
+  const courierLine =
+    query.data.status === "Pronto" ? customerCourierLine(query.data.courierStage) : null;
   return (
     <Page title="Acompanhar pedido" eyebrow={`PEDIDO #${query.data.id}`}>
       <Card>
@@ -91,6 +103,26 @@ export default function TrackOrderPage() {
         <Text style={{ fontSize: 32, fontWeight: "900", color: "#111111", marginTop: 4 }}>
           {query.data.status === "Cancelado" ? "Pedido cancelado" : currentCopy.label}
         </Text>
+        {courierLine ? (
+          <View
+            accessibilityLiveRegion="polite"
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              marginTop: 8,
+              borderRadius: 14,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              backgroundColor: theme.primarySoft,
+            }}
+          >
+            <MaterialIcons name="two-wheeler" size={20} color={theme.primary} />
+            <Text style={{ flex: 1, color: theme.ink, fontWeight: "800", fontSize: 15 }}>
+              {courierLine}
+            </Text>
+          </View>
+        ) : null}
         {query.data.status !== "Cancelado" ? (
           <View style={{ gap: 8, marginTop: 8 }}>
             {states.map((step, index) => {
@@ -253,25 +285,18 @@ export default function TrackOrderPage() {
           <OutlineButton
             title={cancelOrder.isPending ? "Cancelando..." : "Cancelar pedido"}
             disabled={cancelOrder.isPending}
-            onPress={() =>
-              Alert.alert(
-                "Cancelar pedido?",
-                "Dá para cancelar enquanto a loja ainda não começou a preparar.",
-                [
-                  { text: "Manter pedido", style: "cancel" },
-                  {
-                    text: "Cancelar pedido",
-                    style: "destructive",
-                    onPress: () =>
-                      cancelOrder.mutate({
-                        orderId: query.data.id,
-                        status: "Cancelado",
-                      }),
-                  },
-                ],
-              )
-            }
+            onPress={() => {
+              const orderId = query.data.id;
+              void confirmAction(CANCEL_ORDER_CONFIRMATION).then((confirmed) => {
+                if (confirmed) cancelOrder.mutate({ orderId, status: "Cancelado" });
+              });
+            }}
           />
+        ) : null}
+        {cancelOrder.error ? (
+          <Text style={{ color: PEDIU.coral, fontSize: 12 }}>
+            {friendlyUserMessage(cancelOrder.error.message)}
+          </Text>
         ) : null}
         {query.data.status === "Entregue" ? (
           <PrimaryButton

@@ -198,6 +198,10 @@ export const appRouter = router({
           phone: z.string().trim().max(32).optional(),
           password: z.string().min(8).max(72),
           intent: z.enum(["customer", "merchant", "courier"]).optional(),
+          // Version of the Terms of Use and Privacy Policy accepted on the
+          // sign-up screen. Optional only so builds already installed, which do
+          // not send it, can still sign up; the current app always sends it.
+          acceptedLegalVersion: z.string().trim().min(1).max(20).optional(),
         }),
       )
       .mutation(async ({ ctx, input }) => {
@@ -672,6 +676,11 @@ export const appRouter = router({
             input.idempotencyKey,
           ),
         ),
+      // Rewards already paid for with points and still usable, so a code
+      // is never lost once the customer leaves the Club screen.
+      coupons: protectedProcedure.query(({ ctx }) =>
+        db.listOwnedCoupons(ctx.user.id),
+      ),
     }),
     checkout: router({
       quote: protectedProcedure

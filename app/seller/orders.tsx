@@ -2,9 +2,16 @@ import { useEffect, useState } from "react";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
 import { StoreReviewBanner } from "@/components/store-review-banner";
+import { CourierProgressLine } from "@/components/courier-progress-line";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import { useAppPreferences } from "@/lib/app-preferences";
+import {
+  courierDisplayName,
+  courierIsAssigned,
+  storeCourierLine,
+} from "@/lib/order-copy";
+import { userFacingError } from "@/lib/user-message";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { s } from "@/components/pediu-page";
 import { SellerDock } from "@/components/seller-dock";
@@ -252,19 +259,61 @@ export default function SellerOrdersPage() {
                           />
                         ) : null}
                         {order.status === "Pronto" && delivery ? (
-                          <>
-                            <Text style={s.muted}>Procurando motoboy…</Text>
-                            <OpsButton
-                              title="Chamar de novo"
-                              onPress={() => callCourier.mutate({ orderId: order.id })}
-                              disabled={callCourier.isPending}
+                          courierIsAssigned(order.courierStage) ? (
+                            <CourierProgressLine
+                              line={
+                                storeCourierLine(order.courierStage, order.courierName) ??
+                                "Motoboy a caminho da loja"
+                              }
+                              at={order.courierStage === "at_store" ? order.courierArrivedAt : null}
+                              detail={
+                                order.courierStage === "at_store"
+                                  ? "Entregue o pedido ao motoboy. Ele confirma a retirada na central dele."
+                                  : "Deixe o pedido separado para a retirada."
+                              }
                             />
-                          </>
+                          ) : (
+                            <>
+                              <Text style={s.muted}>
+                                {storeCourierLine(order.courierStage) ?? "Procurando motoboy…"}
+                              </Text>
+                              <OpsButton
+                                title={
+                                  callCourier.isPending && callCourier.variables?.orderId === order.id
+                                    ? "Chamando..."
+                                    : order.courierStage === "searching"
+                                      ? "Chamar de novo"
+                                      : "Chamar motoboy"
+                                }
+                                onPress={() => callCourier.mutate({ orderId: order.id })}
+                                disabled={callCourier.isPending}
+                              />
+                              {callCourier.isError && callCourier.variables?.orderId === order.id ? (
+                                <Text
+                                  accessibilityLiveRegion="polite"
+                                  style={{ color: theme.primary, fontFamily: "Nunito" }}
+                                >
+                                  {userFacingError(callCourier.error)}
+                                </Text>
+                              ) : null}
+                              {callCourier.data?.courierUserIds.length === 0 &&
+                              callCourier.variables?.orderId === order.id ? (
+                                <Text style={s.muted}>
+                                  Nenhum motoboy online perto da loja agora. Tente de novo em instantes.
+                                </Text>
+                              ) : null}
+                            </>
+                          )
                         ) : null}
                         {order.status === "A caminho" ? (
-                          <Text style={s.muted}>
-                            O motoboy conclui esta entrega na central dele.
-                          </Text>
+                          <CourierProgressLine
+                            line={storeCourierLine("to_customer") ?? "Saiu para entrega"}
+                            detail={
+                              order.courierName
+                                ? `Com ${courierDisplayName(order.courierName)}. A entrega é concluída na central do motoboy.`
+                                : "A entrega é concluída na central do motoboy."
+                            }
+                          />
                         ) : null}
                         {order.status === "Pendente" ? (
                           <OpsButton

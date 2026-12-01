@@ -1,10 +1,11 @@
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { Alert, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { DeleteAccount } from "@/components/delete-account";
 import { OutlineButton, PEDIU, PrimaryButton, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
+import { confirmSignOut } from "@/lib/confirm";
 import { trpc } from "@/lib/trpc";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -69,7 +70,7 @@ export function ProfileHome() {
 
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ backgroundColor: PEDIU.ink, borderRadius: 24, padding: 18, gap: 4 }}>
+      <View style={{ backgroundColor: PEDIU.deep, borderRadius: 24, padding: 18, gap: 4 }}>
         <Text style={{ color: PEDIU.white, fontSize: 22, fontWeight: "900" }}>{user?.name?.trim() || "Sua conta"}</Text>
         <Text style={{ color: "#F3E6D8", fontSize: 14 }}>{user?.email || "E-mail não informado"}</Text>
         <Text style={{ color: "#F3E6D8", fontSize: 13 }}>{roleLabel}</Text>
@@ -112,13 +113,17 @@ export function ProfileHome() {
         <Row icon="palette" title="Aparência" subtitle="Cores do aplicativo" onPress={() => router.push("/account/settings")} />
       </Section>
 
+      <Section title="AJUDA E PRIVACIDADE">
+        <Row icon="help-outline" title="Ajuda" subtitle="Dúvidas sobre pedido e pagamento" onPress={() => router.push("/help")} />
+        <Row icon="description" title="Termos e privacidade" subtitle="Uso do Pediu e seus dados (LGPD)" onPress={() => router.push("/account/privacy")} />
+      </Section>
+
       <OutlineButton
         title="Sair da conta"
         onPress={() =>
-          Alert.alert("Sair da conta?", "Você volta para a tela de entrada.", [
-            { text: "Continuar conectado", style: "cancel" },
-            { text: "Sair", style: "destructive", onPress: () => void logout() },
-          ])
+          void confirmSignOut().then((confirmed) => {
+            if (confirmed) void logout();
+          })
         }
       />
       <DeleteAccount />

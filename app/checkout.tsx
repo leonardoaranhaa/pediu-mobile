@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
-import { Alert, BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
+import { BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   Card,
@@ -12,8 +12,9 @@ import {
 } from "@/components/pediu-page";
 import { askToJoin } from "@/components/auth-prompt";
 import { useAuth } from "@/hooks/use-auth";
-import { cartFlashEligible } from "@/lib/cart";
+import { cartFlashEligible, cartNoteForOrder } from "@/lib/cart";
 import { cancellationPolicyCopy, deliverySummaryCopy } from "@/lib/checkout-copy";
+import { confirmAction } from "@/lib/confirm";
 import { friendlyUserMessage } from "@/lib/user-message";
 import { useCart } from "@/providers/cart-provider";
 import { trpc } from "@/lib/trpc";
@@ -56,14 +57,15 @@ export default function CheckoutScreen() {
   const [changeError, setChangeError] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const confirmLeave = useCallback(() => {
-    Alert.alert(
-      "Sair do pedido?",
-      "Sua sacola continua salva. O pedido ainda não foi enviado.",
-      [
-        { text: "Continuar pedido", style: "cancel" },
-        { text: "Sair", style: "destructive", onPress: () => router.back() },
-      ],
-    );
+    void confirmAction({
+      title: "Sair do pedido?",
+      message: "Sua sacola continua salva. O pedido ainda não foi enviado.",
+      confirmText: "Sair",
+      cancelText: "Continuar pedido",
+      destructive: true,
+    }).then((leave) => {
+      if (leave) router.back();
+    });
   }, []);
   useFocusEffect(
     useCallback(() => {
@@ -95,7 +97,7 @@ export default function CheckoutScreen() {
       items: items.map((item) => ({
         productId: item.id,
         quantity: item.quantity,
-        note: item.note,
+        note: cartNoteForOrder(item.note),
         optionIds: item.options?.map((option) => option.id),
       })),
       couponCode: appliedCouponCode || undefined,
@@ -146,13 +148,16 @@ export default function CheckoutScreen() {
     if (!idempotencyKey) setIdempotencyKey(checkoutKey());
   }, [idempotencyKey]);
 
+  // A coupon passed in the link is applied once, so removing or editing it sticks.
+  const linkedCoupon = useRef("");
   useEffect(() => {
     const coupon = params.coupon?.trim().toUpperCase();
-    if (coupon && !appliedCouponCode) {
+    if (coupon && coupon !== linkedCoupon.current) {
+      linkedCoupon.current = coupon;
       setCouponCode(coupon);
       setAppliedCouponCode(coupon);
     }
-  }, [appliedCouponCode, params.coupon]);
+  }, [params.coupon]);
 
   useEffect(() => {
     const preferred =
@@ -205,6 +210,12 @@ export default function CheckoutScreen() {
     }
     if (normalizedCouponInput) setAppliedCouponCode(normalizedCouponInput);
   };
+  const editCoupon = (text: string) => {
+    setCouponCode(text);
+    // Editing a code that was refused drops it: the quote works again and the
+    // button goes back to "Aplicar" for the corrected code.
+    if (appliedCouponCode && quote.isError) setAppliedCouponCode("");
+  };
 
   const submit = () => {
     if (
@@ -243,7 +254,7 @@ export default function CheckoutScreen() {
         productId: item.productId,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
-        note: items[index]?.note,
+        note: cartNoteForOrder(items[index]?.note),
         optionIds: items[index]?.options?.map((option) => option.id) ?? item.optionIds,
       })),
     });
@@ -389,8 +400,8 @@ export default function CheckoutScreen() {
             <Field
               label="CÓDIGO"
               value={couponCode}
-              onChangeText={setCouponCode}
-              placeholder="Ex.: BEMVINDO10"
+              onChangeText={editCoupon}
+              placeholder="Digite o código"
               autoCapitalize="characters"
             />
           </View>

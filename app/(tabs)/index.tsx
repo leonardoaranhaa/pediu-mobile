@@ -14,7 +14,6 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@/hooks/use-auth";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Alert,
   Animated,
   BackHandler,
   Easing,
@@ -40,6 +39,8 @@ import { askToJoin } from "@/components/auth-prompt";
 import { AssistantChat } from "@/components/assistant-chat";
 import { ProfileHome } from "@/components/profile-home";
 import { StoreSignupForm } from "@/components/store-signup-form";
+import { StoreSignupResumeCard } from "@/components/store-signup-resume-card";
+import { CourierProgressLine } from "@/components/courier-progress-line";
 import { StoreTour } from "@/components/store-tour";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenContainer } from "@/components/screen-container";
@@ -61,6 +62,12 @@ import {
   maskBrlTyping,
 } from "@/lib/br-fields";
 import { friendlyUserMessage } from "@/lib/user-message";
+import { confirmAction, confirmSignOut, showMessage } from "@/lib/confirm";
+import {
+  CANCEL_ORDER_CONFIRMATION,
+  courierIsAssigned,
+  storeCourierLine,
+} from "@/lib/order-copy";
 import { useNewOrderChime } from "@/lib/new-order-chime";
 import {
   missingOptionChoice,
@@ -594,14 +601,14 @@ export default function HomeScreen() {
         return true;
       }
       if (showCheckout) {
-        Alert.alert(
-          "Sair do pedido?",
-          "Sua sacola continua salva. O pedido ainda não foi enviado.",
-          [
-            { text: "Continuar pedido", style: "cancel" },
-            { text: "Sair", onPress: () => setShowCheckout(false) },
-          ],
-        );
+        void confirmAction({
+          title: "Sair do pedido?",
+          message: "Sua sacola continua salva. O pedido ainda não foi enviado.",
+          confirmText: "Sair",
+          cancelText: "Continuar pedido",
+        }).then((leave) => {
+          if (leave) setShowCheckout(false);
+        });
         return true;
       }
       if (showCart) {
@@ -632,10 +639,15 @@ export default function HomeScreen() {
         changeSellerTab("home");
         return true;
       }
-      Alert.alert("Sair do Pediu?", "Você pode voltar quando quiser.", [
-        { text: "Ficar", style: "cancel" },
-        { text: "Sair", style: "destructive", onPress: () => BackHandler.exitApp() },
-      ]);
+      void confirmAction({
+        title: "Sair do Pediu?",
+        message: "Você pode voltar quando quiser.",
+        confirmText: "Sair",
+        cancelText: "Ficar",
+        destructive: true,
+      }).then((leave) => {
+        if (leave) BackHandler.exitApp();
+      });
       return true;
     });
     return () => subscription.remove();
@@ -1263,10 +1275,15 @@ export default function HomeScreen() {
                   isAuthenticated={isAuthenticated}
                   onLogin={() => requestLogin("orders")}
                   onCancel={(orderId) =>
-                    updateOrderStatusMutation.mutate({
-                      orderId,
-                      status: "Cancelado",
-                    })
+                    void confirmAction(CANCEL_ORDER_CONFIRMATION).then(
+                      (confirmed) => {
+                        if (confirmed)
+                          updateOrderStatusMutation.mutate({
+                            orderId,
+                            status: "Cancelado",
+                          });
+                      },
+                    )
                   }
                   onDiscover={() => changeCustomerTab("discover")}
                 />
@@ -1313,6 +1330,13 @@ export default function HomeScreen() {
               showsVerticalScrollIndicator={false}
             >
               <StoreReviewBanner />
+              {/* A merchant who closed the app mid sign-up lands here without a store. */}
+              {storeQuery.isSuccess && !storeQuery.data ? (
+                <StoreSignupResumeCard
+                  userId={user?.id}
+                  onContinue={() => router.push("/seller")}
+                />
+              ) : null}
               {sellerTab === "home" && user?.id && storeQuery.data ? (
                 <StoreTour userId={user.id} storeName={storeQuery.data.name} productCount={sellerProducts.length} />
               ) : null}
@@ -2116,6 +2140,14 @@ function CustomerOrders({
   onCancel: (orderId: number) => void;
   onDiscover: () => void;
 }) {
+  // Fixed COLORS kept light-theme text and white cards in dark mode.
+  const { theme } = useAppPreferences();
+  const t = {
+    title: { color: theme.text },
+    card: { backgroundColor: theme.card, borderColor: theme.line },
+    text: { color: theme.text },
+    muted: { color: theme.muted },
+  };
   const progress: OrderStatus[] = [
     "Pendente",
     "Aceito",
@@ -2133,16 +2165,16 @@ function CustomerOrders({
     return (
       <>
         <View style={styles.simpleHeader}>
-          <Text style={styles.pageTitle}>Meus pedidos</Text>
+          <Text style={[styles.pageTitle, t.title]}>Meus pedidos</Text>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>?</Text>
           </View>
         </View>
         <View style={styles.emptyState}>
-          <Text style={styles.emptyTitle}>
+          <Text style={[styles.emptyTitle, t.text]}>
             Entre para ver seus pedidos
           </Text>
-          <Text style={styles.emptyText}>
+          <Text style={[styles.emptyText, t.muted]}>
             Seus pedidos ficam salvos na sua conta, neste celular e nos outros.
           </Text>
           <Pressable style={styles.primaryButton} onPress={onLogin}>
@@ -2157,25 +2189,25 @@ function CustomerOrders({
   return (
     <>
       <View style={styles.simpleHeader}>
-        <Text style={styles.pageTitle}>Meus pedidos</Text>
+        <Text style={[styles.pageTitle, t.title]}>Meus pedidos</Text>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>?</Text>
         </View>
       </View>
       {loading ? (
         <View style={styles.emptyState}>
-          <Text style={styles.emptyTitle}>Carregando pedidos...</Text>
-          <Text style={styles.emptyText}>
+          <Text style={[styles.emptyTitle, t.text]}>Carregando pedidos...</Text>
+          <Text style={[styles.emptyText, t.muted]}>
             Buscando seus pedidos mais recentes.
           </Text>
         </View>
       ) : orders.length ? (
         orders.map((order) => (
-          <View style={[styles.orderCard, cardElevation("rest")]} key={order.id}>
+          <View style={[styles.orderCard, t.card, cardElevation("rest")]} key={order.id}>
             <View style={styles.orderTop}>
               <View>
                 <Text style={styles.eyebrow}>PEDIDO #{order.id}</Text>
-                <Text style={styles.orderStore}>
+                <Text style={[styles.orderStore, t.text]}>
                   {order.storeName || "Loja"}
                 </Text>
               </View>
@@ -2210,13 +2242,13 @@ function CustomerOrders({
               </View>
             </View>
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Total</Text>
-              <Text style={styles.totalValue}>
+              <Text style={[styles.totalLabel, t.muted]}>Total</Text>
+              <Text style={[styles.totalValue, t.text]}>
                 {`R$ ${Number(order.total).toFixed(2).replace(".", ",")}`}
               </Text>
             </View>
             {order.deliveryAddress ? (
-              <Text style={styles.muted}>Entrega: {order.deliveryAddress}</Text>
+              <Text style={[styles.muted, t.muted]}>Entrega: {order.deliveryAddress}</Text>
             ) : null}
             {order.status !== "Cancelado" ? (
               <>
@@ -2249,19 +2281,20 @@ function CustomerOrders({
                 </View>
                 <View style={styles.progressLabels}>
                   {progress.map((status) => (
-                    <Text key={status} style={styles.progressLabelsText}>
+                    <Text key={status} style={[styles.progressLabelsText, t.muted]}>
                       {status}
                     </Text>
                   ))}
                 </View>
               </>
             ) : (
-              <Text style={styles.muted}>
+              <Text style={[styles.muted, t.muted]}>
                 {order.cancelReason || "Este pedido foi cancelado."}
               </Text>
             )}
             {order.status === "Pendente" || order.status === "Aceito" ? (
               <Pressable
+                accessibilityRole="button"
                 style={styles.outlineButtonSmall}
                 onPress={() => onCancel(order.id)}
               >
@@ -2273,8 +2306,8 @@ function CustomerOrders({
       ) : (
         <View style={styles.emptyState}>
           <Text style={styles.emptyIllustration}>🛍️</Text>
-          <Text style={styles.emptyTitle}>Você ainda não fez um pedido</Text>
-          <Text style={styles.emptyText}>
+          <Text style={[styles.emptyTitle, t.text]}>Você ainda não fez um pedido</Text>
+          <Text style={[styles.emptyText, t.muted]}>
             Encontre algo gostoso perto de você e peça em poucos toques.
           </Text>
           <Pressable style={styles.primaryButton} onPress={onDiscover}>
@@ -2324,7 +2357,7 @@ function SellerHome({
   const firstName = ownerName?.trim().split(/\s+/)[0];
   return (
     <>
-      <View style={[styles.sellerHeader, { backgroundColor: theme.ink }]}>
+      <View style={[styles.sellerHeader, { backgroundColor: theme.deep }]}>
         <View>
           <Text style={[styles.eyebrowLight, { color: theme.highlight }]}>
             PAINEL DA LOJA
@@ -2529,6 +2562,9 @@ function SellerOrders({
     deliveryAddress: string | null;
     fulfillmentMode?: "delivery" | "pickup";
     createdAt: Date | string | null;
+    courierStage?: string;
+    courierName?: string | null;
+    courierArrivedAt?: Date | string | null;
   }[];
   onUpdateStatus: (
     orderId: number,
@@ -2644,22 +2680,33 @@ function SellerOrders({
                     </Pressable>
                   )}
                 </View>
+              ) : order.status === "Pronto" && delivery && courierIsAssigned(order.courierStage) ? (
+                <CourierProgressLine
+                  line={storeCourierLine(order.courierStage, order.courierName) ?? "Motoboy a caminho da loja"}
+                  at={order.courierStage === "at_store" ? order.courierArrivedAt : null}
+                />
               ) : order.status === "Pronto" && delivery ? (
-                <View style={styles.orderActions}>
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.primaryButtonSmall,
-                      pressed && styles.pressed,
-                    ]}
-                    onPress={() => onCallCourier(order.id)}
-                  >
-                    <Text style={styles.primaryButtonText}>Chamar motoboy</Text>
-                  </Pressable>
-                </View>
+                <>
+                  {storeCourierLine(order.courierStage) ? (
+                    <Text style={styles.muted}>{storeCourierLine(order.courierStage)}</Text>
+                  ) : null}
+                  <View style={styles.orderActions}>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.primaryButtonSmall,
+                        pressed && styles.pressed,
+                      ]}
+                      onPress={() => onCallCourier(order.id)}
+                    >
+                      <Text style={styles.primaryButtonText}>Chamar motoboy</Text>
+                    </Pressable>
+                  </View>
+                </>
               ) : order.status === "A caminho" ? (
-                <Text style={styles.muted}>
-                  O motoboy aceitou ou está na rota. A entrega é concluída por ele.
-                </Text>
+                <CourierProgressLine
+                  line={storeCourierLine("to_customer") ?? "Saiu para entrega"}
+                  detail="A entrega é concluída na central do motoboy."
+                />
               ) : (
                 <Text style={styles.muted}>Pedido encerrado.</Text>
               )}
@@ -2688,21 +2735,21 @@ function SellerCatalog({
   const archive = trpc.pediu.products.archive.useMutation({
     onSuccess: () => void utils.pediu.products.mine.invalidate(),
     onError: (error) =>
-      Alert.alert("Não foi possível arquivar", friendlyUserMessage(error.message)),
+      showMessage({
+        title: "Não foi possível arquivar",
+        message: friendlyUserMessage(error.message),
+      }),
   });
   const confirmArchive = (product: Product) => {
-    Alert.alert(
-      "Arquivar produto?",
-      `${product.name} sai do cardápio e dos anúncios. Pedidos antigos continuam com o nome.`,
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Arquivar",
-          style: "destructive",
-          onPress: () => archive.mutate({ productId: product.id }),
-        },
-      ],
-    );
+    void confirmAction({
+      title: "Arquivar produto?",
+      message: `${product.name} sai do cardápio e dos anúncios. Pedidos antigos continuam com o nome.`,
+      confirmText: "Arquivar",
+      cancelText: "Cancelar",
+      destructive: true,
+    }).then((confirmed) => {
+      if (confirmed) archive.mutate({ productId: product.id });
+    });
   };
   return (
     <>
@@ -3311,12 +3358,12 @@ function SellerSettings({
         <Text style={styles.outlineButtonText}>Minha conta</Text>
       </Pressable>
       <Pressable
+        accessibilityRole="button"
         style={styles.outlineButton}
         onPress={() =>
-          Alert.alert("Sair da conta?", "Você volta para a tela de entrada.", [
-            { text: "Continuar conectado", style: "cancel" },
-            { text: "Sair", style: "destructive", onPress: () => void logout() },
-          ])
+          void confirmSignOut().then((confirmed) => {
+            if (confirmed) void logout();
+          })
         }
       >
         <Text style={styles.outlineButtonText}>Sair da conta</Text>
@@ -3407,7 +3454,7 @@ function SellerNav({
         styles.bottomNav,
         {
           borderColor: theme.ink,
-          backgroundColor: theme.ink,
+          backgroundColor: theme.deep,
           bottom: bottomSafeInset(bottomInset, Platform.OS),
         },
       ]}

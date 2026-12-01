@@ -1,9 +1,12 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { EmptyState } from "@/components/pediu/empty-state";
-import { Card, Page, PEDIU, PrimaryButton, s } from "@/components/pediu-page";
+import { Card, OutlineButton, Page, PEDIU, PrimaryButton, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
+import { useAppPreferences } from "@/lib/app-preferences";
 import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { useCart } from "@/providers/cart-provider";
 import { router } from "expo-router";
 import { trpc } from "@/lib/trpc";
 
@@ -14,12 +17,106 @@ const PERKS = [
   { title: "Mercado relâmpago", body: "Compras de mercado têm um prazo próprio de entrega." },
 ];
 
+function money(value: string | number) {
+  return `R$ ${Number(value).toFixed(2).replace(".", ",")}`;
+}
+
+function discountText(type: string, value: string) {
+  return type === "percentage"
+    ? `${Number(value)}% de desconto`
+    : `${money(value)} de desconto`;
+}
+
+function validUntil(expiresAt: Date | string | null | undefined) {
+  return expiresAt
+    ? `Vale até ${new Date(expiresAt).toLocaleDateString("pt-BR")}.`
+    : "";
+}
+
+// The app has no native clipboard module; the browser has its own.
+function canCopyOnWeb() {
+  return (
+    Platform.OS === "web" &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.clipboard?.writeText === "function"
+  );
+}
+
+function ClubCoupon({
+  heading,
+  code,
+  detail,
+  cartHasItems,
+}: {
+  heading: string;
+  code: string;
+  detail: string;
+  cartHasItems: boolean;
+}) {
+  const { theme } = useAppPreferences();
+  const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopy("done");
+    } catch {
+      setCopy("failed");
+    }
+  };
+  return (
+    <Card>
+      <Text style={s.rowTitle}>{heading}</Text>
+      <Text
+        selectable
+        accessibilityLabel={`Código do cupom: ${code.split("").join(" ")}`}
+        style={[
+          styles.code,
+          // Codes issued before the short format are about 30 characters long.
+          code.length > 16 ? styles.longCode : null,
+          { color: theme.text, backgroundColor: theme.canvas, borderColor: theme.line },
+        ]}
+      >
+        {code}
+      </Text>
+      <Text style={s.muted}>{detail}</Text>
+      {canCopyOnWeb() ? (
+        <OutlineButton
+          title={copy === "done" ? "Código copiado" : "Copiar código"}
+          onPress={() => void copyCode()}
+        />
+      ) : (
+        <Text style={[styles.hint, { color: theme.muted }]}>
+          Toque e segure o código para copiar.
+        </Text>
+      )}
+      {copy === "failed" ? (
+        <Text style={[styles.hint, { color: theme.muted }]}>
+          Não deu para copiar. Selecione o código e copie.
+        </Text>
+      ) : null}
+      {cartHasItems ? (
+        <PrimaryButton
+          title="Usar no pedido"
+          onPress={() => router.push({ pathname: "/checkout", params: { coupon: code } })}
+        />
+      ) : (
+        <Text style={[styles.hint, { color: theme.muted }]}>
+          Monte sua sacola e use o código ao finalizar o pedido.
+        </Text>
+      )}
+    </Card>
+  );
+}
+
 export default function ClubScreen() {
   const { isAuthenticated } = useAuth();
+  const { theme } = useAppPreferences();
+  const { items } = useCart();
   const loyalty = trpc.pediu.loyalty.me.useQuery(undefined, { enabled: isAuthenticated, staleTime: 20_000 });
+  const ownedCoupons = trpc.pediu.loyalty.coupons.useQuery(undefined, { enabled: isAuthenticated });
   const redeem = trpc.pediu.loyalty.redeem.useMutation({
     onSuccess: async () => {
-      await loyalty.refetch();
+      await Promise.all([loyalty.refetch(), ownedCoupons.refetch()]);
     },
   });
 
@@ -29,6 +126,9 @@ export default function ClubScreen() {
   const nextHint = loyalty.data?.nextTierLabel
     ? `Faltam ${loyalty.data.pointsToNextTier} pts para ${loyalty.data.nextTierLabel}`
     : "Você está no topo do Clube";
+  const newCode = redeem.data?.couponCode ?? null;
+  const newCoupon = ownedCoupons.data?.find((coupon) => coupon.code === newCode);
+  const savedCoupons = (ownedCoupons.data ?? []).filter((coupon) => coupon.code !== newCode);
 
   return (
     <Page title="Clube Pediu" eyebrow="FIDELIDADE">
@@ -48,12 +148,14 @@ export default function ClubScreen() {
 
       <View style={styles.stats}>
         <Card style={styles.stat}>
-          <Text style={styles.statLabel}>Lifetime</Text>
-          <Text style={styles.statValue}>{loyalty.data?.lifetimePoints ?? "—"}</Text>
+          <Text style={[styles.statLabel, { color: theme.muted }]}>Pontos acumulados</Text>
+          <Text style={[styles.statValue, { color: theme.text }]}>{loyalty.data?.lifetimePoints ?? "—"}</Text>
+          <Text style={[styles.statHint, { color: theme.muted }]}>Tudo o que você já ganhou. Define seu nível.</Text>
         </Card>
         <Card style={styles.stat}>
-          <Text style={styles.statLabel}>Resgate</Text>
-          <Text style={styles.statValue}>100→R$5</Text>
+          <Text style={[styles.statLabel, { color: theme.muted }]}>Troca</Text>
+          <Text style={[styles.statValue, { color: theme.text }]}>R$ 5</Text>
+          <Text style={[styles.statHint, { color: theme.muted }]}>de desconto a cada 100 pontos.</Text>
         </Card>
       </View>
 
@@ -85,17 +187,29 @@ export default function ClubScreen() {
               })
             }
           />
-          {redeem.data?.couponCode ? (
-            <Card>
-              <Text style={s.rowTitle}>Cupom gerado</Text>
-              <Text style={s.muted}>Use {redeem.data.couponCode} no pedido · R$ {redeem.data.creditAmount}</Text>
-              <PrimaryButton
-                title="Usar no pedido"
-                onPress={() => router.push({ pathname: "/checkout", params: { coupon: redeem.data!.couponCode } })}
-              />
-            </Card>
+          {newCode && redeem.data ? (
+            <ClubCoupon
+              heading="Cupom gerado"
+              code={newCode}
+              detail={`${money(redeem.data.creditAmount)} de desconto no seu próximo pedido. ${validUntil(newCoupon?.expiresAt)}`.trim()}
+              cartHasItems={items.length > 0}
+            />
           ) : null}
           {redeem.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{redeem.error.message}</Text> : null}
+          {savedCoupons.length ? (
+            <>
+              <Text style={s.sectionTitle}>Seus cupons</Text>
+              {savedCoupons.map((coupon) => (
+                <ClubCoupon
+                  key={coupon.code}
+                  heading={discountText(coupon.type, coupon.value)}
+                  code={coupon.code}
+                  detail={validUntil(coupon.expiresAt) || "Vale no seu próximo pedido."}
+                  cartHasItems={items.length > 0}
+                />
+              ))}
+            </>
+          ) : null}
           <PrimaryButton title="Ver Mercado Flash" onPress={() => router.push("/market")} />
         </>
       )}
@@ -117,7 +231,21 @@ const styles = StyleSheet.create({
   fill: { height: 8, backgroundColor: PEDIU_TOKENS.accent, borderRadius: 999 },
   progressHint: { color: "rgba(255,244,232,0.55)", fontSize: 11, marginTop: 4 },
   stats: { flexDirection: "row", gap: 10 },
-  stat: { flex: 1 },
+  stat: { flex: 1, gap: 4 },
   statLabel: { color: PEDIU_TOKENS.muted, fontSize: 11, fontWeight: "800", letterSpacing: 0.6, textTransform: "uppercase" },
-  statValue: { color: PEDIU_TOKENS.ink, fontSize: 22, fontWeight: "900", marginTop: 4 },
+  statValue: { color: PEDIU_TOKENS.ink, fontSize: 22, fontWeight: "900" },
+  statHint: { fontSize: 12, lineHeight: 16 },
+  code: {
+    fontSize: 22,
+    fontWeight: "900",
+    letterSpacing: 1.5,
+    textAlign: "center",
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+  },
+  longCode: { fontSize: 15, letterSpacing: 0.5 },
+  hint: { fontSize: 12, lineHeight: 17 },
 });
