@@ -7,6 +7,8 @@
  * small; a bigger one is dropped and the merchant is asked to pick it again.
  */
 
+import { isValidCpf, taxIdProblem } from "../shared/br-documents";
+
 export const STORE_SIGNUP_STEPS = [
   "identity",
   "document",
@@ -139,22 +141,22 @@ export function storeSignupStepProblem(
         fields.phone.trim().length < 8
         ? "Informe o nome fantasia, a razão social e o telefone."
         : null;
-    case "document": {
-      const length = digitsOnly(fields.taxId).length;
-      if (fields.taxKind === "cnpj")
-        return length === 14 ? null : "O CNPJ precisa ter 14 números.";
-      return length === 11 ? null : "O CPF precisa ter 11 números.";
-    }
+    case "document":
+      return taxIdProblem(fields.taxKind, fields.taxId);
     case "address":
       return !fields.address.trim() || !fields.pin
-        ? "Confirme o endereço no mapa."
+        ? "Toque em “Ver no mapa” para confirmar o endereço e o pino da loja."
         : null;
     case "responsible":
-      return fields.responsibleName.trim().length < 2 ||
+      if (
+        fields.responsibleName.trim().length < 2 ||
         digitsOnly(fields.responsibleTaxId).length !== 11 ||
         fields.responsiblePhone.trim().length < 8
-        ? "Informe o responsável, o CPF e o celular."
-        : null;
+      )
+        return "Informe o responsável, o CPF e o celular.";
+      return isValidCpf(fields.responsibleTaxId)
+        ? null
+        : "O CPF do responsável não é válido. Confira os números.";
     case "delivery":
       return !/^\d+([.,]\d{1,2})?$/.test(fields.deliveryFee.trim()) ||
         !positiveNumber(fields.radius) ||

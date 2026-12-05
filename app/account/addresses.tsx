@@ -103,6 +103,7 @@ export default function AddressesPage() {
       }));
       setPin(placed.placed.pin);
       setPinKey((value) => value + 1);
+      if (placed.placed.notice) setMapMessage(placed.placed.notice);
     } catch {
       setMapMessage("Não foi possível consultar o mapa agora. Tente de novo.");
     } finally {

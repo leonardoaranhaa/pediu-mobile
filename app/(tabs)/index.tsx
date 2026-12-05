@@ -46,7 +46,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenContainer } from "@/components/screen-container";
 import { edgeModalProps } from "@/components/edge-modal";
 import type { AccountAction, SignupRole } from "@/lib/guest-access";
-import { placeAddressOnMap } from "@/lib/address-lookup";
+import { MAP_OFFLINE_MESSAGE, placeAddressOnMap } from "@/lib/address-lookup";
 import { StoreReviewBanner } from "@/components/store-review-banner";
 import {
   bottomSafeInset,
@@ -103,6 +103,7 @@ import { DiscoverFeed } from "@/components/home/discover-feed";
 import { HomeTour } from "@/components/home-tour";
 import { CustomerDock } from "@/components/customer-dock";
 import { useCoachTarget } from "@/lib/coach-marks";
+import { openingHoursProblem } from "@/shared/pilot-ops";
 
 const COLORS = {
   coral: "#E20D2A",
@@ -944,6 +945,7 @@ export default function HomeScreen() {
         distance: "sua loja",
         category: product.category,
         description: product.description,
+        imageUrl: product.imageData,
         emoji:
           product.category === "Lanches"
             ? "🍔"
@@ -2763,7 +2765,7 @@ function SellerCatalog({
         </Pressable>
       </View>
       <Text style={styles.muted}>
-        Produtos persistidos da sua loja. Alterações ficam disponíveis para os
+        Os produtos da sua loja. O que você muda aqui aparece para os
         clientes.
       </Text>
       {loading ? (
@@ -2774,7 +2776,16 @@ function SellerCatalog({
         products.map((product) => (
           <View style={styles.catalogRow} key={product.id}>
             <View style={styles.catalogEmoji}>
-              <Text>{product.emoji}</Text>
+              {product.imageUrl ? (
+                <Image
+                  source={{ uri: product.imageUrl }}
+                  style={{ width: 44, height: 44, borderRadius: 14 }}
+                  resizeMode="cover"
+                  accessibilityLabel={`Foto de ${product.name}`}
+                />
+              ) : (
+                <Text>{product.emoji}</Text>
+              )}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>{product.name}</Text>
@@ -2862,6 +2873,7 @@ function SellerSettings({
     cardDebitEnabled?: boolean;
     feeMode?: "fixed" | "distance";
     feePerKm?: string;
+    approvalStatus?: "pending" | "approved" | "rejected";
   };
   salesCount: number;
   onSave: (input: {
@@ -2971,8 +2983,9 @@ function SellerSettings({
       setPin(placed.placed.pin);
       setPinKey((value) => value + 1);
       setShowMap(true);
+      if (placed.placed.notice) setValidationMessage(placed.placed.notice);
     } catch {
-      setValidationMessage("Não foi possível consultar o mapa agora.");
+      setValidationMessage(MAP_OFFLINE_MESSAGE);
     } finally {
       setLocating(false);
     }
@@ -3008,6 +3021,11 @@ function SellerSettings({
       setValidationMessage(
         "Marque o ponto da loja no mapa antes de ativar o delivery.",
       );
+      return;
+    }
+    const hoursProblem = openingHoursProblem(hoursJson);
+    if (hoursProblem) {
+      setValidationMessage(hoursProblem);
       return;
     }
     setValidationMessage("");
@@ -3063,7 +3081,7 @@ function SellerSettings({
         <TextInput
           value={phone}
           onChangeText={(value) => setPhone(maskBrazilPhone(value))}
-          placeholder="(14) 98110-4964"
+          placeholder="Ex.: (11) 91234-5678"
           placeholderTextColor={COLORS.muted}
           style={styles.input}
           keyboardType="phone-pad"
@@ -3074,7 +3092,7 @@ function SellerSettings({
         <TextInput
           value={cep}
           onChangeText={setCep}
-          placeholder="17000000"
+          placeholder="Ex.: 01310-100"
           placeholderTextColor={COLORS.muted}
           style={styles.input}
           keyboardType="number-pad"
@@ -3084,7 +3102,7 @@ function SellerSettings({
         <TextInput
           value={doorNumber}
           onChangeText={setDoorNumber}
-          placeholder="123"
+          placeholder="Ex.: 123"
           placeholderTextColor={COLORS.muted}
           style={styles.input}
           accessibilityLabel="Número da loja"
@@ -3093,7 +3111,7 @@ function SellerSettings({
         <TextInput
           value={cityName}
           onChangeText={setCityName}
-          placeholder="Bauru"
+          placeholder="Preenche com o CEP"
           placeholderTextColor={COLORS.muted}
           style={styles.input}
           accessibilityLabel="Cidade da loja"
@@ -3255,7 +3273,9 @@ function SellerSettings({
               {isOpen ? "Loja aberta" : "Loja fechada"}
             </Text>
             <Text style={styles.muted}>
-              Define se a loja aparece para quem pede
+              {store?.approvalStatus === "pending"
+                ? "Sua loja está em análise. Ela só aparece para quem pede depois da aprovação."
+                : "Define se a loja aparece para quem pede"}
             </Text>
           </View>
           <View style={[styles.stockSwitch, isOpen && styles.stockSwitchOn]}>

@@ -23,7 +23,7 @@ export function StoreReviewBanner() {
       </Text>
       <Text style={{ color: "#3A2A22", fontSize: 13, lineHeight: 18 }}>
         {pending
-          ? "Os clientes ainda não veem os produtos. Quando a análise terminar, você recebe um aviso."
+          ? "Os clientes ainda não veem a loja. Quando a análise terminar, este aviso sai daqui e, com as notificações ligadas, você recebe um aviso no celular."
           : "Fale com o suporte do Pediu para entender o que precisa mudar."}
       </Text>
     </View>

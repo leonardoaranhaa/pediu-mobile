@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import {
   defaultOpeningHours,
+  isValidClock,
+  openingHoursProblem,
   parseOpeningHours,
   type OpeningHours,
   type WeekdayHours,
@@ -25,6 +27,8 @@ export function OpeningHoursEditor({
   const [hours, setHours] = useState<OpeningHours>(
     () => parsed ?? defaultOpeningHours(),
   );
+  // The suggested 11:00 to 23:00 was filled in for the merchant: say so.
+  const [suggested, setSuggested] = useState(false);
 
   const commit = (next: OpeningHours) => {
     setHours(next);
@@ -34,6 +38,7 @@ export function OpeningHoursEditor({
   const start = () => {
     const next = defaultOpeningHours();
     setDefined(true);
+    setSuggested(true);
     commit(next);
   };
 
@@ -76,11 +81,18 @@ export function OpeningHoursEditor({
     commit({ ...hours, [day]: { ...current, ...value } });
   };
 
+  const problem = openingHoursProblem(JSON.stringify(hours));
+
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ color: "#6E635A", fontSize: 12, fontWeight: "800" }}>
         HORÁRIO POR DIA
       </Text>
+      {suggested ? (
+        <Text style={{ color: "#6E635A", fontSize: 13, lineHeight: 18 }}>
+          Preenchemos uma sugestão de horário, com domingo fechado. Confira cada dia e troque pelos horários da sua loja antes de salvar.
+        </Text>
+      ) : null}
       {LABELS.map((label, index) => {
         const key = String(index);
         const day = hours[key as keyof OpeningHours] ?? {
@@ -89,6 +101,8 @@ export function OpeningHoursEditor({
           closed: false,
         };
         const closed = Boolean(day.closed);
+        const badOpen = !closed && !isValidClock(day.open);
+        const badClose = !closed && !isValidClock(day.close);
         return (
           <View key={key} style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
             <Pressable onPress={() => patch(key, { closed: !closed })} style={{ width: 54 }}>
@@ -104,10 +118,11 @@ export function OpeningHoursEditor({
                   value={day.open}
                   onChangeText={(open) => patch(key, { open })}
                   placeholder="11:00"
+                  accessibilityLabel={`${label}: abre às`}
                   style={{
                     width: 72,
                     borderWidth: 1,
-                    borderColor: "#F0E4D8",
+                    borderColor: badOpen ? "#E20D2A" : "#F0E4D8",
                     borderRadius: 10,
                     paddingHorizontal: 8,
                     paddingVertical: 6,
@@ -119,10 +134,11 @@ export function OpeningHoursEditor({
                   value={day.close}
                   onChangeText={(close) => patch(key, { close })}
                   placeholder="23:00"
+                  accessibilityLabel={`${label}: fecha às`}
                   style={{
                     width: 72,
                     borderWidth: 1,
-                    borderColor: "#F0E4D8",
+                    borderColor: badClose ? "#E20D2A" : "#F0E4D8",
                     borderRadius: 10,
                     paddingHorizontal: 8,
                     paddingVertical: 6,
@@ -134,6 +150,11 @@ export function OpeningHoursEditor({
           </View>
         );
       })}
+      {problem ? (
+        <Text accessibilityLiveRegion="polite" style={{ color: "#E20D2A", fontSize: 12, fontWeight: "700" }}>
+          {problem}
+        </Text>
+      ) : null}
       <Text style={{ color: "#6E635A", fontSize: 12 }}>
         Toque no dia para marcar como fechado. A loja continua aparecendo, com o próximo horário.
       </Text>

@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { courierIsAssigned, storeCourierLine } from "@/lib/order-copy";
+import { sellerStoreStatus } from "@/lib/store-status";
 import {
   Card,
   Field,
@@ -364,7 +365,8 @@ export default function SellerHomePage() {
         <Card>
           <Text style={s.sectionTitle}>Cadastre seu negócio local</Text>
           <Text style={s.muted}>
-            Depois de salvar, sua loja fica pronta para receber pedidos.
+            Depois de enviar, o Pediu confere os dados da loja. Ela aparece para os
+            clientes quando for aprovada e, enquanto isso, você já pode montar o cardápio.
           </Text>
           <StoreSignupForm onCreated={() => void store.refetch()} />
         </Card>
@@ -372,6 +374,7 @@ export default function SellerHomePage() {
     );
   }
 
+  const storeStatus = sellerStoreStatus(store.data);
   return (
     <OpsShell
       dock={<SellerDock active="home" />}
@@ -381,17 +384,13 @@ export default function SellerHomePage() {
         eyebrow="LOJISTA"
         title={store.data.name}
         subtitle={`Cozinha · ${store.data.address ?? "operação local"}`}
-        status={
-          store.data.paused
-            ? "Pausada"
-            : store.data.isOpen
-              ? "Aberta"
-              : "Fechada"
-        }
+        status={storeStatus.label}
         statusIcon="storefront"
-        statusTone={store.data.paused || !store.data.isOpen ? "neutral" : "success"}
-        onStatusPress={() =>
-          updateStore.mutate({ isOpen: !Boolean(store.data?.isOpen) })
+        statusTone={storeStatus.tone}
+        onStatusPress={
+          storeStatus.canToggle
+            ? () => updateStore.mutate({ isOpen: !Boolean(store.data?.isOpen) })
+            : undefined
         }
       />
       {store.data.approvalStatus === "pending" ? (
