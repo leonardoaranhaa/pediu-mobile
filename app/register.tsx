@@ -1,5 +1,5 @@
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { Image, Text, View } from "react-native";
 import { LegalConsentCheckbox } from "@/components/legal-page";
 import { StoreSignupForm } from "@/components/store-signup-form";
@@ -13,9 +13,14 @@ import { geocodeTypedAddress } from "@/lib/location";
 import { pickPhotoDataUrl } from "@/lib/pick-photo";
 import { userFacingError } from "@/lib/user-message";
 import { trpc } from "@/lib/trpc";
+import { signupBlockerSummary, signupFieldErrors } from "@/lib/signup-validation";
 
 function messageOf(error: unknown) {
   return userFacingError(error);
+}
+
+function isSignupRole(value: unknown): value is SignupRole {
+  return value === "customer" || value === "merchant" || value === "courier";
 }
 
 const roleCopy: Record<SignupRole, { title: string; body: string }> = {
@@ -37,13 +42,27 @@ export default function RegisterScreen() {
   const { refresh } = useAuth();
   const { theme } = useAppPreferences();
   const preset = peekAuthIntent()?.role ?? "customer";
-  const [role, setRole] = useState<SignupRole>(preset);
-  const [step, setStep] = useState<"role" | "account" | "store" | "vehicle" | "pending">("role");
+  // The role choice opens the form as its own screen (?role=), so going back
+  // (button, Android back or browser back) returns to the choice.
+  const params = useLocalSearchParams<{ role?: string }>();
+  const paramRole = isSignupRole(params.role) ? params.role : undefined;
+  const [role, setRole] = useState<SignupRole>(paramRole ?? preset);
+  const [step, setStep] = useState<"role" | "account" | "store" | "vehicle" | "pending">(
+    paramRole ? "account" : "role",
+  );
+  useEffect(() => {
+    if (!paramRole) return;
+    setRole(paramRole);
+    setStep((current) => (current === "role" ? "account" : current));
+  }, [paramRole]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [acceptedLegal, setAcceptedLegal] = useState(false);
+  // Field messages show once a field was left or the button was tapped.
+  const [touched, setTouched] = useState<{ name?: boolean; email?: boolean; password?: boolean }>({});
+  const [triedSubmit, setTriedSubmit] = useState(false);
   const [storeName, setStoreName] = useState("");
   const [storeAddress, setStoreAddress] = useState("");
   const [vehicleType, setVehicleType] = useState<"bike" | "moto" | "car">("moto");
@@ -84,10 +103,23 @@ export default function RegisterScreen() {
     onSuccess: () => setStep("pending"),
   });
 
-  const accountReady = name.trim().length >= 2 && email.includes("@") && password.length >= 8;
+  const fieldErrors = signupFieldErrors({ name, email, password });
+  const accountReady = Object.keys(fieldErrors).length === 0;
+  const shownError = (field: "name" | "email" | "password") =>
+    triedSubmit || touched[field] ? fieldErrors[field] : undefined;
+  const blocker = signupBlockerSummary(fieldErrors, acceptedLegal);
+  const backToRoles = () => {
+    if (paramRole && router.canGoBack()) router.back();
+    else setStep("role");
+  };
 
   return (
-    <Page title="Criar conta" eyebrow="COMECE AGORA" back>
+    <Page
+      title="Criar conta"
+      eyebrow="COMECE AGORA"
+      back
+      onBack={step === "account" && !paramRole ? () => setStep("role") : undefined}
+    >
       {step === "role" ? (
         <Card>
           <Text style={s.sectionTitle}>O que você quer fazer no Pediu?</Text>
@@ -98,7 +130,7 @@ export default function RegisterScreen() {
               title={`${roleCopy[option].title} — ${roleCopy[option].body}`}
               onPress={() => {
                 setRole(option);
-                setStep("account");
+                router.push({ pathname: "/register", params: { role: option } });
               }}
             />
           ))}
@@ -110,22 +142,49 @@ export default function RegisterScreen() {
         <Card>
           <Text style={s.sectionTitle}>{roleCopy[role].title}</Text>
           <Text style={s.muted}>{roleCopy[role].body}</Text>
-          <Field label="Nome" value={name} onChangeText={setName} autoComplete="name" />
-          <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
+          <Field
+            label="Nome"
+            value={name}
+            onChangeText={setName}
+            onBlur={() => setTouched((current) => ({ ...current, name: true }))}
+            error={shownError("name")}
+            autoComplete="name"
+          />
+          <Field
+            label="E-mail"
+            value={email}
+            onChangeText={setEmail}
+            onBlur={() => setTouched((current) => ({ ...current, email: true }))}
+            error={shownError("email")}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+          />
           <Field label="Telefone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-          <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
-          <Text style={s.muted}>A senha precisa ter pelo menos 8 caracteres.</Text>
+          <Field
+            label="Senha"
+            value={password}
+            onChangeText={setPassword}
+            onBlur={() => setTouched((current) => ({ ...current, password: true }))}
+            error={shownError("password")}
+            secureTextEntry
+            autoCapitalize="none"
+          />
+          {shownError("password") ? null : <Text style={s.muted}>A senha precisa ter pelo menos 8 caracteres.</Text>}
           <LegalConsentCheckbox checked={acceptedLegal} onChange={setAcceptedLegal} />
-          {accountReady && !acceptedLegal ? (
-            <Text style={[s.muted, { color: theme.ink, fontWeight: "700" }]}>
-              Para {role === "customer" ? "criar a conta" : "continuar"}, marque que você leu e aceita os Termos de uso e a Política de privacidade.
+          {blocker && (triedSubmit || (accountReady && !acceptedLegal)) ? (
+            <Text accessibilityLiveRegion="polite" style={[s.muted, { color: theme.ink, fontWeight: "700" }]}>
+              {blocker}
             </Text>
           ) : null}
-          {signup.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{messageOf(signup.error)}</Text> : null}
+          {signup.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{messageOf(signup.error)}</Text> : null}
           <PrimaryButton
             title={signup.isPending ? "Criando..." : role === "customer" ? "Criar conta" : "Continuar"}
-            disabled={signup.isPending || !accountReady || !acceptedLegal}
-            onPress={() =>
+            disabled={signup.isPending}
+            onPress={() => {
+              // The button stays tappable: a tap with something missing says what.
+              setTriedSubmit(true);
+              if (!accountReady || !acceptedLegal) return;
               signup.mutate({
                 name: name.trim(),
                 email: email.trim(),
@@ -134,10 +193,10 @@ export default function RegisterScreen() {
                 intent: role === "customer" ? "customer" : role,
                 // Stored with the new account in the same write, for every role.
                 acceptedLegalVersion: CONSENT_VERSION,
-              })
-            }
+              });
+            }}
           />
-          <OutlineButton title="Escolher outro papel" onPress={() => setStep("role")} />
+          <OutlineButton title="Escolher outro papel" onPress={backToRoles} />
         </Card>
       ) : null}
 
@@ -171,8 +230,8 @@ export default function RegisterScreen() {
           <OutlineButton title={vehiclePhoto ? "Veículo adicionado" : "Foto do veículo"} onPress={() => void pickPhotoDataUrl().then((data) => data && setVehiclePhoto(data)).catch((error: unknown) => setMapMessage(error instanceof Error ? error.message : "Não foi possível usar essa foto."))} />
           <OutlineButton title={selfiePhoto ? "Sua foto adicionada" : "Sua foto"} onPress={() => void pickPhotoDataUrl().then((data) => data && setSelfiePhoto(data)).catch((error: unknown) => setMapMessage(error instanceof Error ? error.message : "Não foi possível usar essa foto."))} />
           {documentPhoto ? <Image source={{ uri: documentPhoto }} style={{ width: 72, height: 72, borderRadius: 12 }} /> : null}
-          {applyCourier.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{messageOf(applyCourier.error)}</Text> : null}
-          {mapMessage ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{mapMessage}</Text> : null}
+          {applyCourier.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{messageOf(applyCourier.error)}</Text> : null}
+          {mapMessage ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{mapMessage}</Text> : null}
           <PrimaryButton
             title={applyCourier.isPending ? "Enviando..." : "Enviar para análise"}
             disabled={applyCourier.isPending || !documentNumber.trim() || !documentPhoto || !vehiclePhoto || !selfiePhoto || !courierPix.trim() || !workArea.trim() || !workHours.trim() || (vehicleType !== "bike" && !vehiclePlate.trim())}

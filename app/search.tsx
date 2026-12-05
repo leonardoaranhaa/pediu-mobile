@@ -58,6 +58,17 @@ export default function SearchScreen() {
     setFilters((current) => ({ ...current, query: initialQuery.trim() }));
   }, [initialQuery]);
 
+  // Filter while typing, after a short pause (Enter still applies at once).
+  useEffect(() => {
+    const term = query.trim();
+    if (term === filters.query) return;
+    const timer = setTimeout(() => {
+      setPage(0);
+      setFilters((current) => ({ ...current, query: term }));
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [query, filters.query]);
+
   const flashHint = filters.query.trim().toLowerCase() === "flash";
   const productsQuery = trpc.pediu.marketplace.search.useQuery(
     {
@@ -69,7 +80,8 @@ export default function SearchScreen() {
       limit: PAGE_SIZE,
       offset: page * PAGE_SIZE,
     },
-    { staleTime: 30_000, refetchOnWindowFocus: false },
+    // Keep the last results on screen while the next term loads.
+    { staleTime: 30_000, refetchOnWindowFocus: false, placeholderData: (previous) => previous },
   );
 
   const products = productsQuery.data?.items ?? [];
@@ -274,7 +286,11 @@ export default function SearchScreen() {
       {!productsQuery.isLoading && !products.length && hasQuery ? (
         <EmptyState
           icon="search-off"
-          title="Não encontramos esse pedido"
+          title={
+            filters.query
+              ? `Nenhum produto ou loja para "${filters.query}"`
+              : "Nenhum produto com esses filtros"
+          }
           body="Tente outro nome, escolha uma categoria ou limpe o filtro de preço."
           actionLabel="Limpar busca"
           onAction={clearSearch}

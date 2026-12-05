@@ -64,7 +64,7 @@ export function StoreTour({
       <Text style={{ color: "#FFF8F2", fontSize: 18, fontWeight: "900" }}>{current.title}</Text>
       <Text style={{ color: "#F3E6D8", fontSize: 14 }}>
         {step === 1 && productCount > 0
-          ? "Seus produtos já estão no cardápio. Preço e estoque ficam na aba Cardápio."
+          ? "Seus produtos já estão no cardápio. Preço, foto e disponibilidade ficam na aba Cardápio."
           : current.body}
       </Text>
       <View style={{ flexDirection: "row", gap: 16, marginTop: 4 }}>

@@ -2,9 +2,9 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Page, PEDIU, PrimaryButton, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { trpc } from "@/lib/trpc";
 import { useRouter } from "expo-router";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
 
 const kindLabel: Record<string, string> = {
   restaurant: "Restaurante",
@@ -46,7 +46,7 @@ export default function AdminStoresPage() {
         <Text style={s.muted}>Ligue Flash, marque Mercado ou suspenda abertura. Alterações geram auditoria.</Text>
       </Card>
       {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-      {query.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>Falha ao carregar lojas.</Text> : null}
+      {query.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>Falha ao carregar lojas.</Text> : null}
       {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
         <EmptyState icon="storefront" title="Nenhuma loja cadastrada" body="Quando lojistas concluírem o onboarding, elas entram neste painel." />
       ) : null}
@@ -90,9 +90,9 @@ export default function AdminStoresPage() {
               </Pressable>
               <Pressable
                 onPress={() => update.mutate({ storeId: store.id, flashEnabled: !flash })}
-                style={{ borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: flash ? PEDIU_TOKENS.accent : PEDIU.canvas }}
+                style={{ borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: flash ? THEMED_TOKENS.accent : PEDIU.canvas }}
               >
-                <Text style={{ color: flash ? PEDIU_TOKENS.accentFg : PEDIU.ink, fontWeight: "900", fontSize: 11 }}>{flash ? "Flash ON" : "Flash OFF"}</Text>
+                <Text style={{ color: flash ? THEMED_TOKENS.accentFg : PEDIU.ink, fontWeight: "900", fontSize: 11 }}>{flash ? "Flash ON" : "Flash OFF"}</Text>
               </Pressable>
               {(["restaurant", "market", "service"] as const).map((kind) => (
                 <Pressable
@@ -105,7 +105,7 @@ export default function AdminStoresPage() {
               ))}
             </View>
             {update.error && update.variables?.storeId === store.id ? (
-              <Text style={{ color: PEDIU.coral, marginTop: 8 }}>{update.error.message}</Text>
+              <Text style={{ color: PEDIU.danger, marginTop: 8 }}>{update.error.message}</Text>
             ) : null}
           </Card>
         );

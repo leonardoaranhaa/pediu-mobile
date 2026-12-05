@@ -25,12 +25,12 @@ export default function PersonalDataPage() {
     setEmail(profile.data.email ?? "");
   }, [profile.data]);
 
-  if (!isAuthenticated) return <Page title="Dados pessoais" eyebrow="SUA CONTA"><Card><Text style={s.sectionTitle}>Entre para editar seus dados</Text><Text style={s.muted}>A identidade é carregada da sessão persistida.</Text></Card></Page>;
+  if (!isAuthenticated) return <Page title="Dados pessoais" eyebrow="SUA CONTA"><Card><Text style={s.sectionTitle}>Entre para editar seus dados</Text><Text style={s.muted}>Entre na sua conta para ver e mudar seu nome e e-mail.</Text></Card></Page>;
   const currentEmail = profile.data?.email?.toLowerCase() ?? "";
   const emailChanged = email.trim().toLowerCase() !== currentEmail;
   return <Page title="Dados pessoais" eyebrow="SUA CONTA">
     <Card>
-      <Text style={s.sectionTitle}>Identidade persistida</Text>
+      <Text style={s.sectionTitle}>Seu nome</Text>
       <Text style={s.muted}>O papel desta conta não muda. Para usar outro, crie uma conta nova.</Text>
       <Field label="NOME" value={name} onChangeText={setName} placeholder="Seu nome" />
       <PrimaryButton title={update.isPending ? "Salvando..." : "Salvar nome"} onPress={() => update.mutate({ name: name.trim() })} disabled={update.isPending || name.trim().length < 2} />

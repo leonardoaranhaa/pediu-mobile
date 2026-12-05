@@ -10,12 +10,14 @@ import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { courierIsAssigned, storeCourierLine } from "@/lib/order-copy";
+import { sellerStoreStatus } from "@/lib/store-status";
 import {
   Card,
   Field,
   Page,
   PrimaryButton,
   s,
+  PEDIU,
 } from "@/components/pediu-page";
 import {
   OpsBadge,
@@ -98,7 +100,7 @@ function SellerOrderCard({
     : null;
   return (
     <OpsCard
-      style={isFlash ? { borderColor: "#E20D2A", borderWidth: 1.5 } : undefined}
+      style={isFlash ? { borderColor: PEDIU.coral, borderWidth: 1.5 } : undefined}
     >
       <View
         style={{
@@ -114,18 +116,18 @@ function SellerOrderCard({
               fontFamily: "Fredoka",
               fontSize: 23,
               fontWeight: "900",
-              color: "#111111",
+              color: PEDIU.ink,
             }}
           >
             Pedido #{order.id}
           </Text>
           <Text
-            style={{ fontFamily: "Nunito", fontSize: 17, color: "#111111", fontWeight: "800" }}
+            style={{ fontFamily: "Nunito", fontSize: 17, color: PEDIU.ink, fontWeight: "800" }}
           >
             {order.customerName?.trim() || "Cliente"}
           </Text>
           <Text
-            style={{ fontFamily: "Nunito", fontSize: 17, color: "#6E635A" }}
+            style={{ fontFamily: "Nunito", fontSize: 17, color: PEDIU.muted }}
           >
             {order.deliveryAddress ?? "Endereço informado no pedido"}
           </Text>
@@ -135,7 +137,7 @@ function SellerOrderCard({
             fontFamily: "Fredoka",
             fontSize: 19,
             fontWeight: "900",
-            color: "#111111",
+            color: PEDIU.ink,
           }}
         >
           {money(order.total)}
@@ -222,7 +224,7 @@ function SellerOrderCard({
         </View>
       ) : null}
       {order.status === "A caminho" ? (
-        <Text style={{ fontFamily: "Nunito", color: "#6E635A" }}>
+        <Text style={{ fontFamily: "Nunito", color: PEDIU.muted }}>
           O motoboy conclui esta entrega na central dele.
         </Text>
       ) : null}
@@ -364,7 +366,8 @@ export default function SellerHomePage() {
         <Card>
           <Text style={s.sectionTitle}>Cadastre seu negócio local</Text>
           <Text style={s.muted}>
-            Depois de salvar, sua loja fica pronta para receber pedidos.
+            Depois de enviar, o Pediu confere os dados da loja. Ela aparece para os
+            clientes quando for aprovada e, enquanto isso, você já pode montar o cardápio.
           </Text>
           <StoreSignupForm onCreated={() => void store.refetch()} />
         </Card>
@@ -372,6 +375,7 @@ export default function SellerHomePage() {
     );
   }
 
+  const storeStatus = sellerStoreStatus(store.data);
   return (
     <OpsShell
       dock={<SellerDock active="home" />}
@@ -381,17 +385,13 @@ export default function SellerHomePage() {
         eyebrow="LOJISTA"
         title={store.data.name}
         subtitle={`Cozinha · ${store.data.address ?? "operação local"}`}
-        status={
-          store.data.paused
-            ? "Pausada"
-            : store.data.isOpen
-              ? "Aberta"
-              : "Fechada"
-        }
+        status={storeStatus.label}
         statusIcon="storefront"
-        statusTone={store.data.paused || !store.data.isOpen ? "neutral" : "success"}
-        onStatusPress={() =>
-          updateStore.mutate({ isOpen: !Boolean(store.data?.isOpen) })
+        statusTone={storeStatus.tone}
+        onStatusPress={
+          storeStatus.canToggle
+            ? () => updateStore.mutate({ isOpen: !Boolean(store.data?.isOpen) })
+            : undefined
         }
       />
       {store.data.approvalStatus === "pending" ? (

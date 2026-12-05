@@ -36,8 +36,19 @@ import {
 import {
   cardOnDeliveryRejection,
   sellingBlockReason,
+  storeInputProblems,
   storePauseView,
 } from "./domain/store-ops";
+
+/** Reports CNPJ/CPF and opening-hours problems as input errors. */
+function checkStoreInput(
+  input: Parameters<typeof storeInputProblems>[0],
+  ctx: { addIssue: (issue: { code: "custom"; path: string[]; message: string }) => void },
+) {
+  for (const problem of storeInputProblems(input)) {
+    ctx.addIssue({ code: "custom", path: [problem.path], message: problem.message });
+  }
+}
 import { closeAccount } from "./account-closure";
 import { roleProfileRefusal } from "../shared/account-roles";
 import { isAdminEmail } from "./_core/env";
@@ -902,7 +913,7 @@ export const appRouter = router({
             cityRegistration: z.string().trim().max(32).optional(),
             taxRegime: z.string().trim().max(40).optional(),
             cnae: z.string().trim().max(16).optional(),
-          }),
+          }).superRefine(checkStoreInput),
         )
         .mutation(async ({ ctx, input }) => {
           const roles = await db.listAccountRoles(ctx.user.id, ctx.user.role);
@@ -998,6 +1009,7 @@ export const appRouter = router({
               taxRegime: z.string().trim().max(40).optional(),
               cnae: z.string().trim().max(16).optional(),
             })
+            .superRefine(checkStoreInput)
             .refine(
               (input) =>
                 Object.values(input).some((value) => value !== undefined),

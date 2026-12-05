@@ -20,19 +20,28 @@ import {
 } from "react";
 
 import { SchemeColors, type ColorScheme } from "@/constants/theme";
+import {
+  normalizeAppearanceMode,
+  resolveColorScheme,
+  type AppearanceMode,
+} from "@/lib/appearance-mode";
 
 const APPEARANCE_STORAGE_KEY = "pediu:appearance-mode";
 
 type ThemeContextValue = {
   colorScheme: ColorScheme;
   setColorScheme: (scheme: ColorScheme) => void;
+  /** "system" follows the phone; "light"/"dark" pin the app. */
+  appearanceMode: AppearanceMode;
+  setAppearanceMode: (mode: AppearanceMode) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const systemScheme = useSystemColorScheme() ?? "light";
-  const [colorScheme, setColorSchemeState] = useState<ColorScheme>(systemScheme);
+  const systemScheme = useSystemColorScheme();
+  const [appearanceMode, setAppearanceModeState] = useState<AppearanceMode>("system");
+  const colorScheme: ColorScheme = resolveColorScheme(appearanceMode, systemScheme);
   const [motionReduced, setMotionReduced] = useState(false);
   const transitionOpacity = useRef(new Animated.Value(0)).current;
   const reducedMotion = useReducedMotion();
@@ -42,9 +51,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     void AsyncStorage.getItem(APPEARANCE_STORAGE_KEY)
       .then((stored) => {
         if (!active) return;
-        if (stored === "light" || stored === "dark") {
-          setColorSchemeState(stored);
-        }
+        setAppearanceModeState(normalizeAppearanceMode(stored));
       })
       .catch(() => undefined);
     return () => {
@@ -67,9 +74,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const applyScheme = useCallback((scheme: ColorScheme) => {
+  const applyScheme = useCallback((scheme: ColorScheme, mode: AppearanceMode) => {
     nativewindColorScheme.set(scheme);
-    Appearance.setColorScheme?.(scheme);
+    // In "system" mode drop the app override so the phone's own setting (and
+    // later changes to it) reach useColorScheme again.
+    Appearance.setColorScheme?.(mode === "system" ? null : scheme);
     if (typeof document !== "undefined") {
       const root = document.documentElement;
       root.dataset.theme = scheme;
@@ -81,11 +90,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const setColorScheme = useCallback(
-    (scheme: ColorScheme) => {
-      if (scheme === colorScheme) return;
-      setColorSchemeState(scheme);
-      void AsyncStorage.setItem(APPEARANCE_STORAGE_KEY, scheme);
+  const setAppearanceMode = useCallback(
+    (mode: AppearanceMode) => {
+      if (mode === appearanceMode) return;
+      setAppearanceModeState(mode);
+      void AsyncStorage.setItem(APPEARANCE_STORAGE_KEY, mode);
+      if (resolveColorScheme(mode, systemScheme) === colorScheme) return;
 
       if (reducedMotion || motionReduced) {
         transitionOpacity.stopAnimation();
@@ -101,12 +111,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         useNativeDriver: true,
       }).start();
     },
-    [colorScheme, motionReduced, reducedMotion, transitionOpacity],
+    [appearanceMode, colorScheme, motionReduced, reducedMotion, systemScheme, transitionOpacity],
+  );
+
+  const setColorScheme = useCallback(
+    (scheme: ColorScheme) => setAppearanceMode(scheme),
+    [setAppearanceMode],
   );
 
   useEffect(() => {
-    applyScheme(colorScheme);
-  }, [applyScheme, colorScheme]);
+    applyScheme(colorScheme, appearanceMode);
+  }, [applyScheme, appearanceMode, colorScheme]);
 
   const themeVariables = useMemo(
     () =>
@@ -128,8 +143,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     () => ({
       colorScheme,
       setColorScheme,
+      appearanceMode,
+      setAppearanceMode,
     }),
-    [colorScheme, setColorScheme],
+    [appearanceMode, colorScheme, setAppearanceMode, setColorScheme],
   );
 
   return (

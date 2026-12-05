@@ -2,10 +2,13 @@ import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import {
   defaultOpeningHours,
+  isValidClock,
+  openingHoursProblem,
   parseOpeningHours,
   type OpeningHours,
   type WeekdayHours,
 } from "@/shared/pilot-ops";
+import { PEDIU } from "@/components/pediu-page";
 
 const LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -25,6 +28,8 @@ export function OpeningHoursEditor({
   const [hours, setHours] = useState<OpeningHours>(
     () => parsed ?? defaultOpeningHours(),
   );
+  // The suggested 11:00 to 23:00 was filled in for the merchant: say so.
+  const [suggested, setSuggested] = useState(false);
 
   const commit = (next: OpeningHours) => {
     setHours(next);
@@ -34,19 +39,20 @@ export function OpeningHoursEditor({
   const start = () => {
     const next = defaultOpeningHours();
     setDefined(true);
+    setSuggested(true);
     commit(next);
   };
 
   if (!defined) {
     return (
       <View style={{ gap: 8 }}>
-        <Text style={{ color: "#6E635A", fontSize: 12, fontWeight: "800" }}>
+        <Text style={{ color: PEDIU.muted, fontSize: 12, fontWeight: "800" }}>
           HORÁRIO POR DIA
         </Text>
-        <Text style={{ color: "#111111", fontWeight: "800" }}>
+        <Text style={{ color: PEDIU.ink, fontWeight: "800" }}>
           Sem horário definido
         </Text>
-        <Text style={{ color: "#6E635A", fontSize: 13, lineHeight: 18 }}>
+        <Text style={{ color: PEDIU.muted, fontSize: 13, lineHeight: 18 }}>
           A loja fica aberta sempre que “Loja aberta” estiver ligado. Nada é salvo até você definir os dias.
         </Text>
         <Pressable
@@ -56,12 +62,12 @@ export function OpeningHoursEditor({
             minHeight: 48,
             borderRadius: 12,
             borderWidth: 1,
-            borderColor: "#E20D2A",
+            borderColor: PEDIU.coral,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Text style={{ color: "#E20D2A", fontWeight: "900" }}>Definir horário</Text>
+          <Text style={{ color: PEDIU.coral, fontWeight: "900" }}>Definir horário</Text>
         </Pressable>
       </View>
     );
@@ -76,11 +82,18 @@ export function OpeningHoursEditor({
     commit({ ...hours, [day]: { ...current, ...value } });
   };
 
+  const problem = openingHoursProblem(JSON.stringify(hours));
+
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ color: "#6E635A", fontSize: 12, fontWeight: "800" }}>
+      <Text style={{ color: PEDIU.muted, fontSize: 12, fontWeight: "800" }}>
         HORÁRIO POR DIA
       </Text>
+      {suggested ? (
+        <Text style={{ color: PEDIU.muted, fontSize: 13, lineHeight: 18 }}>
+          Preenchemos uma sugestão de horário, com domingo fechado. Confira cada dia e troque pelos horários da sua loja antes de salvar.
+        </Text>
+      ) : null}
       {LABELS.map((label, index) => {
         const key = String(index);
         const day = hours[key as keyof OpeningHours] ?? {
@@ -89,44 +102,48 @@ export function OpeningHoursEditor({
           closed: false,
         };
         const closed = Boolean(day.closed);
+        const badOpen = !closed && !isValidClock(day.open);
+        const badClose = !closed && !isValidClock(day.close);
         return (
           <View key={key} style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
             <Pressable onPress={() => patch(key, { closed: !closed })} style={{ width: 54 }}>
-              <Text style={{ color: closed ? "#E20D2A" : "#111111", fontWeight: "900" }}>
+              <Text style={{ color: closed ? PEDIU.coral : PEDIU.ink, fontWeight: "900" }}>
                 {label}
               </Text>
             </Pressable>
             {closed ? (
-              <Text style={{ color: "#6E635A" }}>Fechado</Text>
+              <Text style={{ color: PEDIU.muted }}>Fechado</Text>
             ) : (
               <>
                 <TextInput
                   value={day.open}
                   onChangeText={(open) => patch(key, { open })}
                   placeholder="11:00"
+                  accessibilityLabel={`${label}: abre às`}
                   style={{
                     width: 72,
                     borderWidth: 1,
-                    borderColor: "#F0E4D8",
+                    borderColor: badOpen ? PEDIU.danger : PEDIU.line,
                     borderRadius: 10,
                     paddingHorizontal: 8,
                     paddingVertical: 6,
-                    color: "#111111",
+                    color: PEDIU.ink,
                   }}
                 />
-                <Text style={{ color: "#6E635A" }}>às</Text>
+                <Text style={{ color: PEDIU.muted }}>às</Text>
                 <TextInput
                   value={day.close}
                   onChangeText={(close) => patch(key, { close })}
                   placeholder="23:00"
+                  accessibilityLabel={`${label}: fecha às`}
                   style={{
                     width: 72,
                     borderWidth: 1,
-                    borderColor: "#F0E4D8",
+                    borderColor: badClose ? PEDIU.danger : PEDIU.line,
                     borderRadius: 10,
                     paddingHorizontal: 8,
                     paddingVertical: 6,
-                    color: "#111111",
+                    color: PEDIU.ink,
                   }}
                 />
               </>
@@ -134,7 +151,12 @@ export function OpeningHoursEditor({
           </View>
         );
       })}
-      <Text style={{ color: "#6E635A", fontSize: 12 }}>
+      {problem ? (
+        <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.danger, fontSize: 12, fontWeight: "700" }}>
+          {problem}
+        </Text>
+      ) : null}
+      <Text style={{ color: PEDIU.muted, fontSize: 12 }}>
         Toque no dia para marcar como fechado. A loja continua aparecendo, com o próximo horário.
       </Text>
     </View>

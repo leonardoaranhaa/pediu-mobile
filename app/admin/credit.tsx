@@ -27,7 +27,7 @@ export default function AdminCreditPage() {
         <Text style={s.muted}>Ledger de fiado é separado do Clube Pediu (loyalty). Aqui só crédito mercante.</Text>
       </Card>
       {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-      {query.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>Falha ao carregar crédito.</Text> : null}
+      {query.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>Falha ao carregar crédito.</Text> : null}
       {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
         <EmptyState icon="account-balance-wallet" title="Nenhuma conta de fiado" body="Lojistas habilitam clientes no painel da loja." />
       ) : null}

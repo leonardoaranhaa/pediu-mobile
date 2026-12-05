@@ -432,7 +432,7 @@ export default function SellerAdsPage() {
             {buy.data?.qrCodeBase64 ? (
               <Image source={{ uri: `data:image/png;base64,${buy.data.qrCodeBase64}` }} style={{ width: 180, height: 180 }} />
             ) : null}
-            {buy.error ? <Text style={{ color: PEDIU.coral }}>{buy.error.message}</Text> : null}
+            {buy.error ? <Text style={{ color: PEDIU.danger }}>{buy.error.message}</Text> : null}
           </>
         ) : null}
       </Card>

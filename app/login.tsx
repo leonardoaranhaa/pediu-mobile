@@ -43,7 +43,7 @@ export default function LoginScreen() {
         <Text style={s.sectionTitle}>Entrar</Text>
         <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
         <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
-        {login.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{userFacingError(login.error)}</Text> : null}
+        {login.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{userFacingError(login.error)}</Text> : null}
         <PrimaryButton
           title={login.isPending ? "Entrando..." : "Entrar"}
           disabled={login.isPending || email.trim().length < 3 || password.length < 1}

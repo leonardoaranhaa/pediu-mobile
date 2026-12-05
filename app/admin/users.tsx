@@ -43,7 +43,7 @@ export default function AdminUsersPage() {
         {reset.data ? (
           <Text style={{ color: PEDIU.ink, fontSize: 28, fontWeight: "900", letterSpacing: 4 }}>{reset.data.code}</Text>
         ) : null}
-        {reset.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{reset.error.message}</Text> : null}
+        {reset.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{reset.error.message}</Text> : null}
         <PrimaryButton
           title={reset.isPending ? "Gerando..." : "Gerar código"}
           disabled={reset.isPending || !email.includes("@")}
@@ -51,7 +51,7 @@ export default function AdminUsersPage() {
         />
       </Card>
       {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-      {query.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>Falha ao carregar usuários.</Text> : null}
+      {query.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>Falha ao carregar usuários.</Text> : null}
       {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
         <EmptyState icon="people-outline" title="Nenhum usuário ainda" body="Quando houver cadastros, eles aparecem aqui." />
       ) : null}

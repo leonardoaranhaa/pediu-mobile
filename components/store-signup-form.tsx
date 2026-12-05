@@ -8,7 +8,7 @@ import {
   readStoreSignupDraft,
   writeStoreSignupDraft,
 } from "@/hooks/use-store-signup-draft";
-import { placeAddressOnMap } from "@/lib/address-lookup";
+import { MAP_OFFLINE_MESSAGE, placeAddressOnMap } from "@/lib/address-lookup";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { pickPhotoDataUrl } from "@/lib/pick-photo";
 import {
@@ -26,6 +26,7 @@ import {
   type StoreSignupStep,
 } from "@/lib/store-signup-draft";
 import { trpc } from "@/lib/trpc";
+import { friendlyUserMessage } from "@/lib/user-message";
 
 /** Writes the draft, or drops it when the form is back to untouched. */
 async function persistDraft(
@@ -150,8 +151,10 @@ export function StoreSignupForm({
           pin: result.placed.pin,
         }));
         setPinKey((value) => value + 1);
+        // The pin fell back to the CEP: ask the merchant to drag it to the door.
+        if (result.placed.notice) setMessage(result.placed.notice);
       })
-      .catch(() => setMessage("Não foi possível consultar o mapa agora."))
+      .catch(() => setMessage(MAP_OFFLINE_MESSAGE))
       .finally(() => setLocating(false));
   };
 
@@ -258,11 +261,11 @@ export function StoreSignupForm({
       {step === "address" ? (
         <>
           <Text style={s.sectionTitle}>Endereço fiscal</Text>
-          <Field label="CEP" value={fields.cep} onChangeText={(value) => update("cep", value)} keyboardType="number-pad" placeholder="00000000" />
+          <Field label="CEP" value={fields.cep} onChangeText={(value) => update("cep", value)} keyboardType="number-pad" placeholder="Ex.: 01310-100" />
           <Field label="Número" value={fields.door} onChangeText={(value) => update("door", value)} keyboardType="number-pad" />
           <Field label="Cidade" value={fields.city} onChangeText={(value) => update("city", value)} placeholder="Preenche com o CEP" />
           <OutlineButton title={locating ? "Procurando..." : "Ver no mapa"} onPress={locate} />
-          <Text style={s.muted}>{fields.address || "O endereço completo aparece depois do CEP."}</Text>
+          <Text style={s.muted}>{fields.address || "Toque em “Ver no mapa” para ver o endereço completo."}</Text>
           {fields.pin ? (
             <PinMap
               latitude={fields.pin.latitude}
@@ -288,7 +291,7 @@ export function StoreSignupForm({
           <Text style={s.sectionTitle}>Como a entrega funciona</Text>
           <Field label="Raio em km" value={fields.radius} onChangeText={(value) => update("radius", value)} keyboardType="decimal-pad" />
           <Field label="Pedido mínimo (R$)" value={fields.minOrder} onChangeText={(value) => update("minOrder", value)} keyboardType="decimal-pad" placeholder="0,00" />
-          <Field label="Taxa de entrega (R$)" value={fields.deliveryFee} onChangeText={(value) => update("deliveryFee", value)} keyboardType="decimal-pad" placeholder="5,00" />
+          <Field label="Taxa de entrega (R$)" value={fields.deliveryFee} onChangeText={(value) => update("deliveryFee", value)} keyboardType="decimal-pad" placeholder="Ex.: 5,00" />
           <Field label="Tempo de preparo (minutos)" value={fields.prepMinutes} onChangeText={(value) => update("prepMinutes", value)} keyboardType="number-pad" />
           <OutlineButton title={fields.courierMode === "pediu" ? "Motoboy do Pediu" : "Motoboy da própria loja"} onPress={() => update("courierMode", fields.courierMode === "pediu" ? "own" : "pediu")} />
           <OutlineButton title={fields.pickup ? "Retirada no balcão: sim" : "Retirada no balcão: não"} onPress={() => update("pickup", !fields.pickup)} />
@@ -318,8 +321,8 @@ export function StoreSignupForm({
           <Field label="CNAE" value={fields.cnae} onChangeText={(value) => update("cnae", value)} />
         </>
       ) : null}
-      {message ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{message}</Text> : null}
-      {createStore.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{createStore.error.message}</Text> : null}
+      {message ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{message}</Text> : null}
+      {createStore.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{friendlyUserMessage(createStore.error.message)}</Text> : null}
       <View style={{ flexDirection: "row", gap: 8 }}>
         {index > 0 ? <OutlineButton title="Voltar" onPress={() => setStep(STORE_SIGNUP_STEPS[index - 1])} /> : null}
         {step !== "fiscal" ? <PrimaryButton title={step === "photo" ? "Pular ou continuar" : "Continuar"} onPress={next} /> : (

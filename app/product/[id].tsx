@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { useMemo, useRef, useState } from "react";
+import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, router } from "expo-router";
 import { askToJoin } from "@/components/auth-prompt";
@@ -16,6 +16,7 @@ import {
 import { OptionGroupPicker } from "@/components/option-group-picker";
 import { formatCatalogPrice, unitSubtitle } from "@/shared/market-units";
 import { formatMoney } from "@/shared/pilot-ops";
+import { announceCartAdded, cartAddedMessage } from "@/lib/cart-feedback";
 
 export default function ProductDetailPage() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -30,6 +31,10 @@ export default function ProductDetailPage() {
   const [notice, setNotice] = useState("");
   // Nothing starts selected: the customer picks every add-on themselves.
   const [selected, setSelected] = useState<OptionSelection>({});
+  // A required group left empty is outlined and scrolled into view on "Adicionar".
+  const [missingGroupId, setMissingGroupId] = useState<number | null>(null);
+  const scrollRef = useRef<ScrollView | null>(null);
+  const groupY = useRef<Record<number, number>>({});
 
   const detail = query.data;
   const product = detail?.product;
@@ -87,6 +92,9 @@ export default function ProductDetailPage() {
     const missing = missingOptionChoice(detail.options, selected);
     if (missing) {
       setNotice(missing.message);
+      setMissingGroupId(missing.group.id);
+      const y = groupY.current[missing.group.id];
+      if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
       return;
     }
     if (!isAuthenticated) {
@@ -116,8 +124,7 @@ export default function ProductDetailPage() {
       setNotice(result.error ?? "Não foi possível adicionar o produto.");
       return;
     }
-    const label = quantity === 1 ? "1 item foi para a sacola." : `${quantity} itens foram para a sacola.`;
-    setNotice(label);
+    announceCartAdded(cartAddedMessage(quantity, product.name));
     router.back();
   };
 
@@ -126,8 +133,27 @@ export default function ProductDetailPage() {
       title={detail.storeName}
       eyebrow="PRODUTO"
       back
+      scrollRef={scrollRef}
       dock={
-        <View style={{ marginHorizontal: 16, marginBottom: 8 }}>
+        <View style={{ marginHorizontal: 16, marginBottom: 8, gap: 8 }}>
+          {notice ? (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{
+                color: missingGroupId != null ? PEDIU.danger : PEDIU.ink,
+                backgroundColor: PEDIU.card,
+                borderColor: missingGroupId != null ? PEDIU.danger : PEDIU.line,
+                borderWidth: 1,
+                borderRadius: 14,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                fontWeight: "800",
+                textAlign: "center",
+              }}
+            >
+              {notice}
+            </Text>
+          ) : null}
           <PrimaryButton
             title={storeClosed ? "Loja fechada" : product.available ? "Adicionar" : "Esgotado"}
             onPress={addToCart}
@@ -167,7 +193,21 @@ export default function ProductDetailPage() {
         )}
       </Card>
       {detail.options.map((group) => (
-        <Card key={group.id}>
+        <View
+          key={group.id}
+          onLayout={(event) => {
+            groupY.current[group.id] = event.nativeEvent.layout.y;
+          }}
+          style={
+            missingGroupId === group.id
+              ? { borderWidth: 2, borderColor: PEDIU.danger, borderRadius: 30 }
+              : undefined
+          }
+        >
+        <Card>
+          {missingGroupId === group.id ? (
+            <Text style={{ color: PEDIU.danger, fontWeight: "900" }}>Obrigatório: escolha uma opção abaixo.</Text>
+          ) : null}
           <OptionGroupPicker
             group={group}
             selection={selected}
@@ -176,7 +216,7 @@ export default function ProductDetailPage() {
               accent: PEDIU.coral,
               accentSoft: PEDIU.coralSoft,
               line: PEDIU.line,
-              surface: PEDIU.white,
+              surface: PEDIU.card,
               ink: PEDIU.ink,
               muted: PEDIU.muted,
             }}
@@ -184,9 +224,11 @@ export default function ProductDetailPage() {
               const result = toggleOptionChoice(selected, group, choiceId);
               setSelected(result.selection);
               setNotice(result.notice ?? "");
+              if (missingGroupId === group.id) setMissingGroupId(null);
             }}
           />
         </Card>
+        </View>
       ))}
       <Card>
         <Text style={s.sectionTitle}>Quantidade</Text>
@@ -199,7 +241,6 @@ export default function ProductDetailPage() {
             <Text style={{ color: PEDIU.ink, fontSize: 22, fontWeight: "900" }}>+</Text>
           </Pressable>
         </View>
-        {notice ? <Text style={s.muted}>{notice}</Text> : null}
       </Card>
     </Page>
   );

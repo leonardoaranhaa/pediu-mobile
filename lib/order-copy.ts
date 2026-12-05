@@ -64,6 +64,17 @@ export function paymentStatusLabel(status: string) {
   }
 }
 
+/**
+ * How often the tracking screen asks for news. Fast while the order is moving
+ * (there is no push to this screen), slower before the first answer, and not
+ * at all once it is delivered or cancelled.
+ */
+export function trackRefreshMs(status: string | null | undefined): number | false {
+  if (status === "Entregue" || status === "Cancelado") return false;
+  if (!status) return 5000;
+  return 2500;
+}
+
 export function trackingEventLabel(eventType: string) {
   if (eventType === COURIER_AT_STORE_EVENT) return "O motoboy chegou na loja";
   return orderStatusCopy(eventType).label;

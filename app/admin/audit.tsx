@@ -18,7 +18,7 @@ export default function AdminAudit() {
     <Page title="Auditoria" eyebrow="ADMINISTRAÇÃO">
       <Card>
         {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-        {query.error ? <Text style={{ color: PEDIU.coral }}>Não foi possível carregar a auditoria.</Text> : null}
+        {query.error ? <Text style={{ color: PEDIU.danger }}>Não foi possível carregar a auditoria.</Text> : null}
         {!query.isLoading && !query.error && (query.data?.length ?? 0) === 0 ? <Text style={s.muted}>Nenhum registro administrativo.</Text> : null}
         {query.data?.map((entry) => (
           <Row key={entry.id} icon="history" title={entry.action} subtitle={`${entry.entityType}${entry.entityId ? ` #${entry.entityId}` : ""} · ${new Date(entry.createdAt).toLocaleString("pt-BR")}`} />

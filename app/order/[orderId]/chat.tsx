@@ -34,12 +34,12 @@ export default function OrderChatPage() {
     <Card>
       <Text style={s.muted}>{messages.isFetching ? "Atualizando mensagens..." : "As mensagens são atualizadas automaticamente."}</Text>
       {unread ? <OutlineButton title="Marcar conversa como lida" onPress={() => markRead.mutate({ orderId: id })} disabled={markRead.isPending} /> : null}
-      {messages.isError ? <Text style={{ color: PEDIU.coral, fontSize: 12 }}>Não foi possível carregar o chat deste pedido.</Text> : null}
+      {messages.isError ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>Não foi possível carregar o chat deste pedido.</Text> : null}
       <FlatList data={messages.data ?? []} keyExtractor={(item) => String(item.id)} renderItem={({ item }) => <View style={{ marginBottom: 12, padding: 10, borderRadius: 12, backgroundColor: item.role === "customer" ? PEDIU.coralSoft : PEDIU.peach, opacity: item.readAt ? 0.72 : 1 }}><Text style={s.muted}>{messageRoleLabel(item.role)}</Text><Text style={s.body}>{item.body}</Text></View>} ListEmptyComponent={<Text style={s.muted}>Nenhuma mensagem ainda.</Text>} />
     </Card>
     <Card>
       <TextInput value={body} onChangeText={(value) => { setBody(value); setRetryKey(undefined); }} placeholder="Digite sua mensagem" multiline style={[s.input, { minHeight: 80 }]} />
-      {send.error ? <Text style={{ color: PEDIU.coral, fontSize: 12 }}>Falha no envio. Tente novamente para repetir com segurança.</Text> : null}
+      {send.error ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>Falha no envio. Tente novamente para repetir com segurança.</Text> : null}
       <PrimaryButton title={send.isPending ? "Enviando..." : "Enviar"} disabled={!body.trim() || send.isPending} onPress={submit} />
     </Card>
   </Page>;

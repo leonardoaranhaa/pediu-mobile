@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ProductExtrasFields, type ProductExtras } from "@/components/product-extras-fields";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, Text, View } from "react-native";
 import { edgeModalProps } from "@/components/edge-modal";
 import { SellerDock } from "@/components/seller-dock";
 import { EmptyState } from "@/components/pediu/empty-state";
@@ -11,14 +11,23 @@ import { useAuth } from "@/hooks/use-auth";
 import { confirmAction, showMessage } from "@/lib/confirm";
 import { trpc } from "@/lib/trpc";
 import { StoreReviewBanner } from "@/components/store-review-banner";
-import { Card, Field, Page, PrimaryButton, Row, s } from "@/components/pediu-page";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import {
+  Card,
+  Field,
+  Page,
+  PrimaryButton,
+  Row,
+  s,
+  PEDIU,
+} from "@/components/pediu-page";
 import {
   MARKET_CATEGORY_SUGGESTIONS,
   MERCHANT_CATEGORY_SUGGESTIONS,
   catalogPlaceholder,
 } from "@/lib/catalog-copy";
 import { formatCatalogPrice, SALE_UNITS, SALE_UNIT_LABELS, suggestedSaleUnitForCategory, type SaleUnit } from "@/shared/market-units";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 export default function SellerCatalogPage() {
   const { user } = useAuth();
@@ -269,7 +278,7 @@ export default function SellerCatalogPage() {
         <Text style={s.sectionTitle}>Novo produto</Text>
         <Text style={s.muted}>O formulário abre nesta tela, acima da lista, para o teclado não cobrir o preço.</Text>
         <PrimaryButton title="Adicionar produto" onPress={openNew} disabled={!store.data?.id} />
-        {savedNotice ? <Text style={{ color: "#0B8A5C", fontSize: 12, fontWeight: "800" }}>{savedNotice}</Text> : null}
+        {savedNotice ? <Text style={{ color: PEDIU.green, fontSize: 12, fontWeight: "800" }}>{savedNotice}</Text> : null}
       </Card>
       <Modal
         visible={formOpen}
@@ -278,7 +287,7 @@ export default function SellerCatalogPage() {
         {...edgeModalProps}
       >
         <KeyboardAvoidingView
-          style={{ flex: 1, backgroundColor: "#FFF4E8" }}
+          style={{ flex: 1, backgroundColor: PEDIU.canvas }}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <ScrollView
@@ -294,7 +303,7 @@ export default function SellerCatalogPage() {
               {editingId ? `Editando: ${editingLabel || name}` : "Novo produto"}
             </Text>
             <Pressable accessibilityRole="button" onPress={closeComposer} style={{ alignSelf: "flex-start", minHeight: 44, justifyContent: "center" }}>
-              <Text style={{ color: "#E20D2A", fontWeight: "800" }}>{editingId ? "Cancelar edição" : "Cancelar"}</Text>
+              <Text style={{ color: PEDIU.coral, fontWeight: "800" }}>{editingId ? "Cancelar edição" : "Cancelar"}</Text>
             </Pressable>
         <Field label="NOME DO PRODUTO" value={name} onChangeText={setName} placeholder={isMarket ? catalogPlaceholder.marketName : catalogPlaceholder.productName} />
         <Field
@@ -320,14 +329,14 @@ export default function SellerCatalogPage() {
                   }}
                   style={{
                     borderWidth: 1,
-                    borderColor: selected ? PEDIU_TOKENS.primary : PEDIU_TOKENS.line,
-                    backgroundColor: selected ? PEDIU_TOKENS.primary : PEDIU_TOKENS.surface,
+                    borderColor: selected ? THEMED_TOKENS.primary : THEMED_TOKENS.line,
+                    backgroundColor: selected ? THEMED_TOKENS.primary : THEMED_TOKENS.surface,
                     borderRadius: 999,
                     paddingHorizontal: 11,
                     paddingVertical: 8,
                   }}
                 >
-                  <Text style={{ color: selected ? PEDIU_TOKENS.white : PEDIU_TOKENS.muted, fontSize: 11, fontWeight: "800" }}>
+                  <Text style={{ color: selected ? THEMED_TOKENS.primaryFg : THEMED_TOKENS.muted, fontSize: 11, fontWeight: "800" }}>
                     {suggestion}
                   </Text>
                 </Pressable>
@@ -354,13 +363,13 @@ export default function SellerCatalogPage() {
                       paddingHorizontal: 12,
                       borderRadius: 999,
                       borderWidth: 1,
-                      borderColor: on ? "#E20D2A" : "#F0E4D8",
-                      backgroundColor: on ? "#E20D2A" : "#FFFDF9",
+                      borderColor: on ? PEDIU.coral : PEDIU.line,
+                      backgroundColor: on ? PEDIU.coral : PEDIU.card,
                       alignItems: "center",
                       justifyContent: "center",
                     }}
                   >
-                    <Text style={{ color: on ? "#fff" : "#6E635A", fontWeight: "700", fontSize: 12 }}>
+                    <Text style={{ color: on ? PEDIU.onPrimary : PEDIU.muted, fontWeight: "700", fontSize: 12 }}>
                       {SALE_UNIT_LABELS[unit]}
                     </Text>
                   </Pressable>
@@ -381,14 +390,14 @@ export default function SellerCatalogPage() {
           disabled={create.isPending || update.isPending || !store.data?.id}
           onPress={saveProduct}
         />
-        {formError ? <Text style={{ color: "#E20D2A", fontSize: 12 }}>{formError}</Text> : null}
+        {formError ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>{formError}</Text> : null}
         {editingId ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => confirmArchive({ id: editingId, name: editingLabel || name })}
             style={{ minHeight: 44, justifyContent: "center" }}
           >
-            <Text style={{ color: "#E20D2A", fontWeight: "800" }}>Arquivar produto</Text>
+            <Text style={{ color: PEDIU.danger, fontWeight: "800" }}>Arquivar produto</Text>
           </Pressable>
         ) : null}
           </ScrollView>
@@ -400,7 +409,7 @@ export default function SellerCatalogPage() {
           <Text style={s.muted}>{products.data?.length ?? 0} {(products.data?.length ?? 0) === 1 ? "item" : "itens"}</Text>
         </View>
         {products.isLoading ? <Text style={s.muted}>Carregando catálogo...</Text> : null}
-        {products.isError ? <Text style={{ color: "#E20D2A", fontSize: 12 }}>{products.error.message}</Text> : null}
+        {products.isError ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>{products.error.message}</Text> : null}
         {!products.isLoading && !products.data?.length ? (
           <EmptyState
             icon="inventory-2"
@@ -423,7 +432,7 @@ export default function SellerCatalogPage() {
             right={
               <View style={{ alignItems: "flex-end", gap: 8 }}>
                 <Pressable onPress={() => availability.mutate({ productId: product.id, available: !product.available })} style={{ padding: 4 }}>
-                  <Text style={{ color: product.available ? "#0B8A5C" : "#E20D2A", fontWeight: "900", fontSize: 11 }}>
+                  <Text style={{ color: product.available ? PEDIU.green : PEDIU.danger, fontWeight: "900", fontSize: 11 }}>
                     {product.available ? "DISPONÍVEL" : "ESGOTADO"}
                   </Text>
                 </Pressable>
@@ -433,7 +442,7 @@ export default function SellerCatalogPage() {
                   onPress={() => confirmArchive(product)}
                   style={{ padding: 4 }}
                 >
-                  <Text style={{ color: "#E20D2A", fontWeight: "800", fontSize: 11 }}>ARQUIVAR</Text>
+                  <Text style={{ color: PEDIU.danger, fontWeight: "800", fontSize: 11 }}>ARQUIVAR</Text>
                 </Pressable>
               </View>
             }
@@ -447,21 +456,21 @@ export default function SellerCatalogPage() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   hero: {
-    backgroundColor: PEDIU_TOKENS.ink,
+    backgroundColor: THEMED_TOKENS.ink,
     borderRadius: 24,
     padding: 18,
     gap: 6,
   },
   heroEyebrow: {
-    color: PEDIU_TOKENS.accent,
+    color: THEMED_TOKENS.accent,
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 1.2,
   },
   heroTitle: {
-    color: PEDIU_TOKENS.white,
+    color: THEMED_TOKENS.white,
     fontSize: 22,
     fontWeight: "900",
     letterSpacing: -0.5,
@@ -471,4 +480,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
-});
+}));

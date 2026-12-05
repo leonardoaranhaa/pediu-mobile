@@ -3,7 +3,16 @@ import { Text, View } from "react-native";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import { SellerDock } from "@/components/seller-dock";
-import { Card, Field, Page, PrimaryButton, OutlineButton, Row, s } from "@/components/pediu-page";
+import {
+  Card,
+  Field,
+  Page,
+  PrimaryButton,
+  OutlineButton,
+  Row,
+  s,
+  PEDIU,
+} from "@/components/pediu-page";
 
 export default function SellerClientsPage() {
   const { user } = useAuth();
@@ -37,7 +46,7 @@ export default function SellerClientsPage() {
     <Page title="Clientes e fiado" eyebrow="RELACIONAMENTO" dock={<SellerDock active="home" />}>
       <Card>
         <Text style={s.sectionTitle}>Saldo em aberto</Text>
-        <Text style={{ color: "#FF8A3D", fontSize: 28, fontWeight: "900" }}>R$ {totalOwed.toFixed(2).replace(".", ",")}</Text>
+        <Text style={{ color: PEDIU.coral, fontSize: 28, fontWeight: "900" }}>R$ {totalOwed.toFixed(2).replace(".", ",")}</Text>
         <Text style={s.muted}>Somatório dos saldos dos clientes, calculado a partir dos lançamentos persistidos da sua loja.</Text>
       </Card>
       <Card>
@@ -57,13 +66,13 @@ export default function SellerClientsPage() {
             <Field label="TELEFONE" value={phone} onChangeText={setPhone} placeholder="(11) 99999-9999" keyboardType="phone-pad" />
             <Field label="LIMITE DE FIADO (R$)" value={creditLimit} onChangeText={setCreditLimit} placeholder="Ex.: 200,00" keyboardType="decimal-pad" />
             <PrimaryButton title={create.isPending ? "Salvando..." : "Salvar cliente"} disabled={create.isPending} onPress={createCustomer} />
-            {create.error ? <Text style={{ color: "#FF5A4F", fontSize: 12 }}>{create.error.message}</Text> : null}
+            {create.error ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>{create.error.message}</Text> : null}
           </View>
         ) : null}
       </Card>
       <Card>
         {clients.isLoading ? <Text style={s.muted}>Carregando clientes...</Text> : null}
-        {clients.isError ? <Text style={{ color: "#FF5A4F", fontSize: 12 }}>{clients.error.message}</Text> : null}
+        {clients.isError ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>{clients.error.message}</Text> : null}
         {!clients.isLoading && !clients.data?.length ? <Text style={s.muted}>Nenhum cliente cadastrado.</Text> : null}
         {clients.data?.map((customer) => {
           const selected = selectedId === customer.id;

@@ -1,6 +1,7 @@
 import { DEFAULT_IMAGE_MODEL, DEFAULT_SPEECH_MODEL, DEFAULT_TEXT_MODEL } from "../shared/ai-models";
 import {
   and,
+  asc,
   desc,
   eq,
   gt,
@@ -3153,6 +3154,8 @@ export async function listOrdersForCustomer(
       fulfillmentMode: orders.fulfillmentMode,
       createdAt: orders.createdAt,
       updatedAt: orders.updatedAt,
+      // "Pendente" alone does not say the store is waiting for the PIX.
+      pixPending: sql<boolean>`exists (select 1 from ${payments} where ${payments.orderId} = ${orders.id} and ${payments.method} = 'pix' and ${payments.status} = 'pending')`,
     })
     .from(orders)
     .innerJoin(stores, eq(stores.id, orders.storeId))
@@ -4824,7 +4827,8 @@ export async function listPendingDeliveryOffers(courierUserId: number) {
         eq(deliveryOffers.status, "pending"),
       ),
     )
-    .orderBy(desc(deliveryOffers.createdAt))
+    // The offer that expires first comes first (the app sorts the same way).
+    .orderBy(asc(deliveryOffers.expiresAt), asc(deliveryOffers.id))
     .limit(50);
 }
 

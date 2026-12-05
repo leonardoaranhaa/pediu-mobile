@@ -2,7 +2,18 @@ import { MaterialIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Linking, Modal, Text, TextInput, View } from "react-native";
+import type { inferRouterOutputs } from "@trpc/server";
+import {
+  ActivityIndicator,
+  Image,
+  Linking,
+  Modal,
+  Pressable,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { AssistantChat } from "@/components/assistant-chat";
 import { edgeModalProps } from "@/components/edge-modal";
 import { askToJoin } from "@/components/auth-prompt";
@@ -15,7 +26,21 @@ import {
   deliveryConfirmationGap,
   type CourierRequestNotice,
 } from "@/lib/courier-delivery";
+import {
+  acceptRefusalEndsOffer,
+  declineOffer,
+  dueDeclines,
+  endOffer,
+  markDeclined,
+  offerCardState,
+  restoreOffer,
+  trackOffers,
+  undoDecline,
+  visibleOffers,
+  type TrackedOffer,
+} from "@/lib/courier-offers";
 import { pickPhotoDataUrl } from "@/lib/pick-photo";
+import type { AppRouter } from "@/server/routers";
 import { trpc } from "@/lib/trpc";
 import {
   Card,
@@ -51,13 +76,209 @@ import {
 } from "@/shared/pilot-ops";
 
 type VehicleType = "bike" | "moto" | "car";
-function OfferCountdown({ expiresAt }: { expiresAt: Date | string }) {
-  const [now, setNow] = useState(() => new Date());
+type CourierOffer = inferRouterOutputs<AppRouter>["pediu"]["courier"]["offers"][number];
+
+function offerPaymentLine(offer: CourierOffer) {
+  return offer.paymentMethod === "card_credit"
+    ? "Crédito na entrega · maquininha"
+    : offer.paymentMethod === "card_debit"
+      ? "Débito na entrega · maquininha"
+      : offer.paymentMethod === "cash"
+        ? "Dinheiro na entrega"
+        : offer.paymentMethod === "pix"
+          ? "PIX"
+          : offer.storeKind === "market"
+            ? "Sacola separada · retire no mercado e entregue no endereço"
+            : (offer.message ?? "Nova corrida perto de você");
+}
+
+/**
+ * The offers, the one that expires first on top. At 0:00 "Aceitar" turns off
+ * and the card says why it is going away; "Recusar" waits a few seconds with
+ * "Desfazer" before the refusal goes out.
+ */
+function OfferList({
+  offers,
+  loading,
+  accepting,
+  onAccept,
+  onDecline,
+}: {
+  offers: CourierOffer[] | undefined;
+  loading: boolean;
+  accepting: boolean;
+  onAccept: (offerId: number) => Promise<unknown>;
+  onDecline: (offerId: number) => Promise<unknown>;
+}) {
+  const { theme } = useAppPreferences();
+  const [now, setNow] = useState(() => Date.now());
+  const [tracks, setTracks] = useState<TrackedOffer<CourierOffer>[]>(() =>
+    trackOffers([], offers, Date.now()),
+  );
+  const [acceptingId, setAcceptingId] = useState<number | null>(null);
+  const tracksRef = useRef(tracks);
+  tracksRef.current = tracks;
+  const declineRef = useRef(onDecline);
+  declineRef.current = onDecline;
+
+  // Every poll of the offers query.
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000);
+    setTracks((current) => trackOffers(current, offers, Date.now()));
+  }, [offers]);
+
+  const ticking = tracks.length > 0;
+  useEffect(() => {
+    if (!ticking) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
+  }, [ticking]);
+
+  const sendDecline = useCallback((offerId: number) => {
+    void declineRef.current(offerId).catch(() => {
+      setTracks((current) => restoreOffer(current, offerId));
+    });
   }, []);
-  return <OpsBadge tone="muted">{countdownLabel(expiresAt, now)}</OpsBadge>;
+
+  // Each second: offers at 0:00 end, refusals past their undo window go out.
+  useEffect(() => {
+    const due = dueDeclines(tracksRef.current, now);
+    setTracks((current) => {
+      const next = trackOffers(current, undefined, now);
+      return due.length ? markDeclined(next, due) : next;
+    });
+    due.forEach(sendDecline);
+  }, [now, sendDecline]);
+
+  // Leaving the tab does not cancel a refusal: it goes out right away.
+  useEffect(
+    () => () => {
+      dueDeclines(tracksRef.current, Number.POSITIVE_INFINITY).forEach((offerId) => {
+        void declineRef.current(offerId).catch(() => undefined);
+      });
+    },
+    [],
+  );
+
+  const accept = (offerId: number) => {
+    setAcceptingId(offerId);
+    void onAccept(offerId)
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : undefined;
+        if (acceptRefusalEndsOffer(message)) {
+          setTracks((current) => endOffer(current, offerId, Date.now(), message));
+        }
+      })
+      .finally(() => setAcceptingId(null));
+  };
+
+  const visible = visibleOffers(tracks, now);
+  if (loading && !visible.length) {
+    return (
+      <OpsCard>
+        <ActivityIndicator color={theme.primary} />
+      </OpsCard>
+    );
+  }
+  if (!visible.length) {
+    return (
+      <OpsCard>
+        <Text style={s.muted}>
+          Nenhuma corrida agora. Fique online, com a localização ligada, para receber ofertas perto de você.
+        </Text>
+      </OpsCard>
+    );
+  }
+  return (
+    <>
+      {visible.map((track) => {
+        const offer = track.offer;
+        const state = offerCardState(track, now);
+        if (state.kind === "declining") {
+          return (
+            <OpsCard key={offer.id}>
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ fontFamily: "Fredoka", fontSize: 18, fontWeight: "700", color: theme.ink }}
+              >
+                Oferta recusada · {offer.storeName}
+              </Text>
+              <OpsButton
+                title={`Desfazer (${state.secondsToUndo} s)`}
+                variant="outline"
+                onPress={() => setTracks((current) => undoDecline(current, offer.id))}
+              />
+            </OpsCard>
+          );
+        }
+        const earning =
+          offer.payoutAmount != null
+            ? Number(offer.payoutAmount)
+            : courierEarning(offer.deliveryFee, offer.tipAmount);
+        const ended = state.kind === "ended";
+        return (
+          <OpsCard
+            key={offer.id}
+            style={{ borderColor: ended ? theme.line : theme.primary, borderWidth: 1.5 }}
+          >
+            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12, opacity: ended ? 0.6 : 1 }}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={{ fontFamily: "Fredoka", fontSize: 23, fontWeight: "900", color: theme.ink }}>
+                  {offer.storeName}
+                </Text>
+                <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 17, color: theme.muted }}>
+                  {offer.deliveryAddress ?? "Destino informado após o aceite"}
+                </Text>
+              </View>
+              <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
+                {offer.storeKind === "market" ? <OpsBadge tone="success">MERCADO</OpsBadge> : null}
+                {offer.isFlash === 1 ? <OpsBadge tone="accent">FLASH</OpsBadge> : null}
+                <OpsBadge tone="muted">{countdownLabel(offer.expiresAt, new Date(now))}</OpsBadge>
+              </View>
+            </View>
+            <View style={{ gap: 10, opacity: ended ? 0.6 : 1 }}>
+              <Text style={{ fontFamily: "Fredoka", fontSize: 22, fontWeight: "900", color: theme.ink }}>
+                Você recebe {formatMoney(earning)}
+              </Text>
+              <OpsOrderLines
+                lines={[
+                  `Até a loja: ${formatKm(Number(offer.pickupDistanceKm))}`,
+                  `Até o cliente: ${formatKm(Number(offer.dropoffDistanceKm))}`,
+                  offerPaymentLine(offer),
+                ]}
+              />
+            </View>
+            {state.kind === "ended" ? (
+              <View
+                accessibilityLiveRegion="polite"
+                style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 54 }}
+              >
+                <MaterialIcons name="timer-off" size={22} color={theme.danger} />
+                <Text style={{ flex: 1, fontFamily: "Fredoka", fontSize: 18, fontWeight: "700", color: theme.ink }}>
+                  {state.text}
+                </Text>
+              </View>
+            ) : (
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <OpsButton
+                  title={acceptingId === offer.id ? "Aceitando..." : "Aceitar"}
+                  onPress={() => accept(offer.id)}
+                  disabled={accepting || !state.canAccept}
+                  style={{ flex: 1 }}
+                />
+                <OpsButton
+                  title="Recusar"
+                  variant="outline"
+                  onPress={() => setTracks((current) => declineOffer(current, offer.id, Date.now()))}
+                  disabled={acceptingId === offer.id}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            )}
+          </OpsCard>
+        );
+      })}
+    </>
+  );
 }
 
 const vehicleLabels: Record<VehicleType, string> = {
@@ -200,7 +421,7 @@ function PhotoButton({
       {value ? (
         <Image source={{ uri: value }} style={{ width: 72, height: 72, borderRadius: 12 }} />
       ) : null}
-      {message ? <Text style={{ color: PEDIU.coral }}>{message}</Text> : null}
+      {message ? <Text style={{ color: PEDIU.danger }}>{message}</Text> : null}
     </View>
   );
 }
@@ -243,6 +464,11 @@ export default function CourierHomePage() {
   const [offerNotice, setOfferNotice] = useState("");
   const [tab, setTab] = useState<"offers" | "ride" | "earnings" | "account">("offers");
   const [assistantOpen, setAssistantOpen] = useState(false);
+  // The ride map ignores touches until asked, so a swipe over it scrolls the screen.
+  const [mapUnlocked, setMapUnlocked] = useState(false);
+  const viewport = useWindowDimensions();
+  // A phone held sideways: slimmer header and bar so the ride stays in view.
+  const compact = viewport.width > viewport.height && viewport.height < 560;
   const watcher = useRef<Location.LocationSubscription | null>(null);
   const lastLocationAt = useRef(0);
   const locationSequence = useRef(0);
@@ -297,7 +523,8 @@ export default function CourierHomePage() {
       await profile.refetch();
     },
     onError: (error) => {
-      setOfferNotice(error.message);
+      // An expired or taken offer says so on its own card instead.
+      if (!acceptRefusalEndsOffer(error.message)) setOfferNotice(error.message);
       void offers.refetch();
     },
   });
@@ -572,7 +799,7 @@ export default function CourierHomePage() {
       {!documentsReady ? (
         <Text style={s.muted}>{missingDocumentsHint(missingDocuments)}</Text>
       ) : null}
-      {apply.error ? <Text style={{ color: PEDIU.coral }}>{apply.error.message}</Text> : null}
+      {apply.error ? <Text style={{ color: PEDIU.danger }}>{apply.error.message}</Text> : null}
       <PrimaryButton
         title={apply.isPending ? "Enviando cadastro..." : "Enviar para análise"}
         onPress={submitApplication}
@@ -754,6 +981,7 @@ export default function CourierHomePage() {
     <OpsShell
       dock={
         <OpsDock
+          compact={compact}
           items={[
             {
               label: "Ofertas",
@@ -787,14 +1015,29 @@ export default function CourierHomePage() {
         />
       }
     >
-      <OpsHeader
-        eyebrow="MOTOBOY"
-        title={user?.name ?? "Entregador"}
-        subtitle={`${vehicleLabels[approvedProfile.vehicleType] ?? "Veículo"} · corridas na cidade`}
-        status={availabilityLabel}
-        statusTone={availabilityTone}
-        statusIcon="two-wheeler"
-      />
+      {compact ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Text
+            numberOfLines={1}
+            style={{ flex: 1, fontFamily: "Fredoka", fontSize: 20, fontWeight: "900", color: theme.ink }}
+          >
+            {user?.name ?? "Entregador"} · {vehicleLabels[approvedProfile.vehicleType] ?? "Veículo"}
+          </Text>
+          <OpsBadge tone={availabilityTone === "neutral" ? "muted" : availabilityTone}>
+            {availabilityLabel}
+          </OpsBadge>
+        </View>
+      ) : (
+        <OpsHeader
+          eyebrow="MOTOBOY"
+          title={user?.name ?? "Entregador"}
+          subtitle={`${vehicleLabels[approvedProfile.vehicleType] ?? "Veículo"} · corridas na cidade`}
+          status={availabilityLabel}
+          statusTone={availabilityTone}
+          statusIcon="two-wheeler"
+        />
+      )}
+      <View style={compact ? { flexDirection: "row", gap: 10 } : { gap: 12 }}>
       <OpsButton
         title={
           approvedProfile.availability === "available"
@@ -811,9 +1054,17 @@ export default function CourierHomePage() {
           if (approvedProfile.availability === "busy") return;
           goOnline();
         }}
+        style={compact ? { flex: 1 } : undefined}
       />
+      <OpsButton
+        title="Fale com o Pediu"
+        variant="outline"
+        onPress={() => setAssistantOpen(true)}
+        style={compact ? { flex: 1 } : undefined}
+      />
+      </View>
       {locationError ? (
-        <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{locationError}</Text>
+        <Text style={{ color: PEDIU.danger, fontFamily: "Fredoka", fontWeight: "400" }}>{locationError}</Text>
       ) : null}
       {locationDenied ? (
         <OpsButton
@@ -822,11 +1073,12 @@ export default function CourierHomePage() {
           onPress={() => void Linking.openSettings()}
         />
       ) : null}
-      <OpsButton title="Fale com o Pediu" variant="outline" onPress={() => setAssistantOpen(true)} />
-      <View style={{ flexDirection: "row", gap: 12 }}>
-        <OpsMetric value={offers.data?.length ?? 0} label="no radar" dark />
-        <OpsMetric value={formatMoney(earned)} label="no total" />
-      </View>
+      {!compact || tab === "offers" ? (
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          <OpsMetric value={offers.data?.length ?? 0} label="no radar" dark />
+          <OpsMetric value={formatMoney(earned)} label="no total" />
+        </View>
+      ) : null}
       {tab === "offers" ? (
       <>
       <OpsSectionTitle title="Ofertas" count={offers.data?.length ?? 0} />
@@ -835,80 +1087,15 @@ export default function CourierHomePage() {
           {offerNotice}
         </Text>
       ) : null}
-      {offers.isLoading ? (
-        <OpsCard>
-          <ActivityIndicator color={PEDIU.coral} />
-        </OpsCard>
-      ) : null}
-      {offers.data?.map((offer) => {
-        const earning =
-          offer.payoutAmount != null
-            ? Number(offer.payoutAmount)
-            : courierEarning(offer.deliveryFee, offer.tipAmount);
-        return (
-          <OpsCard key={offer.id} style={{ borderColor: "#E20D2A", borderWidth: 1.5 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text style={{ fontFamily: "Fredoka", fontSize: 23, fontWeight: "900", color: "#111111" }}>
-                  {offer.storeName}
-                </Text>
-                <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 17, color: "#5F6368" }}>
-                  {offer.deliveryAddress ?? "Destino informado após o aceite"}
-                </Text>
-              </View>
-              <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-                {offer.storeKind === "market" ? <OpsBadge tone="success">MERCADO</OpsBadge> : null}
-                {offer.isFlash === 1 ? <OpsBadge tone="accent">FLASH</OpsBadge> : null}
-                <OfferCountdown expiresAt={offer.expiresAt} />
-              </View>
-            </View>
-            <Text style={{ fontFamily: "Fredoka", fontSize: 22, fontWeight: "900", color: "#111111" }}>
-              Você recebe {formatMoney(earning)}
-            </Text>
-            <OpsOrderLines
-              lines={[
-                `Até a loja: ${formatKm(Number(offer.pickupDistanceKm))}`,
-                `Até o cliente: ${formatKm(Number(offer.dropoffDistanceKm))}`,
-                offer.paymentMethod === "card_credit"
-                  ? "Crédito na entrega · maquininha"
-                  : offer.paymentMethod === "card_debit"
-                    ? "Débito na entrega · maquininha"
-                    : offer.paymentMethod === "cash"
-                      ? "Dinheiro na entrega"
-                      : offer.paymentMethod === "pix"
-                        ? "PIX"
-                        : offer.storeKind === "market"
-                          ? "Sacola separada · retire no mercado e entregue no endereço"
-                          : (offer.message ?? "Nova corrida perto de você"),
-              ]}
-            />
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <OpsButton
-                title={accept.isPending ? "Aceitando..." : "Aceitar"}
-                onPress={() => accept.mutate({ offerId: offer.id })}
-                disabled={accept.isPending || reject.isPending}
-                style={{ flex: 1 }}
-              />
-              <OpsButton
-                title="Recusar"
-                variant="outline"
-                onPress={() => reject.mutate({ offerId: offer.id })}
-                disabled={accept.isPending || reject.isPending}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </OpsCard>
-        );
-      })}
-      {!offers.isLoading && !offers.data?.length ? (
-        <OpsCard>
-          <Text style={s.muted}>
-            Nenhuma corrida agora. Fique online, com a localização ligada, para receber ofertas perto de você.
-          </Text>
-        </OpsCard>
-      ) : null}
+      <OfferList
+        offers={offers.data}
+        loading={offers.isLoading}
+        accepting={accept.isPending}
+        onAccept={(offerId) => accept.mutateAsync({ offerId })}
+        onDecline={(offerId) => reject.mutateAsync({ offerId })}
+      />
       {offers.isError ? (
-        <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{offers.error.message}</Text>
+        <Text style={{ color: PEDIU.danger, fontFamily: "Fredoka", fontWeight: "400" }}>{offers.error.message}</Text>
       ) : null}
       </>
       ) : null}
@@ -956,21 +1143,64 @@ export default function CourierHomePage() {
       {current ? (
         <OpsCard>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
-            <Text style={{ fontFamily: "Fredoka", fontSize: 22, fontWeight: "900", color: "#111111" }}>
+            <Text style={{ fontFamily: "Fredoka", fontSize: 22, fontWeight: "900", color: PEDIU.ink }}>
               {current.store.name}
             </Text>
             {current.order.isFlash === 1 ? <OpsBadge tone="primary">FLASH</OpsBadge> : null}
           </View>
-          <RouteMap
-            markers={[
-              ...(storePoint
-                ? [{ ...storePoint, label: current.store.name, color: "#E20D2A" }]
-                : []),
-              ...(destinationPoint
-                ? [{ ...destinationPoint, label: "Entrega", color: "#0E7A45" }]
-                : []),
-            ]}
-          />
+          <View>
+            <RouteMap
+              interactive={mapUnlocked}
+              height={compact ? 160 : 240}
+              markers={[
+                ...(storePoint
+                  ? [{ ...storePoint, label: current.store.name, color: theme.primary }]
+                  : []),
+                ...(destinationPoint
+                  ? [{ ...destinationPoint, label: "Entrega", color: theme.success }]
+                  : []),
+              ]}
+            />
+            {storePoint || destinationPoint ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={mapUnlocked ? "Travar o mapa e voltar a rolar a tela" : "Mover o mapa"}
+                accessibilityState={{ selected: mapUnlocked }}
+                hitSlop={6}
+                onPress={() => setMapUnlocked((value) => !value)}
+                style={{
+                  position: "absolute",
+                  top: 8,
+                  right: 8,
+                  minHeight: 44,
+                  paddingHorizontal: 14,
+                  borderRadius: 999,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  borderWidth: 1,
+                  borderColor: mapUnlocked ? theme.primary : theme.line,
+                  backgroundColor: mapUnlocked ? theme.primary : theme.card,
+                }}
+              >
+                <MaterialIcons
+                  name={mapUnlocked ? "lock" : "open-with"}
+                  size={18}
+                  color={mapUnlocked ? theme.onPrimary : theme.ink}
+                />
+                <Text
+                  style={{
+                    fontFamily: "Fredoka",
+                    fontWeight: "700",
+                    fontSize: 15,
+                    color: mapUnlocked ? theme.onPrimary : theme.ink,
+                  }}
+                >
+                  {mapUnlocked ? "Travar mapa" : "Mover mapa"}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
           <OpsOrderLines
             lines={[
               `Retirada: ${current.store.address ?? "Endereço da loja"}`,
@@ -1116,7 +1346,7 @@ export default function CourierHomePage() {
           {tracking ? (
             <OpsButton title="Posição compartilhada nesta entrega" variant="accent" onPress={stopTracking} />
           ) : null}
-          {locationError ? <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{locationError}</Text> : null}
+          {locationError ? <Text style={{ color: PEDIU.danger, fontFamily: "Fredoka", fontWeight: "400" }}>{locationError}</Text> : null}
           <RequestNotice notice={locationNotice} />
         </OpsCard>
       ) : (
@@ -1131,14 +1361,14 @@ export default function CourierHomePage() {
         <>
           <OpsSectionTitle title="Ganhos" count={earnings.data?.length ?? 0} />
           <OpsCard>
-            <Text style={{ fontFamily: "Fredoka", fontSize: 28, fontWeight: "900", color: "#111111" }}>
+            <Text style={{ fontFamily: "Fredoka", fontSize: 28, fontWeight: "900", color: PEDIU.ink }}>
               {formatMoney(earnedToday)}
             </Text>
             <Text style={s.muted}>Entregas concluídas hoje. No total, {formatMoney(earned)}.</Text>
           </OpsCard>
           {(earnings.data ?? []).map((row) => (
             <OpsCard key={row.id}>
-              <Text style={{ fontFamily: "Fredoka", fontSize: 20, fontWeight: "900", color: "#111111" }}>
+              <Text style={{ fontFamily: "Fredoka", fontSize: 20, fontWeight: "900", color: PEDIU.ink }}>
                 {formatMoney(row.amount)}
               </Text>
               <Text style={s.muted}>
@@ -1180,11 +1410,11 @@ export default function CourierHomePage() {
       ) : null}
       <Modal visible={explainLocation} transparent animationType="fade" onRequestClose={() => setExplainLocation(false)} {...edgeModalProps}>
         <View style={{ flex: 1, backgroundColor: "rgba(17,17,17,0.45)", justifyContent: "flex-end" }}>
-          <View style={{ backgroundColor: "#FFF4E8", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, gap: 12 }}>
-            <Text style={{ fontFamily: "Fredoka", fontSize: 24, fontWeight: "900", color: "#111111" }}>
+          <View style={{ backgroundColor: PEDIU.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, gap: 12 }}>
+            <Text style={{ fontFamily: "Fredoka", fontSize: 24, fontWeight: "900", color: PEDIU.ink }}>
               Para ficar online
             </Text>
-            <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 16, lineHeight: 22, color: "#3A2A22" }}>
+            <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 16, lineHeight: 22, color: PEDIU.ink }}>
               O Pediu usa sua localização só para mostrar corridas perto de você. O celular vai pedir essa permissão agora.
             </Text>
             <OpsButton title="Continuar" onPress={() => void confirmGoOnline()} />

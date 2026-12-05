@@ -6,10 +6,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import * as Auth from "@/lib/_core/auth";
+import type { AppearanceMode } from "@/lib/appearance-mode";
+import { trpc } from "@/lib/trpc";
 import { mascotReactionForPath } from "@/lib/mascot-scenes";
 import { useThemeContext } from "@/lib/theme-provider";
 import {
@@ -18,6 +21,7 @@ import {
   isAppThemeId,
   normalizeCustomization,
   themeForMode,
+  themeOnSignIn,
   type AppCustomization,
   type AppColorScheme,
   type AppMascotStyle,
@@ -61,6 +65,9 @@ type AppPreferencesValue = {
   theme: AppTheme;
   colorScheme: AppColorScheme;
   setColorScheme: (scheme: AppColorScheme) => void;
+  /** "system" follows the phone's light/dark setting. */
+  appearanceMode: AppearanceMode;
+  setAppearanceMode: (mode: AppearanceMode) => void;
   setTheme: (themeId: AppThemeId) => void;
   setThemeForUser: (userId: number, themeId: AppThemeId) => void;
   customization: AppCustomization;
@@ -74,7 +81,13 @@ type AppPreferencesValue = {
 const AppPreferencesContext = createContext<AppPreferencesValue | null>(null);
 
 export function AppPreferencesProvider({ children }: { children: ReactNode }) {
-  const { colorScheme, setColorScheme } = useThemeContext();
+  const { colorScheme, setColorScheme, appearanceMode, setAppearanceMode } =
+    useThemeContext();
+  // useUtils() is a new object each render; keep the latest without
+  // re-subscribing to the signed-in user on every render.
+  const utils = trpc.useUtils();
+  const utilsRef = useRef(utils);
+  utilsRef.current = utils;
   const [themeId, setThemeId] = useState<AppThemeId>("classic");
   const [customization, setCustomization] = useState<AppCustomization>(
     DEFAULT_CUSTOMIZATION,
@@ -137,13 +150,15 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
 
   const resetCustomization = useCallback(() => {
     setCustomization(DEFAULT_CUSTOMIZATION);
+    // "Restaurar" also goes back to following the phone's light/dark setting.
+    setAppearanceMode("system");
     void Auth.getUserInfo().then((user) =>
       AsyncStorage.setItem(
         customizationStorageKeyForUser(user?.id),
         JSON.stringify(DEFAULT_CUSTOMIZATION),
       ),
     );
-  }, []);
+  }, [setAppearanceMode]);
 
   const setMascotMoment = useCallback((reaction: MascotMomentReaction) => {
     setMascotMomentState({ reaction, key: Date.now() });
@@ -158,14 +173,43 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      if (isAppThemeId(user.themePreference)) {
-        setThemeForUser(user.id, user.themePreference);
-        return;
-      }
-
-      void AsyncStorage.getItem(storageKeyForUser(user.id)).then((stored) => {
-        if (isAppThemeId(stored)) setThemeId(stored);
-      });
+      const userId = user.id;
+      void Promise.all([
+        AsyncStorage.getItem(STORAGE_KEY),
+        AsyncStorage.getItem(storageKeyForUser(userId)),
+      ])
+        .then(([visitor, remembered]) => {
+          const decision = themeOnSignIn({
+            account: user.themePreference,
+            visitor,
+            rememberedForAccount: remembered,
+          });
+          const nextTheme = decision.themeId;
+          if (!nextTheme) return;
+          if (!decision.saveToAccount) {
+            setThemeForUser(userId, nextTheme);
+            return;
+          }
+          // Carry the visitor's palette into the new (or still default)
+          // account. It is remembered for the account only once the server
+          // has it, so a failed save is retried on the next sign-in.
+          setThemeId(nextTheme);
+          const current = utilsRef.current;
+          void current.client.pediu.account.profile.theme.update
+            .mutate({ themeId: nextTheme })
+            .then(() => {
+              void AsyncStorage.setItem(storageKeyForUser(userId), nextTheme);
+              current.pediu.account.profile.mine.setData(undefined, (old) =>
+                old ? { ...old, themePreference: nextTheme } : old,
+              );
+              void Auth.getUserInfo().then((cached) => {
+                if (cached?.id === userId)
+                  void Auth.setUserInfo({ ...cached, themePreference: nextTheme });
+              });
+            })
+            .catch(() => undefined);
+        })
+        .catch(() => undefined);
     },
     [setThemeForUser],
   );
@@ -211,6 +255,8 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
       ),
       colorScheme,
       setColorScheme,
+      appearanceMode,
+      setAppearanceMode,
       setTheme,
       setThemeForUser,
       customization,
@@ -221,12 +267,14 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
       ready,
     }),
     [
+      appearanceMode,
       colorScheme,
       customization,
       mascotMoment,
       ready,
       resetCustomization,
       setMascotMoment,
+      setAppearanceMode,
       setColorScheme,
       setTheme,
       setThemeForUser,

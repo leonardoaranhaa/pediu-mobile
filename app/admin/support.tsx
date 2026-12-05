@@ -45,10 +45,10 @@ export default function AdminSupportPage() {
       <Text style={s.body}>{selected.body}</Text>
       <Text style={s.label}>STATUS</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{statuses.map((value) => <Pressable key={value} onPress={() => status.mutate({ ticketId: selected.id, status: value })} style={{ borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: selected.status === value ? PEDIU.coral : PEDIU.canvas }}><Text style={{ color: selected.status === value ? PEDIU.white : PEDIU.ink, fontWeight: "900", fontSize: 11 }}>{labels[value]}</Text></Pressable>)}</View>
-      {status.error ? <Text style={{ color: PEDIU.coral }}>{status.error.message}</Text> : null}
+      {status.error ? <Text style={{ color: PEDIU.danger }}>{status.error.message}</Text> : null}
       {messages.data?.map((item) => <View key={item.id} style={{ gap: 3, alignSelf: item.role === "admin" ? "flex-end" : "flex-start", maxWidth: "92%", backgroundColor: item.role === "admin" ? PEDIU.coralSoft : PEDIU.canvas, borderRadius: 14, padding: 11 }}><Text style={{ color: PEDIU.ink, fontWeight: "900", fontSize: 11 }}>{item.role === "admin" ? "Você" : "Cliente"}</Text><Text style={s.body}>{item.body}</Text><Text style={s.muted}>{new Date(item.createdAt).toLocaleString()}</Text></View>)}
       <Field label="RESPOSTA" value={body} onChangeText={setBody} placeholder="Responder ao cliente" multiline />
-      {send.error ? <Text style={{ color: PEDIU.coral }}>{send.error.message}</Text> : null}
+      {send.error ? <Text style={{ color: PEDIU.danger }}>{send.error.message}</Text> : null}
       <PrimaryButton title={send.isPending ? "Enviando..." : "Enviar resposta"} onPress={() => void sendMessage()} disabled={send.isPending || body.trim().length < 1} />
     </Card> : null}
   </Page>;

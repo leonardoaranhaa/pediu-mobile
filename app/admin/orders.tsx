@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Page, PEDIU, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { trpc } from "@/lib/trpc";
 import { useRouter } from "expo-router";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 const STATUS_FILTERS = [
   { label: "Todos", value: undefined },
@@ -62,7 +63,7 @@ export default function AdminOrdersPage() {
         </View>
       </Card>
       {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-      {query.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>Falha ao carregar pedidos.</Text> : null}
+      {query.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>Falha ao carregar pedidos.</Text> : null}
       {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
         <EmptyState icon="receipt-long" title="Nenhum pedido neste filtro" body="Ajuste o filtro ou aguarde novos pedidos." />
       ) : null}
@@ -78,20 +79,20 @@ export default function AdminOrdersPage() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     height: 34,
     paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: PEDIU_TOKENS.line,
-    backgroundColor: PEDIU_TOKENS.surface,
+    borderColor: THEMED_TOKENS.line,
+    backgroundColor: THEMED_TOKENS.surface,
     alignItems: "center",
     justifyContent: "center",
   },
-  chipOn: { backgroundColor: PEDIU_TOKENS.ink, borderColor: PEDIU_TOKENS.ink },
-  chipFlash: { backgroundColor: PEDIU_TOKENS.primary, borderColor: PEDIU_TOKENS.primary },
-  chipText: { color: PEDIU_TOKENS.muted, fontSize: 12, fontWeight: "700" },
-  chipTextOn: { color: PEDIU_TOKENS.white },
-});
+  chipOn: { backgroundColor: THEMED_TOKENS.ink, borderColor: THEMED_TOKENS.ink },
+  chipFlash: { backgroundColor: THEMED_TOKENS.primary, borderColor: THEMED_TOKENS.primary },
+  chipText: { color: THEMED_TOKENS.muted, fontSize: 12, fontWeight: "700" },
+  chipTextOn: { color: THEMED_TOKENS.white },
+}));

@@ -1,15 +1,16 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Page, PEDIU, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { trpc } from "@/lib/trpc";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 function Metric({ label, value, tone = "ink" }: { label: string; value: number | string; tone?: "ink" | "primary" | "accent" }) {
-  const bg = tone === "primary" ? PEDIU_TOKENS.primarySoft : tone === "accent" ? "#FFF3C4" : PEDIU_TOKENS.surface;
-  const fg = tone === "primary" ? PEDIU_TOKENS.primary : tone === "accent" ? PEDIU_TOKENS.accentFg : PEDIU_TOKENS.ink;
+  const bg = tone === "primary" ? THEMED_TOKENS.primarySoft : tone === "accent" ? "#FFF3C4" : THEMED_TOKENS.surface;
+  const fg = tone === "primary" ? THEMED_TOKENS.primary : tone === "accent" ? THEMED_TOKENS.accentFg : THEMED_TOKENS.ink;
   return (
     <View style={[styles.metric, { backgroundColor: bg }]}>
       <Text style={[styles.metricValue, { color: fg }]}>{value}</Text>
@@ -47,7 +48,7 @@ export default function AdminDashboard() {
   return (
       <Page title="Console de operação" eyebrow="PEDIU · OPERAÇÃO" back={false}>
       <View style={styles.hero}>
-        <MaterialIcons name="dashboard" size={22} color={PEDIU_TOKENS.accent} />
+        <MaterialIcons name="dashboard" size={22} color={THEMED_TOKENS.accent} />
         <Text style={styles.heroTitle}>Console operacional</Text>
         <Text style={styles.heroBody}>
           Acompanhe filas, lojas, pagamentos e suporte em um único painel de operação.
@@ -108,14 +109,14 @@ export default function AdminDashboard() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   hero: {
-    backgroundColor: PEDIU_TOKENS.ink,
+    backgroundColor: THEMED_TOKENS.ink,
     borderRadius: 24,
     padding: 18,
     gap: 8,
   },
-  heroTitle: { color: PEDIU_TOKENS.white, fontSize: 22, fontWeight: "900", letterSpacing: -0.5 },
+  heroTitle: { color: THEMED_TOKENS.white, fontSize: 22, fontWeight: "900", letterSpacing: -0.5 },
   heroBody: { color: "rgba(255,244,232,0.72)", fontSize: 12, lineHeight: 18 },
   metrics: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   metric: {
@@ -123,18 +124,18 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
-    borderColor: PEDIU_TOKENS.line,
+    borderColor: THEMED_TOKENS.line,
     gap: 4,
   },
   metricValue: { fontSize: 26, fontWeight: "900", letterSpacing: -0.8 },
-  metricLabel: { color: PEDIU_TOKENS.muted, fontSize: 11, fontWeight: "700" },
+  metricLabel: { color: THEMED_TOKENS.muted, fontSize: 11, fontWeight: "700" },
   linkChip: {
     alignSelf: "flex-start",
     marginTop: 8,
-    backgroundColor: PEDIU_TOKENS.primarySoft,
+    backgroundColor: THEMED_TOKENS.primarySoft,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  linkChipText: { color: PEDIU_TOKENS.primary, fontWeight: "800", fontSize: 12 },
-});
+  linkChipText: { color: THEMED_TOKENS.primary, fontWeight: "800", fontSize: 12 },
+}));

@@ -3,15 +3,15 @@ import { router } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { ProductCard } from "@/components/pediu/product-card";
 import { Page, PEDIU } from "@/components/pediu-page";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { trpc } from "@/lib/trpc";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 export default function FlashScreen() {
   const marketplaceQuery = trpc.pediu.marketplace.search.useQuery(
@@ -42,14 +42,14 @@ export default function FlashScreen() {
           <MaterialIcons
             name="workspace-premium"
             size={16}
-            color={PEDIU_TOKENS.accentFg}
+            color={THEMED_TOKENS.accentFg}
           />
           <Text style={styles.clubChipText}>Club</Text>
         </Pressable>
       }
     >
       <View style={styles.hero}>
-        <MaterialIcons name="bolt" size={22} color={PEDIU_TOKENS.accent} />
+        <MaterialIcons name="bolt" size={22} color={THEMED_TOKENS.accent} />
         <Text style={styles.heroTitle}>Pedidos que pulam a fila</Text>
         <Text style={styles.heroBody}>
           Lojas que entregam mais rápido. O prazo e a taxa aparecem antes de você confirmar.
@@ -87,15 +87,15 @@ export default function FlashScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   hero: {
-    backgroundColor: PEDIU_TOKENS.ink,
+    backgroundColor: THEMED_TOKENS.ink,
     borderRadius: 24,
     padding: 18,
     gap: 8,
   },
   heroTitle: {
-    color: PEDIU_TOKENS.white,
+    color: THEMED_TOKENS.white,
     fontSize: 20,
     fontWeight: "800",
     letterSpacing: -0.4,
@@ -105,14 +105,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: PEDIU_TOKENS.accent,
+    backgroundColor: THEMED_TOKENS.accent,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 7,
   },
   clubChipText: {
-    color: PEDIU_TOKENS.accentFg,
+    color: THEMED_TOKENS.accentFg,
     fontSize: 11,
     fontWeight: "800",
   },
-});
+}));
