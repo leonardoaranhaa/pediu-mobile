@@ -121,7 +121,7 @@ export default function RegisterScreen() {
               Para {role === "customer" ? "criar a conta" : "continuar"}, marque que você leu e aceita os Termos de uso e a Política de privacidade.
             </Text>
           ) : null}
-          {signup.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{messageOf(signup.error)}</Text> : null}
+          {signup.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{messageOf(signup.error)}</Text> : null}
           <PrimaryButton
             title={signup.isPending ? "Criando..." : role === "customer" ? "Criar conta" : "Continuar"}
             disabled={signup.isPending || !accountReady || !acceptedLegal}
@@ -171,8 +171,8 @@ export default function RegisterScreen() {
           <OutlineButton title={vehiclePhoto ? "Veículo adicionado" : "Foto do veículo"} onPress={() => void pickPhotoDataUrl().then((data) => data && setVehiclePhoto(data)).catch((error: unknown) => setMapMessage(error instanceof Error ? error.message : "Não foi possível usar essa foto."))} />
           <OutlineButton title={selfiePhoto ? "Sua foto adicionada" : "Sua foto"} onPress={() => void pickPhotoDataUrl().then((data) => data && setSelfiePhoto(data)).catch((error: unknown) => setMapMessage(error instanceof Error ? error.message : "Não foi possível usar essa foto."))} />
           {documentPhoto ? <Image source={{ uri: documentPhoto }} style={{ width: 72, height: 72, borderRadius: 12 }} /> : null}
-          {applyCourier.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{messageOf(applyCourier.error)}</Text> : null}
-          {mapMessage ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{mapMessage}</Text> : null}
+          {applyCourier.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{messageOf(applyCourier.error)}</Text> : null}
+          {mapMessage ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{mapMessage}</Text> : null}
           <PrimaryButton
             title={applyCourier.isPending ? "Enviando..." : "Enviar para análise"}
             disabled={applyCourier.isPending || !documentNumber.trim() || !documentPhoto || !vehiclePhoto || !selfiePhoto || !courierPix.trim() || !workArea.trim() || !workHours.trim() || (vehicleType !== "bike" && !vehiclePlate.trim())}

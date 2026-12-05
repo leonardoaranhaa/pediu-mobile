@@ -176,7 +176,7 @@ export default function ProductDetailPage() {
               accent: PEDIU.coral,
               accentSoft: PEDIU.coralSoft,
               line: PEDIU.line,
-              surface: PEDIU.white,
+              surface: PEDIU.card,
               ink: PEDIU.ink,
               muted: PEDIU.muted,
             }}

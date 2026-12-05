@@ -1,11 +1,13 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import type { Ref } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PediuPressable } from "@/components/pediu-motion";
 import { useAppPreferences } from "@/lib/app-preferences";
-import { cardElevation, PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { cardElevation } from "@/lib/pediu-tokens";
 import { bottomSafeInset } from "@/lib/screen-space";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 export type CustomerDockItem = {
   id: string;
@@ -63,7 +65,7 @@ export function CustomerDock({ items }: { items: CustomerDockItem[] }) {
 
 const BAR_HEIGHT = 78;
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   backdrop: { position: "absolute", left: 0, right: 0, bottom: 0 },
   bar: {
     position: "absolute",
@@ -79,5 +81,5 @@ const styles = StyleSheet.create({
   },
   item: { alignItems: "center", justifyContent: "center", gap: 3, minWidth: 64, height: 56, borderRadius: 20 },
   pill: { width: 52, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
-  label: { fontFamily: PEDIU_TOKENS.fontBody, fontSize: 11 },
-});
+  label: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 11 },
+}));

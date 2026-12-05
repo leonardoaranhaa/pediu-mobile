@@ -318,8 +318,8 @@ export function StoreSignupForm({
           <Field label="CNAE" value={fields.cnae} onChangeText={(value) => update("cnae", value)} />
         </>
       ) : null}
-      {message ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{message}</Text> : null}
-      {createStore.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{createStore.error.message}</Text> : null}
+      {message ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{message}</Text> : null}
+      {createStore.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{createStore.error.message}</Text> : null}
       <View style={{ flexDirection: "row", gap: 8 }}>
         {index > 0 ? <OutlineButton title="Voltar" onPress={() => setStep(STORE_SIGNUP_STEPS[index - 1])} /> : null}
         {step !== "fiscal" ? <PrimaryButton title={step === "photo" ? "Pular ou continuar" : "Continuar"} onPress={next} /> : (

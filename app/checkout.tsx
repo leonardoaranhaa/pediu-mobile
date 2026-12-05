@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
-import { BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
+import { BackHandler, Pressable, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   Card,
@@ -18,6 +18,7 @@ import { confirmAction } from "@/lib/confirm";
 import { friendlyUserMessage } from "@/lib/user-message";
 import { useCart } from "@/providers/cart-provider";
 import { trpc } from "@/lib/trpc";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 type PaymentMethod = "pix" | "cash" | "card_credit" | "card_debit";
 type Fulfillment = "standard" | "flash";
@@ -335,7 +336,7 @@ export default function CheckoutScreen() {
                   <Text style={s.muted}>
                     {item.quantity} × {item.name}
                   </Text>
-                  <Text style={value}>{money(item.lineTotal)}</Text>
+                  <Text style={valueStyles.value}>{money(item.lineTotal)}</Text>
                 </View>
               ))}
             </View>
@@ -350,7 +351,7 @@ export default function CheckoutScreen() {
             >
               <View style={row}>
                 <Text style={s.muted}>Subtotal</Text>
-                <Text style={value}>{money(quote.data.subtotal)}</Text>
+                <Text style={valueStyles.value}>{money(quote.data.subtotal)}</Text>
               </View>
               <View style={row}>
                 <Text style={s.muted}>
@@ -358,7 +359,7 @@ export default function CheckoutScreen() {
                     ? "Retirada"
                     : "Entrega"}
                 </Text>
-                <Text style={value}>{money(quote.data.deliveryFee)}</Text>
+                <Text style={valueStyles.value}>{money(quote.data.deliveryFee)}</Text>
               </View>
               {Number(quote.data.discount) > 0 ? (
                 <View style={row}>
@@ -465,7 +466,7 @@ export default function CheckoutScreen() {
                 borderColor:
                   fulfillmentMode === mode ? PEDIU.coral : PEDIU.line,
                 backgroundColor:
-                  fulfillmentMode === mode ? PEDIU.coralSoft : PEDIU.white,
+                  fulfillmentMode === mode ? PEDIU.coralSoft : PEDIU.card,
                 borderRadius: 14,
                 paddingHorizontal: 8,
               }}
@@ -494,7 +495,7 @@ export default function CheckoutScreen() {
             { backgroundColor: PEDIU.peach, borderColor: PEDIU.line },
           ]}
         >
-          <View style={[checkoutStyles.infoIcon, { backgroundColor: PEDIU.white }]}>
+          <View style={[checkoutStyles.infoIcon, { backgroundColor: PEDIU.card }]}>
             <MaterialIcons name={deliverySummary.icon} size={21} color={PEDIU.coral} />
           </View>
           <View style={checkoutStyles.infoBody}>
@@ -510,10 +511,10 @@ export default function CheckoutScreen() {
         <View
           style={[
             checkoutStyles.infoPanel,
-            { backgroundColor: PEDIU.coralSoft, borderColor: "#F6C5C5" },
+            { backgroundColor: PEDIU.coralSoft, borderColor: PEDIU.line },
           ]}
         >
-          <View style={[checkoutStyles.infoIcon, { backgroundColor: PEDIU.white }]}>
+          <View style={[checkoutStyles.infoIcon, { backgroundColor: PEDIU.card }]}>
             <MaterialIcons name="event-busy" size={21} color={PEDIU.coral} />
           </View>
           <View style={checkoutStyles.infoBody}>
@@ -556,7 +557,7 @@ export default function CheckoutScreen() {
                     justifyContent: "center",
                     borderWidth: 1,
                     borderColor: selected ? PEDIU.coral : PEDIU.line,
-                    backgroundColor: selected ? PEDIU.coralSoft : PEDIU.white,
+                    backgroundColor: selected ? PEDIU.coralSoft : PEDIU.card,
                     borderRadius: 14,
                     opacity: disabled ? 0.45 : 1,
                   }}
@@ -602,7 +603,7 @@ export default function CheckoutScreen() {
                   borderWidth: 1,
                   borderColor: tipAmount === value ? PEDIU.coral : PEDIU.line,
                   backgroundColor:
-                    tipAmount === value ? PEDIU.coralSoft : PEDIU.white,
+                    tipAmount === value ? PEDIU.coralSoft : PEDIU.card,
                   borderRadius: 12,
                 }}
               >
@@ -645,7 +646,7 @@ export default function CheckoutScreen() {
                       borderColor:
                         addressId === saved.id ? PEDIU.coral : PEDIU.line,
                       backgroundColor:
-                        addressId === saved.id ? PEDIU.coralSoft : PEDIU.white,
+                        addressId === saved.id ? PEDIU.coralSoft : PEDIU.card,
                       borderRadius: 14,
                       padding: 12,
                       gap: 3,
@@ -725,7 +726,7 @@ export default function CheckoutScreen() {
                 borderColor:
                   paymentMethod === method ? PEDIU.coral : PEDIU.line,
                 backgroundColor:
-                  paymentMethod === method ? PEDIU.coralSoft : PEDIU.white,
+                  paymentMethod === method ? PEDIU.coralSoft : PEDIU.card,
                 borderRadius: 14,
                 paddingHorizontal: 8,
               }}
@@ -760,7 +761,7 @@ export default function CheckoutScreen() {
             keyboardType="decimal-pad"
           />
         ) : null}
-        {changeError ? <Text style={{ color: PEDIU.coral, fontSize: 12 }}>{changeError}</Text> : null}
+        {changeError ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>{changeError}</Text> : null}
       </Card>
       <Card>
         <Text style={s.sectionTitle}>Confirmação</Text>
@@ -803,8 +804,8 @@ const row = {
   flexDirection: "row" as const,
   justifyContent: "space-between" as const,
 };
-const value = { color: PEDIU.ink, fontWeight: "800" as const };
-const checkoutStyles = StyleSheet.create({
+const valueStyles = themedStyleSheet(() => ({ value: { color: PEDIU.ink, fontWeight: "800" as const } }));
+const checkoutStyles = themedStyleSheet(() => ({
   infoPanel: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -825,4 +826,4 @@ const checkoutStyles = StyleSheet.create({
   policyRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   policyDot: { width: 7, height: 7, borderRadius: 4, marginTop: 6 },
   policyTitle: { color: PEDIU.ink, fontSize: 12, fontWeight: "900" },
-});
+}));

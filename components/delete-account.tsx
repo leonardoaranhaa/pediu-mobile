@@ -33,7 +33,7 @@ export function DeleteAccount() {
 
   if (!open) {
     return (
-      <Text onPress={() => setOpen(true)} style={{ color: "#6E635A", fontWeight: "700", textAlign: "center", paddingVertical: 8 }}>
+      <Text onPress={() => setOpen(true)} style={{ color: PEDIU.muted, fontWeight: "700", textAlign: "center", paddingVertical: 8 }}>
         Excluir minha conta
       </Text>
     );
@@ -53,7 +53,7 @@ export function DeleteAccount() {
         autoCapitalize="none"
       />
       {closeAccount.error ? (
-        <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>
+        <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>
           {userFacingError(closeAccount.error)}
         </Text>
       ) : null}

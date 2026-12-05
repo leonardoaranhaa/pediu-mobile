@@ -9,6 +9,7 @@ import {
   PrimaryButton,
   s,
 } from "@/components/pediu-page";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 import { askToJoin } from "@/components/auth-prompt";
 import { useAuth } from "@/hooks/use-auth";
 import { cartLineKey, cartOptionsLabel } from "@/lib/cart";
@@ -65,7 +66,7 @@ export default function CartPage() {
     <Page title="Sua sacola" eyebrow="PEDIDO" back>
       {error ? (
         <Card>
-          <Text style={{ color: PEDIU.coral, fontWeight: "800" }}>{error}</Text>
+          <Text style={{ color: PEDIU.danger, fontWeight: "800" }}>{error}</Text>
         </Card>
       ) : null}
       {!items.length ? (
@@ -214,11 +215,11 @@ export default function CartPage() {
           <View style={{ gap: 8 }}>
             <View style={row}>
               <Text style={s.muted}>Subtotal</Text>
-              <Text style={value}>{money(subtotal)}</Text>
+              <Text style={styles.value}>{money(subtotal)}</Text>
             </View>
             <View style={row}>
               <Text style={s.muted}>Entrega</Text>
-              <Text style={value}>{money(deliveryFee)}</Text>
+              <Text style={styles.value}>{money(deliveryFee)}</Text>
             </View>
             <View style={[row, { marginTop: 5 }]}>
               <Text style={{ color: PEDIU.ink, fontWeight: "900" }}>
@@ -253,4 +254,4 @@ const row = {
   justifyContent: "space-between" as const,
   alignItems: "center" as const,
 };
-const value = { color: PEDIU.ink, fontWeight: "800" as const };
+const styles = themedStyleSheet(() => ({ value: { color: PEDIU.ink, fontWeight: "800" as const } }));

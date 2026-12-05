@@ -30,10 +30,10 @@ export default function TrackingMapPage() {
       <RouteMap
         markers={[
           ...(current.data?.storePoint
-            ? [{ latitude: current.data.storePoint.latitude, longitude: current.data.storePoint.longitude, label: current.data.storePoint.name, color: "#E20D2A" }]
+            ? [{ latitude: current.data.storePoint.latitude, longitude: current.data.storePoint.longitude, label: current.data.storePoint.name, color: PEDIU.coral }]
             : []),
           ...(current.data?.latestLocation
-            ? [{ latitude: Number(current.data.latestLocation.latitude), longitude: Number(current.data.latestLocation.longitude), label: "Entregador", color: "#111111" }]
+            ? [{ latitude: Number(current.data.latestLocation.latitude), longitude: Number(current.data.latestLocation.longitude), label: "Entregador", color: PEDIU.ink }]
             : []),
           ...(current.data?.destination
             ? [{ latitude: current.data.destination.latitude, longitude: current.data.destination.longitude, label: "Entrega", color: "#0E7A45" }]
@@ -46,14 +46,14 @@ export default function TrackingMapPage() {
         {current.data?.assignment?.etaMinutes != null ? <Text style={{ color: PEDIU.coral, fontSize: 14, fontWeight: "900" }}>Previsão: até {current.data.assignment.etaMinutes} min</Text> : null}
         {current.data?.latestLocation || latest ? <Text style={s.muted}>A última localização foi recebida e será atualizada durante o trajeto.</Text> : <Text style={s.muted}>A localização aparecerá assim que o entregador iniciar o trajeto.</Text>}
         <Text style={{ color: freshness === "fresh" ? PEDIU.green : freshness === "stale" ? PEDIU.orange : PEDIU.muted, fontSize: 11, fontWeight: "800", textAlign: "center" }}>{freshnessLabel} · {ageLabel}</Text>
-        {hasNetworkError ? <Text style={{ color: PEDIU.coral, fontSize: 11, fontWeight: "800", textAlign: "center" }}>Não foi possível atualizar agora. A última informação continua visível.</Text> : <Text style={{ color: PEDIU.green, fontSize: 11, fontWeight: "800" }}>Atualização automática durante a entrega</Text>}
+        {hasNetworkError ? <Text style={{ color: PEDIU.danger, fontSize: 11, fontWeight: "800", textAlign: "center" }}>Não foi possível atualizar agora. A última informação continua visível.</Text> : <Text style={{ color: PEDIU.green, fontSize: 11, fontWeight: "800" }}>Atualização automática durante a entrega</Text>}
         {hasNetworkError ? <OutlineButton title="Tentar novamente" onPress={() => { void current.refetch(); void events.refetch(); }} disabled={current.isFetching || events.isFetching} /> : null}
       </View>
     </Card>
     <Card>
       <Text style={s.sectionTitle}>Atualizações da entrega</Text>
       {events.isLoading ? <Text style={s.muted}>Buscando atualizações...</Text> : null}
-      {events.isError ? <Text style={{ color: PEDIU.coral, fontSize: 12 }}>Não foi possível carregar as atualizações deste pedido.</Text> : null}
+      {events.isError ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>Não foi possível carregar as atualizações deste pedido.</Text> : null}
       {!events.isLoading && !events.isError && !events.data?.length ? <Text style={s.muted}>Ainda não há atualizações da entrega.</Text> : null}
       {events.data?.map((event, index) => <View key={event.id} style={{ flexDirection: "row", gap: 12, paddingVertical: 9 }}><View style={{ alignItems: "center" }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: index === 0 ? PEDIU.coral : PEDIU.line }} />{index < events.data!.length - 1 ? <View style={{ width: 2, flex: 1, minHeight: 24, backgroundColor: PEDIU.line }} /> : null}</View><View style={{ flex: 1, gap: 3 }}><Text style={{ color: PEDIU.ink, fontWeight: "900" }}>{trackingEventLabel(event.eventType)}</Text><Text style={s.muted}>{formatDate(event.createdAt)}</Text></View></View>)}
     </Card>

@@ -100,7 +100,7 @@ export default function TrackOrderPage() {
     <Page title="Acompanhar pedido" eyebrow={`PEDIDO #${query.data.id}`}>
       <Card>
         <Text style={{ color: PEDIU.muted, fontWeight: "800", letterSpacing: 0.6 }}>AGORA</Text>
-        <Text style={{ fontSize: 32, fontWeight: "900", color: "#111111", marginTop: 4 }}>
+        <Text style={{ fontSize: 32, fontWeight: "900", color: PEDIU.ink, marginTop: 4 }}>
           {query.data.status === "Cancelado" ? "Pedido cancelado" : currentCopy.label}
         </Text>
         {courierLine ? (
@@ -133,19 +133,19 @@ export default function TrackOrderPage() {
                 <MaterialIcons
                   name={current ? "radio-button-checked" : done ? "check-circle" : "radio-button-unchecked"}
                   size={18}
-                  color={done ? PEDIU.coral : "#C8BDB4"}
+                  color={done ? PEDIU.coral : PEDIU.muted}
                 />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontWeight: current ? "800" : "600", color: done ? "#111111" : "#4E453E" }}>
+                    <Text style={{ fontWeight: current ? "800" : "600", color: done ? PEDIU.ink : PEDIU.muted }}>
                       {orderStatusCopy(step).label}
                     </Text>
                     {done && step === "Pendente" && query.data.createdAt ? (
-                      <Text style={{ color: "#4E453E", fontSize: 12 }}>
+                      <Text style={{ color: PEDIU.muted, fontSize: 12 }}>
                         {new Date(query.data.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
                       </Text>
                     ) : null}
                     {current && step !== "Pendente" && query.data.updatedAt ? (
-                      <Text style={{ color: "#4E453E", fontSize: 12 }}>
+                      <Text style={{ color: PEDIU.muted, fontSize: 12 }}>
                         {new Date(query.data.updatedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
                       </Text>
                     ) : null}

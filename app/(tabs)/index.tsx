@@ -103,20 +103,11 @@ import { DiscoverFeed } from "@/components/home/discover-feed";
 import { HomeTour } from "@/components/home-tour";
 import { CustomerDock } from "@/components/customer-dock";
 import { useCoachTarget } from "@/lib/coach-marks";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
+import { PEDIU } from "@/components/pediu-page";
 
-const COLORS = {
-  coral: "#E20D2A",
-  coralSoft: "#FFE7E7",
-  orange: "#FF8A3D",
-  ink: "#111111",
-  text: "#1A120C",
-  muted: "#6E635A",
-  canvas: "#FFF4E8",
-  white: "#FFFDF9",
-  line: "#E9DED3",
-  green: "#0B8A5C",
-  yellow: "#FFC400",
-};
+// The app colors of the active theme (accent, neutrals, surfaces).
+const COLORS = PEDIU;
 
 type Product = {
   id: number;
@@ -1751,7 +1742,7 @@ export default function HomeScreen() {
                   onClose={() => setShowSellerOnboarding(false)}
                 />
               ) : (
-                <View style={{ backgroundColor: "#fff", borderRadius: 20, padding: 16, gap: 8 }}>
+                <View style={{ backgroundColor: PEDIU.card, borderRadius: 20, padding: 16, gap: 8 }}>
                   <Text style={styles.cardTitle}>Entre para cadastrar a loja</Text>
                   <Pressable onPress={() => requestLogin("seller", "merchant")}>
                     <Text style={styles.link}>Criar conta da loja</Text>
@@ -2216,11 +2207,9 @@ function CustomerOrders({
                   styles.statusPill,
                   {
                     backgroundColor:
-                      order.status === "Entregue"
-                        ? "#E5F6EE"
-                        : order.status === "Cancelado"
-                          ? "#F4F1EE"
-                          : "#FFE8EB",
+                      order.status === "Entregue" || order.status === "Cancelado"
+                        ? PEDIU.canvas
+                        : PEDIU.coralSoft,
                   },
                 ]}
               >
@@ -2230,10 +2219,10 @@ function CustomerOrders({
                     {
                       color:
                         order.status === "Entregue"
-                          ? "#0B8A5C"
+                          ? PEDIU.green
                           : order.status === "Cancelado"
-                            ? "#6E635A"
-                            : "#E20D2A",
+                            ? PEDIU.muted
+                            : PEDIU.coral,
                     },
                   ]}
                 >
@@ -2413,7 +2402,7 @@ function SellerHome({
           <Text style={[styles.aiTitle, { color: theme.ink }]}>
             Crie um anúncio que chama atenção
           </Text>
-          <Text style={[styles.aiText, { color: "#3A2A22" }]}>
+          <Text style={[styles.aiText, { color: PEDIU.ink }]}>
             Imagem e texto prontos para você revisar e publicar.
           </Text>
         </View>
@@ -2792,7 +2781,7 @@ function SellerCatalog({
                 onPress={() => confirmArchive(product)}
                 style={{ alignSelf: "flex-start", paddingVertical: 6 }}
               >
-                <Text style={{ color: "#E20D2A", fontSize: 12, fontWeight: "800" }}>Arquivar</Text>
+                <Text style={{ color: PEDIU.coral, fontSize: 12, fontWeight: "800" }}>Arquivar</Text>
               </Pressable>
             </View>
             <Pressable
@@ -3503,7 +3492,7 @@ function SellerNav({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   appShell: {
     flex: 1,
     width: "100%",
@@ -3548,7 +3537,7 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
     minHeight: 44,
     justifyContent: "center",
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 18,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -3630,7 +3619,7 @@ const styles = StyleSheet.create({
   },
   brandMarkSmall: { width: 30, height: 30, borderRadius: 10 },
   brandMarkText: {
-    color: COLORS.white,
+    color: COLORS.onPrimary,
     fontSize: 37,
     fontWeight: "900",
     fontStyle: "italic",
@@ -3673,7 +3662,7 @@ const styles = StyleSheet.create({
   heroBanner: {
     minHeight: 184,
     borderRadius: 28,
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.deep,
     padding: 19,
     overflow: "hidden",
     flexDirection: "row",
@@ -3725,7 +3714,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 7 },
     elevation: 4,
   },
-  heroOrbEmoji: { color: COLORS.white, fontSize: 46, fontWeight: "900" },
+  heroOrbEmoji: { color: COLORS.onPrimary, fontSize: 46, fontWeight: "900" },
   eyebrow: {
     color: COLORS.coral,
     fontSize: 10,
@@ -3747,7 +3736,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { color: COLORS.ink, fontSize: 16, fontWeight: "800" },
+  avatarText: { color: COLORS.deep, fontSize: 16, fontWeight: "800" },
   voiceCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -3776,7 +3765,7 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 30,
     paddingHorizontal: 14,
     height: 58,
@@ -3825,11 +3814,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 10,
     borderRadius: 16,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.line,
   },
-  categoryChipActive: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  categoryChipActive: { backgroundColor: COLORS.deep, borderColor: COLORS.deep },
   categoryIcon: { fontSize: 16 },
   categoryLabel: {
     color: COLORS.muted,
@@ -3872,7 +3861,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 10,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
   },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.green },
   availableText: { color: COLORS.green, fontSize: 9, fontWeight: "800" },
@@ -3957,7 +3946,7 @@ const styles = StyleSheet.create({
     right: 16,
     height: 78,
     overflow: "hidden",
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.deep,
     borderWidth: 1,
     borderColor: "rgba(240,233,227,0.95)",
     borderRadius: 28,
@@ -3986,7 +3975,7 @@ const styles = StyleSheet.create({
   assistantNavItem: {
     minWidth: 62,
   },
-  navItemActive: { backgroundColor: COLORS.ink },
+  navItemActive: { backgroundColor: COLORS.deep },
   navLabel: { color: COLORS.muted, fontSize: 10, fontWeight: "800" },
   navLabelActive: { color: COLORS.white },
   fabNav: {
@@ -4076,7 +4065,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   primaryButtonText: {
-    color: COLORS.white,
+    color: COLORS.onPrimary,
     fontSize: 14,
     fontWeight: "800",
     flexShrink: 1,
@@ -4281,7 +4270,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   p3PrimaryButtonText: {
-    color: COLORS.white,
+    color: COLORS.onPrimary,
     fontFamily: "Fredoka",
     fontSize: 16,
     fontWeight: "800",
@@ -4307,7 +4296,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   orderCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 22,
     padding: 16,
     borderWidth: 1,
@@ -4353,7 +4342,7 @@ const styles = StyleSheet.create({
   },
   progressLabelsText: { color: COLORS.muted, fontSize: 9 },
   emptyState: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 24,
     padding: 25,
     alignItems: "center",
@@ -4372,7 +4361,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
@@ -4387,7 +4376,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   profileCard: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.deep,
     borderRadius: 24,
     padding: 20,
     alignItems: "center",
@@ -4408,7 +4397,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     padding: 14,
     borderRadius: 17,
     borderWidth: 1,
@@ -4443,7 +4432,7 @@ const styles = StyleSheet.create({
   },
   outlineButtonText: { color: COLORS.coral, fontSize: 12, fontWeight: "800" },
   sellerHeader: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.deep,
     borderRadius: 24,
     padding: 20,
     flexDirection: "row",
@@ -4466,7 +4455,7 @@ const styles = StyleSheet.create({
   statGrid: { flexDirection: "row", gap: 12 },
   statCard: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
@@ -4494,7 +4483,7 @@ const styles = StyleSheet.create({
   aiTitle: { color: COLORS.white, fontSize: 14, fontWeight: "800" },
   aiText: { color: "#FFE1DA", fontSize: 11, lineHeight: 16, marginTop: 3 },
   smallLightButton: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -4506,7 +4495,7 @@ const styles = StyleSheet.create({
   },
   shortcutGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   shortcut: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: 18,
@@ -4521,7 +4510,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
   },
   shortcutTitle: { color: COLORS.ink, fontSize: 14, fontWeight: "800" },
-  shortcutSub: { color: "#5F6368", fontSize: 13, fontWeight: "400", fontFamily: "Fredoka" },
+  shortcutSub: { color: PEDIU.muted, fontSize: 13, fontWeight: "400", fontFamily: "Fredoka" },
   tipCard: {
     flexDirection: "row",
     gap: 11,
@@ -4534,18 +4523,18 @@ const styles = StyleSheet.create({
   tipText: { color: COLORS.muted, fontSize: 11, lineHeight: 16, marginTop: 3 },
   filterRow: { flexDirection: "row", gap: 8, marginBottom: 2 },
   filterChip: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.line,
     paddingHorizontal: 10,
     paddingVertical: 9,
     borderRadius: 12,
   },
-  filterChipActive: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  filterChipActive: { backgroundColor: COLORS.deep, borderColor: COLORS.deep },
   filterText: { color: COLORS.muted, fontSize: 10, fontWeight: "700" },
   filterTextActive: { color: COLORS.white },
   sellerOrderCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 20,
     padding: 15,
     borderWidth: 1,
@@ -4592,7 +4581,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 11,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     padding: 13,
     borderRadius: 18,
     borderWidth: 1,
@@ -4619,7 +4608,7 @@ const styles = StyleSheet.create({
     width: 19,
     height: 19,
     borderRadius: 10,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
   },
   stockKnobOn: { alignSelf: "flex-end" },
   publishCard: {
@@ -4631,7 +4620,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
   },
   fieldCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 20,
     padding: 17,
     borderWidth: 1,
@@ -4694,7 +4683,7 @@ const styles = StyleSheet.create({
     left: 18,
     right: 18,
     bottom: 88,
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.deep,
     borderRadius: 15,
     padding: 13,
     flexDirection: "row",
@@ -4712,9 +4701,9 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     flexShrink: 1,
   },
-});
+}));
 
-const paymentStyles = StyleSheet.create({
+const paymentStyles = themedStyleSheet(() => ({
   pixButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -4742,7 +4731,7 @@ const paymentStyles = StyleSheet.create({
     fontWeight: "800",
     lineHeight: 16,
   },
-});
+}));
 function VoiceWaveform({
   active,
   processing,
@@ -5407,14 +5396,14 @@ function SellerClients({
   );
 }
 
-const voiceStyles = StyleSheet.create({
+const voiceStyles = themedStyleSheet(() => ({
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(18, 38, 44, 0.42)",
     justifyContent: "flex-end",
   },
   sheet: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
     paddingHorizontal: 16,
@@ -5478,7 +5467,7 @@ const voiceStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  orbActive: { backgroundColor: COLORS.ink },
+  orbActive: { backgroundColor: COLORS.deep },
   kicker: {
     color: COLORS.coral,
     fontSize: 10,
@@ -5602,7 +5591,7 @@ const voiceStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  listeningButton: { backgroundColor: COLORS.ink },
+  listeningButton: { backgroundColor: COLORS.deep },
   reply: {
     color: COLORS.ink,
     fontSize: 11,
@@ -5611,9 +5600,9 @@ const voiceStyles = StyleSheet.create({
     padding: 10,
   },
   closeLink: { alignSelf: "center", paddingHorizontal: 12, paddingVertical: 5 },
-});
+}));
 
-const clientStyles = StyleSheet.create({
+const clientStyles = themedStyleSheet(() => ({
   summary: {
     flexDirection: "row",
     alignItems: "center",
@@ -5623,7 +5612,7 @@ const clientStyles = StyleSheet.create({
     padding: 18,
   },
   form: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
@@ -5636,7 +5625,7 @@ const clientStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 11,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 18,
     padding: 12,
     borderWidth: 1,
@@ -5673,7 +5662,7 @@ const clientStyles = StyleSheet.create({
     paddingVertical: 9,
   },
   unblockAction: { backgroundColor: COLORS.green },
-  smallActionText: { color: COLORS.white, fontSize: 10, fontWeight: "900" },
+  smallActionText: { color: COLORS.onPrimary, fontSize: 10, fontWeight: "900" },
   reminder: {
     flexDirection: "row",
     alignItems: "center",
@@ -5688,8 +5677,8 @@ const clientStyles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 9,
   },
-  reminderButtonText: { color: COLORS.white, fontSize: 11, fontWeight: "800" },
-});
+  reminderButtonText: { color: COLORS.onPrimary, fontSize: 11, fontWeight: "800" },
+}));
 
 function SellerOnboardingModal({
   isAuthenticated,
@@ -5752,7 +5741,7 @@ function SellerOnboardingModal({
                 <MaterialIcons
                   name="arrow-forward"
                   size={18}
-                  color={COLORS.white}
+                  color={COLORS.onPrimary}
                 />
               </Pressable>
             </>
@@ -5802,7 +5791,7 @@ function SellerOnboardingModal({
                 <MaterialIcons
                   name="arrow-forward"
                   size={18}
-                  color={COLORS.white}
+                  color={COLORS.onPrimary}
                 />
               </Pressable>
             </>
@@ -5816,7 +5805,7 @@ function SellerOnboardingModal({
   );
 }
 
-const onboardingStyles = StyleSheet.create({
+const onboardingStyles = themedStyleSheet(() => ({
   loginBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -5826,7 +5815,7 @@ const onboardingStyles = StyleSheet.create({
     padding: 13,
   },
   loginText: { flex: 1, color: COLORS.ink, fontSize: 12, lineHeight: 17 },
-});
+}));
 
 function SaleModal({
   customers,
@@ -5989,7 +5978,7 @@ function SaleModal({
             <MaterialIcons name="check" size={18} color={COLORS.white} />
           </Pressable>
           {errorMessage ? (
-            <Text style={{ color: "#E20D2A", fontSize: 13, fontWeight: "700" }}>
+            <Text style={{ color: PEDIU.coral, fontSize: 13, fontWeight: "700" }}>
               {errorMessage}
             </Text>
           ) : null}
@@ -6002,7 +5991,7 @@ function SaleModal({
   );
 }
 
-const saleStyles = StyleSheet.create({
+const saleStyles = themedStyleSheet(() => ({
   methods: { flexDirection: "row", gap: 7, flexWrap: "wrap", marginBottom: 5 },
   method: {
     borderWidth: 1,
@@ -6010,7 +5999,7 @@ const saleStyles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
   },
   methodActive: {
     borderColor: COLORS.coral,
@@ -6018,7 +6007,7 @@ const saleStyles = StyleSheet.create({
   },
   methodText: { color: COLORS.muted, fontSize: 12, fontWeight: "700" },
   methodTextActive: { color: COLORS.coral },
-});
+}));
 
 function CheckoutModal({
   addresses,
@@ -6160,7 +6149,7 @@ function CheckoutModal({
   );
 }
 
-const checkoutStyles = StyleSheet.create({
+const checkoutStyles = themedStyleSheet(() => ({
   addressInput: { minHeight: 70, textAlignVertical: "top", paddingTop: 12 },
   savedAddresses: { gap: 8, paddingBottom: 4 },
   savedAddress: {
@@ -6169,7 +6158,7 @@ const checkoutStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: 13,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     padding: 10,
     gap: 3,
   },
@@ -6189,7 +6178,7 @@ const checkoutStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: 13,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
   },
   methodActive: {
     borderColor: COLORS.coral,
@@ -6205,4 +6194,4 @@ const checkoutStyles = StyleSheet.create({
     borderRadius: 10,
     padding: 9,
   },
-});
+}));

@@ -14,7 +14,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -33,6 +32,7 @@ import type {
   AssistantTurn,
 } from "@/shared/assistant";
 import { ASSISTANT_UNAVAILABLE } from "@/shared/assistant";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 type Audience = "guest" | "customer" | "merchant" | "courier";
 
@@ -285,7 +285,7 @@ export function AssistantChat({
                   : { backgroundColor: theme.canvas, alignSelf: "flex-start", borderColor: theme.line, borderWidth: 1 },
               ]}
             >
-              <Text style={{ color: bubble.role === "user" ? "#FFFFFF" : theme.ink, fontSize: 16, lineHeight: 22 }}>
+              <Text style={{ color: bubble.role === "user" ? theme.onPrimary : theme.ink, fontSize: 16, lineHeight: 22 }}>
                 {bubble.text}
               </Text>
               {bubble.cards?.map((card, index) => (
@@ -306,7 +306,7 @@ export function AssistantChat({
                     disabled={busy}
                     onPress={() => void onConfirm(bubble.pending!)}
                   >
-                    <Text style={styles.confirmText}>Confirmar</Text>
+                    <Text style={[styles.confirmText, { color: theme.onPrimary }]}>Confirmar</Text>
                   </Pressable>
                   <Pressable
                     accessibilityLabel="Cancelar"
@@ -357,7 +357,7 @@ export function AssistantChat({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   backdrop: { flex: 1, backgroundColor: "rgba(17,17,17,0.35)", justifyContent: "flex-end" },
   sheet: { maxHeight: "92%", minHeight: "72%", borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 16, paddingTop: 16, gap: 10 },
   header: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -380,4 +380,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, fontSize: 16, paddingHorizontal: 8, minHeight: 40 },
   close: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   send: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", flexShrink: 0 },
-});
+}));

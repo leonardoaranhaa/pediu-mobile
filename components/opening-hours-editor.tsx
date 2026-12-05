@@ -6,6 +6,7 @@ import {
   type OpeningHours,
   type WeekdayHours,
 } from "@/shared/pilot-ops";
+import { PEDIU } from "@/components/pediu-page";
 
 const LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -40,13 +41,13 @@ export function OpeningHoursEditor({
   if (!defined) {
     return (
       <View style={{ gap: 8 }}>
-        <Text style={{ color: "#6E635A", fontSize: 12, fontWeight: "800" }}>
+        <Text style={{ color: PEDIU.muted, fontSize: 12, fontWeight: "800" }}>
           HORÁRIO POR DIA
         </Text>
-        <Text style={{ color: "#111111", fontWeight: "800" }}>
+        <Text style={{ color: PEDIU.ink, fontWeight: "800" }}>
           Sem horário definido
         </Text>
-        <Text style={{ color: "#6E635A", fontSize: 13, lineHeight: 18 }}>
+        <Text style={{ color: PEDIU.muted, fontSize: 13, lineHeight: 18 }}>
           A loja fica aberta sempre que “Loja aberta” estiver ligado. Nada é salvo até você definir os dias.
         </Text>
         <Pressable
@@ -56,12 +57,12 @@ export function OpeningHoursEditor({
             minHeight: 48,
             borderRadius: 12,
             borderWidth: 1,
-            borderColor: "#E20D2A",
+            borderColor: PEDIU.coral,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Text style={{ color: "#E20D2A", fontWeight: "900" }}>Definir horário</Text>
+          <Text style={{ color: PEDIU.coral, fontWeight: "900" }}>Definir horário</Text>
         </Pressable>
       </View>
     );
@@ -78,7 +79,7 @@ export function OpeningHoursEditor({
 
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ color: "#6E635A", fontSize: 12, fontWeight: "800" }}>
+      <Text style={{ color: PEDIU.muted, fontSize: 12, fontWeight: "800" }}>
         HORÁRIO POR DIA
       </Text>
       {LABELS.map((label, index) => {
@@ -92,12 +93,12 @@ export function OpeningHoursEditor({
         return (
           <View key={key} style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
             <Pressable onPress={() => patch(key, { closed: !closed })} style={{ width: 54 }}>
-              <Text style={{ color: closed ? "#E20D2A" : "#111111", fontWeight: "900" }}>
+              <Text style={{ color: closed ? PEDIU.coral : "#111111", fontWeight: "900" }}>
                 {label}
               </Text>
             </Pressable>
             {closed ? (
-              <Text style={{ color: "#6E635A" }}>Fechado</Text>
+              <Text style={{ color: PEDIU.muted }}>Fechado</Text>
             ) : (
               <>
                 <TextInput
@@ -107,14 +108,14 @@ export function OpeningHoursEditor({
                   style={{
                     width: 72,
                     borderWidth: 1,
-                    borderColor: "#F0E4D8",
+                    borderColor: PEDIU.line,
                     borderRadius: 10,
                     paddingHorizontal: 8,
                     paddingVertical: 6,
-                    color: "#111111",
+                    color: PEDIU.ink,
                   }}
                 />
-                <Text style={{ color: "#6E635A" }}>às</Text>
+                <Text style={{ color: PEDIU.muted }}>às</Text>
                 <TextInput
                   value={day.close}
                   onChangeText={(close) => patch(key, { close })}
@@ -122,11 +123,11 @@ export function OpeningHoursEditor({
                   style={{
                     width: 72,
                     borderWidth: 1,
-                    borderColor: "#F0E4D8",
+                    borderColor: PEDIU.line,
                     borderRadius: 10,
                     paddingHorizontal: 8,
                     paddingVertical: 6,
-                    color: "#111111",
+                    color: PEDIU.ink,
                   }}
                 />
               </>
@@ -134,7 +135,7 @@ export function OpeningHoursEditor({
           </View>
         );
       })}
-      <Text style={{ color: "#6E635A", fontSize: 12 }}>
+      <Text style={{ color: PEDIU.muted, fontSize: 12 }}>
         Toque no dia para marcar como fechado. A loja continua aparecendo, com o próximo horário.
       </Text>
     </View>

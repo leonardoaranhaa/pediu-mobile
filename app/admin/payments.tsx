@@ -34,7 +34,7 @@ export default function AdminPaymentsPage() {
           <Text style={s.muted}>Acompanhe as cobranças e o que falhou. Estornos seguem a regra de pagamento combinada.</Text>
         </Card>
       {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-      {query.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>Falha ao carregar pagamentos.</Text> : null}
+      {query.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>Falha ao carregar pagamentos.</Text> : null}
       {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
         <EmptyState icon="payments" title="Nenhuma cobrança" body="Pedidos com pagamento geram registros aqui." />
       ) : null}

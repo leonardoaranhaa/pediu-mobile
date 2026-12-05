@@ -16,6 +16,7 @@ import {
   Page,
   PrimaryButton,
   s,
+  PEDIU,
 } from "@/components/pediu-page";
 import {
   OpsBadge,
@@ -98,7 +99,7 @@ function SellerOrderCard({
     : null;
   return (
     <OpsCard
-      style={isFlash ? { borderColor: "#E20D2A", borderWidth: 1.5 } : undefined}
+      style={isFlash ? { borderColor: PEDIU.coral, borderWidth: 1.5 } : undefined}
     >
       <View
         style={{
@@ -114,18 +115,18 @@ function SellerOrderCard({
               fontFamily: "Fredoka",
               fontSize: 23,
               fontWeight: "900",
-              color: "#111111",
+              color: PEDIU.ink,
             }}
           >
             Pedido #{order.id}
           </Text>
           <Text
-            style={{ fontFamily: "Nunito", fontSize: 17, color: "#111111", fontWeight: "800" }}
+            style={{ fontFamily: "Nunito", fontSize: 17, color: PEDIU.ink, fontWeight: "800" }}
           >
             {order.customerName?.trim() || "Cliente"}
           </Text>
           <Text
-            style={{ fontFamily: "Nunito", fontSize: 17, color: "#6E635A" }}
+            style={{ fontFamily: "Nunito", fontSize: 17, color: PEDIU.muted }}
           >
             {order.deliveryAddress ?? "Endereço informado no pedido"}
           </Text>
@@ -135,7 +136,7 @@ function SellerOrderCard({
             fontFamily: "Fredoka",
             fontSize: 19,
             fontWeight: "900",
-            color: "#111111",
+            color: PEDIU.ink,
           }}
         >
           {money(order.total)}
@@ -222,7 +223,7 @@ function SellerOrderCard({
         </View>
       ) : null}
       {order.status === "A caminho" ? (
-        <Text style={{ fontFamily: "Nunito", color: "#6E635A" }}>
+        <Text style={{ fontFamily: "Nunito", color: PEDIU.muted }}>
           O motoboy conclui esta entrega na central dele.
         </Text>
       ) : null}

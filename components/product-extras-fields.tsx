@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { pickPhotoDataUrl } from "@/lib/pick-photo";
+import { PEDIU } from "@/components/pediu-page";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 export type ProductExtras = {
   imageData?: string;
@@ -18,19 +20,16 @@ type GroupDraft = { name: string; min: number; max: number; choices: Choice[] };
 
 const MAX_GROUPS = 6;
 const MAX_CHOICES = 12;
-const INK = "#111111";
-const MUTED = "#6E635A";
-const LINE = "#F0E4D8";
-const RED = "#E20D2A";
-
-const inputStyle = {
-  borderWidth: 1,
-  borderColor: LINE,
-  borderRadius: 12,
-  paddingHorizontal: 12,
-  paddingVertical: 10,
-  color: INK,
-} as const;
+const inputStyles = themedStyleSheet(() => ({
+  input: {
+    borderWidth: 1,
+    borderColor: PEDIU.line,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: PEDIU.ink,
+  },
+}));
 
 function emptyGroup(): GroupDraft {
   return { name: "", min: 0, max: 1, choices: [{ name: "", price: "0" }] };
@@ -91,21 +90,21 @@ function Stepper({
         height: 44,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: LINE,
+        borderColor: PEDIU.line,
         alignItems: "center",
         justifyContent: "center",
         opacity: disabled ? 0.4 : 1,
       }}
     >
-      <Text style={{ color: INK, fontSize: 20, fontWeight: "900" }}>{text}</Text>
+      <Text style={{ color: PEDIU.ink, fontSize: 20, fontWeight: "900" }}>{text}</Text>
     </Pressable>
   );
   return (
     <View style={{ flex: 1, gap: 4 }}>
-      <Text style={{ color: MUTED, fontSize: 12, fontWeight: "800" }}>{label}</Text>
+      <Text style={{ color: PEDIU.muted, fontSize: 12, fontWeight: "800" }}>{label}</Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         {button("−", value - 1, value <= min, `Diminuir ${label.toLowerCase()}`)}
-        <Text style={{ color: INK, fontSize: 18, fontWeight: "900", minWidth: 20, textAlign: "center" }}>{value}</Text>
+        <Text style={{ color: PEDIU.ink, fontSize: 18, fontWeight: "900", minWidth: 20, textAlign: "center" }}>{value}</Text>
         {button("+", value + 1, value >= max, `Aumentar ${label.toLowerCase()}`)}
       </View>
     </View>
@@ -179,15 +178,15 @@ export function ProductExtrasFields({
 
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ color: "#111111", fontSize: 16, fontWeight: "900" }}>Foto do produto</Text>
+      <Text style={{ color: PEDIU.ink, fontSize: 16, fontWeight: "900" }}>Foto do produto</Text>
       <Pressable
         onPress={() => void choosePhoto()}
         style={{
           minHeight: 140,
           borderRadius: 16,
           borderWidth: 1,
-          borderColor: "#E7D7C8",
-          backgroundColor: "#FFFDF9",
+          borderColor: PEDIU.line,
+          backgroundColor: PEDIU.card,
           alignItems: "center",
           justifyContent: "center",
           overflow: "hidden",
@@ -196,24 +195,24 @@ export function ProductExtrasFields({
         {imageData ? (
           <Image source={{ uri: imageData }} style={{ width: "100%", height: 180 }} />
         ) : (
-          <Text style={{ color: "#6E635A", fontWeight: "700", textAlign: "center", padding: 16 }}>
+          <Text style={{ color: PEDIU.muted, fontWeight: "700", textAlign: "center", padding: 16 }}>
             Toque para escolher uma foto da galeria
           </Text>
         )}
       </Pressable>
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Pressable onPress={() => void takePhoto()} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
-          <Text style={{ color: "#E20D2A", fontWeight: "900", textAlign: "center" }}>Tirar foto</Text>
+          <Text style={{ color: PEDIU.coral, fontWeight: "900", textAlign: "center" }}>Tirar foto</Text>
         </Pressable>
         <Pressable onPress={() => void choosePhoto()} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
-          <Text style={{ color: "#E20D2A", fontWeight: "900", textAlign: "center" }}>
+          <Text style={{ color: PEDIU.coral, fontWeight: "900", textAlign: "center" }}>
             {imageData ? "Trocar foto" : "Galeria"}
           </Text>
         </Pressable>
       </View>
-      {message ? <Text style={{ color: "#E20D2A", fontWeight: "700" }}>{message}</Text> : null}
-      <Text style={{ color: MUTED, fontSize: 12, fontWeight: "800" }}>OPCIONAIS E ADICIONAIS</Text>
-      <Text style={{ color: MUTED }}>
+      {message ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{message}</Text> : null}
+      <Text style={{ color: PEDIU.muted, fontSize: 12, fontWeight: "800" }}>OPCIONAIS E ADICIONAIS</Text>
+      <Text style={{ color: PEDIU.muted }}>
         Crie um grupo para cada escolha: por exemplo, “Ponto da carne” (obrigatório, 1) e “Adicionais” (opcional, até 3).
       </Text>
       {groups.map((group, groupIndex) => {
@@ -222,26 +221,26 @@ export function ProductExtrasFields({
         return (
           <View
             key={groupIndex}
-            style={{ gap: 8, borderWidth: 1, borderColor: LINE, borderRadius: 16, padding: 12, backgroundColor: "#FFFDF9" }}
+            style={{ gap: 8, borderWidth: 1, borderColor: PEDIU.line, borderRadius: 16, padding: 12, backgroundColor: PEDIU.card }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text style={{ color: INK, fontWeight: "900" }}>Grupo {groupIndex + 1}</Text>
+              <Text style={{ color: PEDIU.ink, fontWeight: "900" }}>Grupo {groupIndex + 1}</Text>
               <Pressable
                 onPress={() => setGroups((current) => current.filter((_, i) => i !== groupIndex))}
                 accessibilityRole="button"
                 accessibilityLabel={`Remover grupo ${group.name || groupIndex + 1}`}
                 style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 8 }}
               >
-                <Text style={{ color: RED, fontWeight: "800" }}>Remover grupo</Text>
+                <Text style={{ color: PEDIU.coral, fontWeight: "800" }}>Remover grupo</Text>
               </Pressable>
             </View>
             <TextInput
               value={group.name}
               onChangeText={(name) => updateGroup(groupIndex, { name })}
               placeholder="Ex.: Ponto da carne, Adicionais, Sabores"
-              placeholderTextColor={MUTED}
+              placeholderTextColor={PEDIU.muted}
               accessibilityLabel="Nome do grupo"
-              style={inputStyle}
+              style={inputStyles.input}
             />
             <View style={{ flexDirection: "row", gap: 12 }}>
               <Stepper
@@ -259,25 +258,25 @@ export function ProductExtrasFields({
                 onChange={(max) => updateGroup(groupIndex, { max })}
               />
             </View>
-            <Text style={{ color: MUTED, fontWeight: "700" }}>{ruleLabel(group.min, group.max)}</Text>
+            <Text style={{ color: PEDIU.muted, fontWeight: "700" }}>{ruleLabel(group.min, group.max)}</Text>
             {group.choices.map((choice, choiceIndex) => (
               <View key={choiceIndex} style={{ flexDirection: "row", gap: 8 }}>
                 <TextInput
                   value={choice.name}
                   onChangeText={(name) => updateChoice(groupIndex, choiceIndex, { name })}
                   placeholder="Nome da opção"
-                  placeholderTextColor={MUTED}
+                  placeholderTextColor={PEDIU.muted}
                   accessibilityLabel="Nome da opção"
-                  style={[inputStyle, { flex: 1, minWidth: 0 }]}
+                  style={[inputStyles.input, { flex: 1, minWidth: 0 }]}
                 />
                 <TextInput
                   value={choice.price}
                   onChangeText={(price) => updateChoice(groupIndex, choiceIndex, { price })}
                   placeholder="0,00"
-                  placeholderTextColor={MUTED}
+                  placeholderTextColor={PEDIU.muted}
                   keyboardType="decimal-pad"
                   accessibilityLabel="Preço adicional da opção"
-                  style={[inputStyle, { width: 84 }]}
+                  style={[inputStyles.input, { width: 84 }]}
                 />
               </View>
             ))}
@@ -286,7 +285,7 @@ export function ProductExtrasFields({
                 onPress={() => updateGroup(groupIndex, { choices: [...group.choices, { name: "", price: "0" }] })}
                 style={{ minHeight: 44, justifyContent: "center" }}
               >
-                <Text style={{ color: RED, fontWeight: "800" }}>Adicionar opção</Text>
+                <Text style={{ color: PEDIU.coral, fontWeight: "800" }}>Adicionar opção</Text>
               </Pressable>
             ) : null}
           </View>
@@ -297,12 +296,12 @@ export function ProductExtrasFields({
           onPress={() => setGroups((current) => [...current, emptyGroup()])}
           style={{ minHeight: 44, justifyContent: "center" }}
         >
-          <Text style={{ color: RED, fontWeight: "900" }}>
+          <Text style={{ color: PEDIU.coral, fontWeight: "900" }}>
             {groups.length ? "Adicionar outro grupo" : "Adicionar grupo de opções"}
           </Text>
         </Pressable>
       ) : null}
-      {message ? <Text style={{ color: "#E20D2A" }}>{message}</Text> : null}
+      {message ? <Text style={{ color: PEDIU.coral }}>{message}</Text> : null}
     </View>
   );
 }

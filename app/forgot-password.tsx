@@ -39,7 +39,7 @@ export default function ForgotPasswordScreen() {
         <Field label="Código de 8 números" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={8} />
         <Field label="Nova senha" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
         {reset.isSuccess ? <Text style={{ color: PEDIU.ink, fontWeight: "700" }}>Senha trocada. Entre com a nova senha.</Text> : null}
-        {reset.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{messageOf(reset.error)}</Text> : null}
+        {reset.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{messageOf(reset.error)}</Text> : null}
         <PrimaryButton
           title={reset.isPending ? "Trocando..." : "Trocar senha"}
           disabled={reset.isPending || code.trim().length !== 8 || password.length < 8}

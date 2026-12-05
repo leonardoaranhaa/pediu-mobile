@@ -48,7 +48,7 @@ export default function SettingsPage() {
         >
           O app de delivery de sempre, só que do seu jeito.
         </Text>
-        <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>
+        <Text style={{ color: theme.onDeep, opacity: 0.85, fontSize: 12, lineHeight: 18 }}>
           Escolha uma identidade, ajuste seus avisos e deixe o Pediu entender
           melhor o seu momento.
         </Text>

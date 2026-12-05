@@ -200,7 +200,7 @@ function PhotoButton({
       {value ? (
         <Image source={{ uri: value }} style={{ width: 72, height: 72, borderRadius: 12 }} />
       ) : null}
-      {message ? <Text style={{ color: PEDIU.coral }}>{message}</Text> : null}
+      {message ? <Text style={{ color: PEDIU.danger }}>{message}</Text> : null}
     </View>
   );
 }
@@ -572,7 +572,7 @@ export default function CourierHomePage() {
       {!documentsReady ? (
         <Text style={s.muted}>{missingDocumentsHint(missingDocuments)}</Text>
       ) : null}
-      {apply.error ? <Text style={{ color: PEDIU.coral }}>{apply.error.message}</Text> : null}
+      {apply.error ? <Text style={{ color: PEDIU.danger }}>{apply.error.message}</Text> : null}
       <PrimaryButton
         title={apply.isPending ? "Enviando cadastro..." : "Enviar para análise"}
         onPress={submitApplication}
@@ -813,7 +813,7 @@ export default function CourierHomePage() {
         }}
       />
       {locationError ? (
-        <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{locationError}</Text>
+        <Text style={{ color: PEDIU.danger, fontFamily: "Fredoka", fontWeight: "400" }}>{locationError}</Text>
       ) : null}
       {locationDenied ? (
         <OpsButton
@@ -846,13 +846,13 @@ export default function CourierHomePage() {
             ? Number(offer.payoutAmount)
             : courierEarning(offer.deliveryFee, offer.tipAmount);
         return (
-          <OpsCard key={offer.id} style={{ borderColor: "#E20D2A", borderWidth: 1.5 }}>
+          <OpsCard key={offer.id} style={{ borderColor: PEDIU.coral, borderWidth: 1.5 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
               <View style={{ flex: 1, gap: 3 }}>
-                <Text style={{ fontFamily: "Fredoka", fontSize: 23, fontWeight: "900", color: "#111111" }}>
+                <Text style={{ fontFamily: "Fredoka", fontSize: 23, fontWeight: "900", color: PEDIU.ink }}>
                   {offer.storeName}
                 </Text>
-                <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 17, color: "#5F6368" }}>
+                <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 17, color: PEDIU.muted }}>
                   {offer.deliveryAddress ?? "Destino informado após o aceite"}
                 </Text>
               </View>
@@ -862,7 +862,7 @@ export default function CourierHomePage() {
                 <OfferCountdown expiresAt={offer.expiresAt} />
               </View>
             </View>
-            <Text style={{ fontFamily: "Fredoka", fontSize: 22, fontWeight: "900", color: "#111111" }}>
+            <Text style={{ fontFamily: "Fredoka", fontSize: 22, fontWeight: "900", color: PEDIU.ink }}>
               Você recebe {formatMoney(earning)}
             </Text>
             <OpsOrderLines
@@ -908,7 +908,7 @@ export default function CourierHomePage() {
         </OpsCard>
       ) : null}
       {offers.isError ? (
-        <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{offers.error.message}</Text>
+        <Text style={{ color: PEDIU.danger, fontFamily: "Fredoka", fontWeight: "400" }}>{offers.error.message}</Text>
       ) : null}
       </>
       ) : null}
@@ -956,7 +956,7 @@ export default function CourierHomePage() {
       {current ? (
         <OpsCard>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
-            <Text style={{ fontFamily: "Fredoka", fontSize: 22, fontWeight: "900", color: "#111111" }}>
+            <Text style={{ fontFamily: "Fredoka", fontSize: 22, fontWeight: "900", color: PEDIU.ink }}>
               {current.store.name}
             </Text>
             {current.order.isFlash === 1 ? <OpsBadge tone="primary">FLASH</OpsBadge> : null}
@@ -964,7 +964,7 @@ export default function CourierHomePage() {
           <RouteMap
             markers={[
               ...(storePoint
-                ? [{ ...storePoint, label: current.store.name, color: "#E20D2A" }]
+                ? [{ ...storePoint, label: current.store.name, color: PEDIU.coral }]
                 : []),
               ...(destinationPoint
                 ? [{ ...destinationPoint, label: "Entrega", color: "#0E7A45" }]
@@ -1116,7 +1116,7 @@ export default function CourierHomePage() {
           {tracking ? (
             <OpsButton title="Posição compartilhada nesta entrega" variant="accent" onPress={stopTracking} />
           ) : null}
-          {locationError ? <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{locationError}</Text> : null}
+          {locationError ? <Text style={{ color: PEDIU.danger, fontFamily: "Fredoka", fontWeight: "400" }}>{locationError}</Text> : null}
           <RequestNotice notice={locationNotice} />
         </OpsCard>
       ) : (
@@ -1131,14 +1131,14 @@ export default function CourierHomePage() {
         <>
           <OpsSectionTitle title="Ganhos" count={earnings.data?.length ?? 0} />
           <OpsCard>
-            <Text style={{ fontFamily: "Fredoka", fontSize: 28, fontWeight: "900", color: "#111111" }}>
+            <Text style={{ fontFamily: "Fredoka", fontSize: 28, fontWeight: "900", color: PEDIU.ink }}>
               {formatMoney(earnedToday)}
             </Text>
             <Text style={s.muted}>Entregas concluídas hoje. No total, {formatMoney(earned)}.</Text>
           </OpsCard>
           {(earnings.data ?? []).map((row) => (
             <OpsCard key={row.id}>
-              <Text style={{ fontFamily: "Fredoka", fontSize: 20, fontWeight: "900", color: "#111111" }}>
+              <Text style={{ fontFamily: "Fredoka", fontSize: 20, fontWeight: "900", color: PEDIU.ink }}>
                 {formatMoney(row.amount)}
               </Text>
               <Text style={s.muted}>
@@ -1180,11 +1180,11 @@ export default function CourierHomePage() {
       ) : null}
       <Modal visible={explainLocation} transparent animationType="fade" onRequestClose={() => setExplainLocation(false)} {...edgeModalProps}>
         <View style={{ flex: 1, backgroundColor: "rgba(17,17,17,0.45)", justifyContent: "flex-end" }}>
-          <View style={{ backgroundColor: "#FFF4E8", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, gap: 12 }}>
-            <Text style={{ fontFamily: "Fredoka", fontSize: 24, fontWeight: "900", color: "#111111" }}>
+          <View style={{ backgroundColor: PEDIU.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, gap: 12 }}>
+            <Text style={{ fontFamily: "Fredoka", fontSize: 24, fontWeight: "900", color: PEDIU.ink }}>
               Para ficar online
             </Text>
-            <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 16, lineHeight: 22, color: "#3A2A22" }}>
+            <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 16, lineHeight: 22, color: PEDIU.ink }}>
               O Pediu usa sua localização só para mostrar corridas perto de você. O celular vai pedir essa permissão agora.
             </Text>
             <OpsButton title="Continuar" onPress={() => void confirmGoOnline()} />

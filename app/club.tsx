@@ -1,14 +1,15 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, OutlineButton, Page, PEDIU, PrimaryButton, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppPreferences } from "@/lib/app-preferences";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { useCart } from "@/providers/cart-provider";
 import { router } from "expo-router";
 import { trpc } from "@/lib/trpc";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 const PERKS = [
   { title: "Pontos em todo pedido", body: "R$ 1 vira 1 ponto após entrega. No Prata, 1,2×." },
@@ -134,7 +135,7 @@ export default function ClubScreen() {
     <Page title="Clube Pediu" eyebrow="FIDELIDADE">
       <View style={styles.hero}>
         <Text style={styles.kicker}>
-          <MaterialIcons name="bolt" size={14} color={PEDIU_TOKENS.accent} /> Clube Pediu · {tierLabel}
+          <MaterialIcons name="bolt" size={14} color={THEMED_TOKENS.accent} /> Clube Pediu · {tierLabel}
         </Text>
         <Text style={styles.points}>{isAuthenticated ? points : "—"}</Text>
         <Text style={styles.pointsLabel}>
@@ -195,7 +196,7 @@ export default function ClubScreen() {
               cartHasItems={items.length > 0}
             />
           ) : null}
-          {redeem.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{redeem.error.message}</Text> : null}
+          {redeem.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{redeem.error.message}</Text> : null}
           {savedCoupons.length ? (
             <>
               <Text style={s.sectionTitle}>Seus cupons</Text>
@@ -217,23 +218,23 @@ export default function ClubScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   hero: {
-    backgroundColor: PEDIU_TOKENS.ink,
+    backgroundColor: THEMED_TOKENS.ink,
     borderRadius: 28,
     padding: 20,
     gap: 8,
   },
-  kicker: { color: PEDIU_TOKENS.accent, fontSize: 11, fontWeight: "800", letterSpacing: 0.8, textTransform: "uppercase" },
-  points: { color: PEDIU_TOKENS.white, fontSize: 48, fontWeight: "900", letterSpacing: -1.5, marginTop: 4 },
+  kicker: { color: THEMED_TOKENS.accent, fontSize: 11, fontWeight: "800", letterSpacing: 0.8, textTransform: "uppercase" },
+  points: { color: THEMED_TOKENS.white, fontSize: 48, fontWeight: "900", letterSpacing: -1.5, marginTop: 4 },
   pointsLabel: { color: "rgba(255,244,232,0.65)", fontSize: 13 },
   track: { height: 8, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.15)", overflow: "hidden", marginTop: 8 },
-  fill: { height: 8, backgroundColor: PEDIU_TOKENS.accent, borderRadius: 999 },
+  fill: { height: 8, backgroundColor: THEMED_TOKENS.accent, borderRadius: 999 },
   progressHint: { color: "rgba(255,244,232,0.55)", fontSize: 11, marginTop: 4 },
   stats: { flexDirection: "row", gap: 10 },
   stat: { flex: 1, gap: 4 },
-  statLabel: { color: PEDIU_TOKENS.muted, fontSize: 11, fontWeight: "800", letterSpacing: 0.6, textTransform: "uppercase" },
-  statValue: { color: PEDIU_TOKENS.ink, fontSize: 22, fontWeight: "900" },
+  statLabel: { color: THEMED_TOKENS.muted, fontSize: 11, fontWeight: "800", letterSpacing: 0.6, textTransform: "uppercase" },
+  statValue: { color: THEMED_TOKENS.text, fontSize: 22, fontWeight: "900" },
   statHint: { fontSize: 12, lineHeight: 16 },
   code: {
     fontSize: 22,
@@ -248,4 +249,4 @@ const styles = StyleSheet.create({
   },
   longCode: { fontSize: 15, letterSpacing: 0.5 },
   hint: { fontSize: 12, lineHeight: 17 },
-});
+}));

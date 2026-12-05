@@ -7,7 +7,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
   useWindowDimensions,
@@ -29,6 +28,7 @@ import {
 } from "@/lib/app-preferences";
 import { trpc } from "@/lib/trpc";
 import { useReducedMotion } from "react-native-reanimated";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 function ThemeOption({
   theme,
@@ -871,11 +871,11 @@ export function ThemePicker({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   root: {
     width: "100%",
     maxWidth: "100%",
     minWidth: 0,
     gap: 11,
   },
-});
+}));

@@ -7,7 +7,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
 
 export function SkeletonBlock({ style }: { style?: ViewStyle }) {
   const opacity = useSharedValue(0.45);
@@ -23,8 +23,8 @@ export function SkeletonBlock({ style }: { style?: ViewStyle }) {
     <Animated.View
       style={[
         {
-          backgroundColor: PEDIU_TOKENS.line,
-          borderRadius: PEDIU_TOKENS.radius.md,
+          backgroundColor: THEMED_TOKENS.line,
+          borderRadius: THEMED_TOKENS.radius.md,
         },
         style,
         animated,

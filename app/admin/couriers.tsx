@@ -149,7 +149,7 @@ export default function AdminCouriersPage() {
           </View>
         ))}
         {review.error ? (
-          <Text style={{ color: PEDIU.coral }}>{review.error.message}</Text>
+          <Text style={{ color: PEDIU.danger }}>{review.error.message}</Text>
         ) : null}
       </Card>
       <Text style={s.muted}>
