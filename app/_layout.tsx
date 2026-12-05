@@ -27,6 +27,7 @@ import {
 } from "@/lib/_core/manus-runtime";
 import { AuthPromptHost } from "@/components/auth-prompt";
 import { StoreOrderAlarm } from "@/components/store-order-alarm";
+import { CartAddedToast } from "@/components/cart-added-toast";
 import { BootSplash } from "@/components/boot-splash";
 import { AuthProvider } from "@/providers/auth-provider";
 import { CartProvider } from "@/providers/cart-provider";
@@ -233,6 +234,7 @@ export default function RootLayout() {
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="oauth/callback" />
               </Stack>
+              <CartAddedToast />
             </CartProvider>
             <OnboardingGate onSettled={settleBoot} />
             <BootSplashHost ready={bootSettled} quick={bootQuick} />

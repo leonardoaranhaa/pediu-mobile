@@ -112,7 +112,8 @@ export default function StoreScreen() {
     <View style={{ flex: 1, backgroundColor: PAGE }}>
       <ScrollView
         stickyHeaderIndices={[1]}
-        contentContainerStyle={{ paddingBottom: (cart.itemCount ? 96 : 24) + bottom }}
+        // The bag bar (button plus the minimum-order line) must not cover the last product.
+        contentContainerStyle={{ paddingBottom: (cart.itemCount ? (shortfall ? 148 : 112) : 24) + bottom }}
         showsVerticalScrollIndicator={false}
       >
         <View>

@@ -3153,6 +3153,8 @@ export async function listOrdersForCustomer(
       fulfillmentMode: orders.fulfillmentMode,
       createdAt: orders.createdAt,
       updatedAt: orders.updatedAt,
+      // "Pendente" alone does not say the store is waiting for the PIX.
+      pixPending: sql<boolean>`exists (select 1 from ${payments} where ${payments.orderId} = ${orders.id} and ${payments.method} = 'pix' and ${payments.status} = 'pending')`,
     })
     .from(orders)
     .innerJoin(stores, eq(stores.id, orders.storeId))

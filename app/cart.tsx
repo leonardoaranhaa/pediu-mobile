@@ -241,7 +241,9 @@ export default function CartPage() {
           />
           <OutlineButton
             title="Continuar escolhendo"
-            onPress={() => router.replace("/(tabs)" as never)}
+            // Back to the store of the items; dismissTo pops to it when it is
+            // already open below, otherwise it opens it.
+            onPress={() => router.dismissTo(`/store/${items[0].storeId}` as never)}
           />
         </Card>
       ) : null}

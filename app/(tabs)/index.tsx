@@ -66,6 +66,7 @@ import { confirmAction, confirmSignOut, showMessage } from "@/lib/confirm";
 import {
   CANCEL_ORDER_CONFIRMATION,
   courierIsAssigned,
+  orderStatusCopy,
   storeCourierLine,
 } from "@/lib/order-copy";
 import { useNewOrderChime } from "@/lib/new-order-chime";
@@ -211,7 +212,9 @@ export default function HomeScreen() {
   const [role, setRole] = useState<"customer" | "seller">("customer");
   const [customerTab, setCustomerTab] = useState<
     "discover" | "orders" | "profile"
-  >("discover");
+  >(() =>
+    params.tab === "orders" || params.tab === "profile" ? params.tab : "discover",
+  );
   useEffect(() => {
     if (params.tab === "orders" || params.tab === "profile" || params.tab === "discover") {
       setCustomerTab(params.tab);
@@ -327,6 +330,9 @@ export default function HomeScreen() {
   };
   const changeCustomerTab = (nextTab: "discover" | "orders" | "profile") => {
     setCustomerTab(nextTab);
+    // Keep the tab in the address (?tab=) so coming back from a screen opened
+    // here (Endereços, Aparência...) lands on the same tab, not on Início.
+    router.setParams({ tab: nextTab === "discover" ? undefined : nextTab } as never);
     setMascotMoment(
       nextTab === "profile"
         ? "avoid"
@@ -1204,7 +1210,10 @@ export default function HomeScreen() {
                 styles.scrollContent,
                 {
                   width: "100%",
-                  paddingBottom: scrollPaddingForFloatingBar(insets.bottom, Platform.OS),
+                  // Room for the bag bar too, so it never covers the last card.
+                  paddingBottom:
+                    scrollPaddingForFloatingBar(insets.bottom, Platform.OS) +
+                    (customerTab === "discover" && globalCartCount > 0 ? 84 : 0),
                 },
               ]}
               showsVerticalScrollIndicator={false}
@@ -2228,7 +2237,9 @@ function CustomerOrders({
                     },
                   ]}
                 >
-                  {order.status}
+                  {order.status === "Pendente" && (order as { pixPending?: boolean }).pixPending
+                    ? "Aguardando PIX"
+                    : orderStatusCopy(order.status).label}
                 </Text>
               </View>
             </View>

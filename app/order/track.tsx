@@ -1,6 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
-import { Image, Linking, Pressable, Text, View } from "react-native";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect } from "react";
+import { AppState, Image, Linking, Pressable, Text, View } from "react-native";
 import { Page, Card, OutlineButton, PrimaryButton, PEDIU, s } from "@/components/pediu-page";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { confirmAction } from "@/lib/confirm";
@@ -9,6 +10,7 @@ import {
   customerCourierLine,
   orderStatusCopy,
   paymentStatusLabel,
+  trackRefreshMs,
 } from "@/lib/order-copy";
 import { trpc } from "@/lib/trpc";
 import { friendlyUserMessage } from "@/lib/user-message";
@@ -36,9 +38,24 @@ export default function TrackOrderPage() {
     { orderId },
     {
       enabled: Number.isInteger(orderId) && orderId > 0,
-      refetchInterval: 5000,
+      // Polling pauses while the app is in the background (react-query default).
+      refetchInterval: (current) => trackRefreshMs(current.state.data?.status),
+      refetchOnWindowFocus: true,
     },
   );
+  const refetchOrder = query.refetch;
+  // Coming back to this screen or to the app shows the latest status at once.
+  useFocusEffect(
+    useCallback(() => {
+      void refetchOrder();
+    }, [refetchOrder]),
+  );
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refetchOrder();
+    });
+    return () => subscription.remove();
+  }, [refetchOrder]);
   const cancelOrder = trpc.pediu.orders.status.useMutation({
     onSuccess: () => void query.refetch(),
   });
@@ -46,7 +63,8 @@ export default function TrackOrderPage() {
     { paymentId },
     {
       enabled: Number.isInteger(paymentId) && paymentId > 0,
-      refetchInterval: 5000,
+      refetchInterval: (current) =>
+        !current.state.data || current.state.data.status === "pending" ? 5000 : false,
     },
   );
 

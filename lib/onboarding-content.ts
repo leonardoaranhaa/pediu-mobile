@@ -22,7 +22,7 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
     id: "acompanhe",
     eyebrow: "ACOMPANHE",
     title: "Seu pedido do começo ao fim.",
-    body: "Atualizações em tempo real, mapa ao vivo e chat com o entregador. Sem surpresa na porta.",
+    body: "Atualizações em tempo real e o caminho da entrega no mapa. Sem surpresa na porta.",
     reaction: "curious",
     speech: "Estou de olho no caminho. Já já chega quentinho!",
   },

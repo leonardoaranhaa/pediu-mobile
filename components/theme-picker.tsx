@@ -22,11 +22,11 @@ import * as Auth from "@/lib/_core/auth";
 import {
   APP_THEMES,
   useAppPreferences,
-  type AppColorScheme,
   type AppMascotStyle,
   type AppTheme,
 } from "@/lib/app-preferences";
 import { trpc } from "@/lib/trpc";
+import { APPEARANCE_MODES, type AppearanceMode } from "@/lib/appearance-mode";
 import { useReducedMotion } from "react-native-reanimated";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
@@ -285,6 +285,15 @@ function MascotStyleOption({
   );
 }
 
+const APPEARANCE_COPY: Record<
+  AppearanceMode,
+  { icon: "brightness-auto" | "light-mode" | "dark-mode"; label: string; hint: string }
+> = {
+  system: { icon: "brightness-auto", label: "Sistema", hint: "Segue o celular" },
+  light: { icon: "light-mode", label: "Claro", hint: "Leve e luminoso" },
+  dark: { icon: "dark-mode", label: "Escuro", hint: "Mais confortável à noite" },
+};
+
 function AppearanceOption({
   mode,
   selected,
@@ -292,7 +301,7 @@ function AppearanceOption({
   motionEnabled,
   onPress,
 }: {
-  mode: AppColorScheme;
+  mode: AppearanceMode;
   selected: boolean;
   theme: AppTheme;
   motionEnabled: boolean;
@@ -308,7 +317,7 @@ function AppearanceOption({
       useNativeDriver: true,
     }).start();
   }, [motionEnabled, progress, reducedMotion, selected]);
-  const isDark = mode === "dark";
+  const copy = APPEARANCE_COPY[mode];
 
   return (
     <Pressable
@@ -337,15 +346,15 @@ function AppearanceOption({
         }}
       >
         <MaterialIcons
-          name={isDark ? "dark-mode" : "light-mode"}
+          name={copy.icon}
           size={19}
           color={selected ? theme.primary : theme.muted}
         />
         <Text style={{ color: theme.ink, fontSize: 12, fontWeight: "900" }}>
-          {isDark ? "Escuro" : "Claro"}
+          {copy.label}
         </Text>
         <Text style={{ color: theme.muted, fontSize: 10 }}>
-          {isDark ? "Mais confortável à noite" : "Leve e luminoso"}
+          {copy.hint}
         </Text>
       </Animated.View>
     </Pressable>
@@ -442,8 +451,8 @@ export function ThemePicker({
   const {
     themeId,
     theme,
-    colorScheme,
-    setColorScheme,
+    appearanceMode,
+    setAppearanceMode,
     setTheme,
     setThemeForUser,
     customization,
@@ -458,6 +467,7 @@ export function ThemePicker({
   const updateTheme = trpc.pediu.account.profile.theme.update.useMutation();
   const utils = trpc.useUtils();
   const [visible, setVisible] = useState(false);
+  const [restored, setRestored] = useState(false);
   const modalProgress = useRef(new Animated.Value(0)).current;
   const { width: windowWidth } = useWindowDimensions();
   const modalHorizontalPadding = windowWidth
@@ -748,16 +758,19 @@ export function ThemePicker({
               </View>
               <View style={{ width: "100%", gap: 9 }}>
                 <Text style={[s.sectionTitle, { color: theme.ink }]}>Modo de aparência</Text>
-                <Text style={[s.muted, { color: theme.muted }]}>Alterne entre claro e escuro com uma transição suave.</Text>
+                <Text style={[s.muted, { color: theme.muted }]}>Siga o claro/escuro do celular ou fixe um dos dois.</Text>
                 <View style={{ width: "100%", flexDirection: "row", gap: 8 }}>
-                  {(["light", "dark"] as AppColorScheme[]).map((mode) => (
+                  {APPEARANCE_MODES.map((mode) => (
                     <AppearanceOption
                       key={mode}
                       mode={mode}
                       theme={theme}
                       motionEnabled={customization.motionEnabled}
-                      selected={colorScheme === mode}
-                      onPress={() => setColorScheme(mode)}
+                      selected={appearanceMode === mode}
+                      onPress={() => {
+                        setRestored(false);
+                        setAppearanceMode(mode);
+                      }}
                     />
                   ))}
                 </View>
@@ -838,7 +851,11 @@ export function ThemePicker({
                 />
               </View>
               <Pressable
-                onPress={resetCustomization}
+                accessibilityRole="button"
+                onPress={() => {
+                  resetCustomization();
+                  setRestored(true);
+                }}
                 style={{
                   width: "100%",
                   flexDirection: "row",
@@ -863,6 +880,14 @@ export function ThemePicker({
                   Restaurar personalização do Pediu
                 </Text>
               </Pressable>
+              {restored ? (
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={{ color: theme.muted, fontSize: 12, textAlign: "center" }}
+                >
+                  Pronto: mascote e opções voltaram ao padrão, e o claro/escuro segue o celular.
+                </Text>
+              ) : null}
             </ScrollView>
           </Animated.View>
         </View>

@@ -108,7 +108,7 @@ export default function SettingsPage() {
       ))}
 
       <Text style={s.muted}>
-        Suas cores e o mascote ficam salvos nesta conta. Sem conta, ficam só neste celular.
+        Com conta, a paleta de cores fica salva nela e vale em outro celular. O mascote e as demais escolhas ficam salvos neste celular.
       </Text>
     </Page>
   );

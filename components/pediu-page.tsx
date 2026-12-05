@@ -1,6 +1,6 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import {
   Keyboard,
   Platform,
@@ -99,6 +99,7 @@ export function Page({
   action,
   onBack,
   dock,
+  scrollRef,
 }: {
   children: ReactNode;
   title: string;
@@ -107,6 +108,8 @@ export function Page({
   action?: ReactNode;
   onBack?: () => void;
   dock?: ReactNode;
+  /** Lets a screen scroll its content, e.g. to a field that needs attention. */
+  scrollRef?: RefObject<ScrollView | null>;
 }) {
   const { theme } = useAppPreferences();
   const insets = useSafeAreaInsets();
@@ -144,6 +147,7 @@ export function Page({
         style={[s.backgroundOrb, s.backgroundOrbTwo, { backgroundColor: theme.iconBackground, opacity: 0.35 }]}
       />
       <ScrollView
+        ref={scrollRef}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
@@ -221,20 +225,31 @@ export function Section({
   );
 }
 
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+export function Field({
+  label,
+  error,
+  ...props
+}: TextInputProps & { label: string; /** Shown under the field, in the danger color. */ error?: string }) {
   const { theme } = useAppPreferences();
   return (
     <View style={{ gap: 7 }}>
       <Text style={s.label}>{label}</Text>
       <TextInput
+        accessibilityLabel={label}
+        accessibilityHint={error}
         {...props}
         placeholderTextColor={theme.muted}
         style={[
           s.input,
-          { backgroundColor: theme.canvas, borderColor: theme.line, color: theme.ink },
+          { backgroundColor: theme.canvas, borderColor: error ? theme.danger : theme.line, color: theme.ink },
           props.multiline && { minHeight: 86, textAlignVertical: "top" },
         ]}
       />
+      {error ? (
+        <Text accessibilityLiveRegion="polite" style={{ color: theme.danger, fontSize: 13, fontWeight: "700" }}>
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }

@@ -5,6 +5,7 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   Card,
   Field,
+  OutlineButton,
   Page,
   PrimaryButton,
   PEDIU,
@@ -15,7 +16,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { cartFlashEligible, cartNoteForOrder } from "@/lib/cart";
 import { cancellationPolicyCopy, deliverySummaryCopy } from "@/lib/checkout-copy";
 import { confirmAction } from "@/lib/confirm";
-import { friendlyUserMessage } from "@/lib/user-message";
+import { friendlyUserMessage, isNetworkError, userFacingError } from "@/lib/user-message";
 import { useCart } from "@/providers/cart-provider";
 import { trpc } from "@/lib/trpc";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
@@ -117,7 +118,13 @@ export default function CheckoutScreen() {
     enabled: isAuthenticated && hydrated && items.length > 0,
     retry: false,
     refetchOnWindowFocus: false,
+    // Offline on a phone (no online detection there): keep trying so the
+    // screen recovers by itself when the connection is back.
+    refetchInterval: (query) => (isNetworkError(query.state.error) ? 5000 : false),
   });
+  // On the web the query pauses while offline; on a phone the fetch fails.
+  const quoteOffline =
+    quote.fetchStatus === "paused" || (quote.isError && isNetworkError(quote.error));
   const createPix = trpc.pediu.payments.createPix.useMutation();
   const createOrder = trpc.pediu.orders.create.useMutation({
     onSuccess: async (result) => {
@@ -316,10 +323,21 @@ export default function CheckoutScreen() {
             Conferindo preços, disponibilidade e cupom...
           </Text>
         ) : null}
-        {quote.isError ? (
+        {quoteOffline ? (
           <>
-            <Text style={{ color: PEDIU.coral, fontSize: 12 }}>
-              {quote.error.message}
+            <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.danger, fontWeight: "800" }}>
+              Sem conexão com a internet.
+            </Text>
+            <Text style={s.muted}>
+              Sua sacola continua salva. Quando a conexão voltar, os valores aparecem aqui sozinhos.
+            </Text>
+            <OutlineButton title="Tentar de novo" onPress={() => void quote.refetch()} />
+          </>
+        ) : null}
+        {quote.isError && !quoteOffline ? (
+          <>
+            <Text style={{ color: PEDIU.danger, fontSize: 13, fontWeight: "700" }}>
+              {userFacingError(quote.error)}
             </Text>
             <PrimaryButton
               title="Atualizar cotação"
@@ -333,7 +351,7 @@ export default function CheckoutScreen() {
             <View style={{ gap: 6, marginTop: 10 }}>
               {quote.data.items.map((item) => (
                 <View key={item.productId} style={row}>
-                  <Text style={s.muted}>
+                  <Text style={[s.muted, { flex: 1 }]}>
                     {item.quantity} × {item.name}
                   </Text>
                   <Text style={valueStyles.value}>{money(item.lineTotal)}</Text>
@@ -390,7 +408,10 @@ export default function CheckoutScreen() {
           </>
         ) : (
           <Text style={s.muted}>
-            Total estimado: {money(estimatedTotal)}. O valor final aparece quando o endereço estiver escolhido.
+            Total estimado: {money(estimatedTotal)}.
+            {!quoteOffline && effectiveFulfillmentMode === "delivery" && !addressId
+              ? " O valor final aparece quando o endereço estiver escolhido."
+              : ""}
           </Text>
         )}
       </Card>
@@ -670,14 +691,18 @@ export default function CheckoutScreen() {
             multiline
             editable={false}
           />
-          <PrimaryButton
-            title={
-              addresses.data?.length
-                ? "Cadastrar ou corrigir endereço"
-                : "Cadastrar endereço"
-            }
-            onPress={() => router.push("/account/addresses")}
-          />
+          {/* Secondary once there is an address: "Confirmar pedido" stays the main action. */}
+          {addresses.data?.length ? (
+            <OutlineButton
+              title="Adicionar ou corrigir endereço"
+              onPress={() => router.push("/account/addresses")}
+            />
+          ) : (
+            <PrimaryButton
+              title="Cadastrar endereço"
+              onPress={() => router.push("/account/addresses")}
+            />
+          )}
           <Text style={s.muted}>
             A entrega usa um endereço salvo, com um ponto no mapa. Se o ponto
             faltar, abra o endereço e marque a porta no mapa.
@@ -803,8 +828,10 @@ export default function CheckoutScreen() {
 const row = {
   flexDirection: "row" as const,
   justifyContent: "space-between" as const,
+  gap: 12,
 };
-const valueStyles = themedStyleSheet(() => ({ value: { color: PEDIU.ink, fontWeight: "800" as const } }));
+// Prices never wrap: the label next to them takes the remaining width.
+const valueStyles = themedStyleSheet(() => ({ value: { color: PEDIU.ink, fontWeight: "800" as const, flexShrink: 0 } }));
 const checkoutStyles = themedStyleSheet(() => ({
   infoPanel: {
     flexDirection: "row",

@@ -7,7 +7,7 @@ import { confirmAction } from "@/lib/confirm";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/hooks/use-auth";
 import { PinMap } from "@/components/pin-map";
-import { placeAddressOnMap } from "@/lib/address-lookup";
+import { lookupCep, placeAddressOnMap } from "@/lib/address-lookup";
 import { useAppPreferences } from "@/lib/app-preferences";
 
 type AddressForm = {
@@ -58,6 +58,28 @@ export default function AddressesPage() {
   const error = create.error ?? update.error ?? remove.error ?? setDefault.error;
 
   const setField = (field: keyof AddressForm, value: string) => setForm((current) => ({ ...current, [field]: value }));
+  // A full CEP fills street, neighborhood, city and UF that are still empty.
+  const changeCep = (value: string) => {
+    const cep = value.replace(/\D/g, "").slice(0, 8);
+    setField("postalCode", cep);
+    if (cep.length !== 8) return;
+    void lookupCep(cep)
+      .then((place) => {
+        if (!place) return;
+        setForm((current) =>
+          current.postalCode !== cep
+            ? current
+            : {
+                ...current,
+                street: current.street || place.street,
+                neighborhood: current.neighborhood || place.neighborhood,
+                city: current.city || place.city,
+                state: current.state || place.state,
+              },
+        );
+      })
+      .catch(() => undefined);
+  };
   const startEdit = (address: NonNullable<typeof addresses.data>[number]) => {
     setEditingId(address.id);
     setForm({
@@ -154,19 +176,20 @@ export default function AddressesPage() {
   return <Page title="Meus endereços" eyebrow="SUA CONTA" back>
     <Card>
       <Text style={s.sectionTitle}>{editingId ? "Editar endereço" : "Adicionar endereço"}</Text>
-      <Field label="Identificação" value={form.label} onChangeText={(value) => setField("label", value)} placeholder="Casa ou trabalho" />
+      <Field label="CEP" value={form.postalCode} onChangeText={changeCep} placeholder="Só os 8 números" keyboardType="number-pad" />
+      <Text style={s.muted}>Com o CEP, preenchemos rua, bairro e cidade. Os textos em cinza são só exemplos.</Text>
+      <Field label="Identificação" value={form.label} onChangeText={(value) => setField("label", value)} placeholder="Ex.: Casa ou Trabalho" />
       <Field label="DESTINATÁRIO" value={form.recipientName} onChangeText={(value) => setField("recipientName", value)} placeholder="Nome de quem recebe" />
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1 }}><Field label="RUA" value={form.street} onChangeText={(value) => setField("street", value)} placeholder="Rua das Flores" /></View>
-        <View style={{ width: 92 }}><Field label="NÚMERO" value={form.number} onChangeText={(value) => setField("number", value)} placeholder="100" /></View>
+        <View style={{ flex: 1 }}><Field label="RUA" value={form.street} onChangeText={(value) => setField("street", value)} placeholder="Ex.: Rua das Flores" /></View>
+        <View style={{ width: 96 }}><Field label="NÚMERO" value={form.number} onChangeText={(value) => setField("number", value)} placeholder="Ex.: 100" /></View>
       </View>
       <Field label="COMPLEMENTO" value={form.complement} onChangeText={(value) => setField("complement", value)} placeholder="Apartamento, bloco ou referência" />
-      <Field label="BAIRRO" value={form.neighborhood} onChangeText={(value) => setField("neighborhood", value)} placeholder="Centro" />
+      <Field label="BAIRRO" value={form.neighborhood} onChangeText={(value) => setField("neighborhood", value)} placeholder="Ex.: Centro" />
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1 }}><Field label="CIDADE" value={form.city} onChangeText={(value) => setField("city", value)} placeholder="São Paulo" /></View>
-        <View style={{ width: 74 }}><Field label="UF" value={form.state} onChangeText={(value) => setField("state", value.slice(0, 2))} placeholder="SP" autoCapitalize="characters" /></View>
+        <View style={{ flex: 1 }}><Field label="CIDADE" value={form.city} onChangeText={(value) => setField("city", value)} placeholder="Ex.: São Paulo" /></View>
+        <View style={{ width: 90 }}><Field label="UF" value={form.state} onChangeText={(value) => setField("state", value.slice(0, 2))} placeholder="Ex.: SP" autoCapitalize="characters" /></View>
       </View>
-      <Field label="CEP" value={form.postalCode} onChangeText={(value) => setField("postalCode", value.replace(/\D/g, "").slice(0, 8))} placeholder="01001000" keyboardType="number-pad" />
       <Text style={s.muted}>Toque em ver no mapa. Se o ponto não ficar no lugar certo, arraste ele antes de salvar.</Text>
       {pin ? (
         <PinMap

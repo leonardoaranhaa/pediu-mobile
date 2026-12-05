@@ -235,6 +235,34 @@ export function normalizeCustomization(value: unknown): AppCustomization {
   };
 }
 
+/**
+ * Which palette to use when an account signs in on this device. The first time
+ * an account signs in here, a palette the visitor picked (anything but the
+ * default) is carried into the account while the account still has the
+ * default, so the choice made before signing up is not lost. Otherwise the
+ * account's saved palette wins, then the one remembered on this device.
+ */
+export function themeOnSignIn(input: {
+  account: string | null | undefined;
+  visitor: string | null | undefined;
+  rememberedForAccount: string | null | undefined;
+}): { themeId: AppThemeId | undefined; saveToAccount: boolean } {
+  const account = isAppThemeId(input.account) ? input.account : undefined;
+  const visitor = isAppThemeId(input.visitor) ? input.visitor : undefined;
+  const remembered = isAppThemeId(input.rememberedForAccount)
+    ? input.rememberedForAccount
+    : undefined;
+  if (
+    !remembered &&
+    visitor &&
+    visitor !== "classic" &&
+    (!account || account === "classic")
+  ) {
+    return { themeId: visitor, saveToAccount: true };
+  }
+  return { themeId: account ?? remembered, saveToAccount: false };
+}
+
 export function isAppThemeId(
   value: string | null | undefined,
 ): value is AppThemeId {
