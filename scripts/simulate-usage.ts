@@ -766,11 +766,15 @@ async function checkInvariants() {
     const events = await sql<{ orderId: number; seq: string }[]>`
       select "orderId", string_agg("eventType", '>' order by id) as seq from pediu_delivery_events
       where "orderId" in ${sql(ids)} group by "orderId"`;
-    const goodDelivered = "Pendente>Aceito>Preparando>Pronto>A caminho>Entregue";
+    // "Motoboy na loja" is recorded when the courier taps "Cheguei na loja"; it is optional.
+    const goodDelivered = new Set([
+      "Pendente>Aceito>Preparando>Pronto>A caminho>Entregue",
+      "Pendente>Aceito>Preparando>Pronto>Motoboy na loja>A caminho>Entregue",
+    ]);
     const deliveredIds = new Set(
       (await sql<{ id: number }[]>`select id from pediu_orders where id in ${sql(ids)} and status = 'Entregue'`).map((row) => row.id),
     );
-    const badSeq = events.filter((row) => deliveredIds.has(row.orderId) && row.seq !== goodDelivered);
+    const badSeq = events.filter((row) => deliveredIds.has(row.orderId) && !goodDelivered.has(row.seq));
     results.push({
       check: "delivered orders followed every status in order",
       ok: badSeq.length === 0,
