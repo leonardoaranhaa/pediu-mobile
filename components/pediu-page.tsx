@@ -19,8 +19,19 @@ import { bottomSafeInset } from "@/lib/screen-space";
 import { activeThemeVersion, getActiveTheme } from "@/lib/active-theme";
 import type { AppTheme } from "@/lib/app-preferences-core";
 
+export { themedStyleSheet } from "@/lib/themed-style-sheet";
+
 const PEDIU_BASE = {
-  coral: "#E20D2A",
+  /** The theme accent (red in Clássico, teal in Onda, pink in Pôr do sol). */
+  coral: "#DA0C28",
+  /** Text and icons on `coral`/primary backgrounds. */
+  onPrimary: "#FFFFFF",
+  /** Cards and raised surfaces. */
+  card: "#FFFFFF",
+  /** Text on `deep` surfaces. */
+  onDeep: "#FFFDF9",
+  /** Errors and destructive actions; stays red in every theme. */
+  danger: "#C81E1E",
   coralSoft: "#FFE7E7",
   orange: "#FF8A3D",
   ink: "#111111",
@@ -36,7 +47,12 @@ const PEDIU_BASE = {
   peach: "#FFF0D7",
 };
 
-/** Brand colors; the neutral ones (ink, text, muted, canvas, line, deep) follow the active theme. */
+/**
+ * App colors that follow the active theme: the accent (`coral`, `coralSoft`),
+ * neutrals (ink, text, muted, canvas, line, card, deep) and status colors.
+ * `white`, `yellow`, `orange` and `peach` are fixed; use `onPrimary` for text
+ * on the accent and `card` for surfaces, never `white`.
+ */
 export const PEDIU: typeof PEDIU_BASE = new Proxy(PEDIU_BASE, {
   get(base, key: string) {
     const theme = getActiveTheme();
@@ -53,6 +69,22 @@ export const PEDIU: typeof PEDIU_BASE = new Proxy(PEDIU_BASE, {
           return theme.line;
         case "deep":
           return theme.deep;
+        case "onDeep":
+          return theme.onDeep;
+        case "coral":
+          return theme.primary;
+        case "coralSoft":
+          return theme.primarySoft;
+        case "onPrimary":
+          return theme.onPrimary;
+        case "card":
+          return theme.card;
+        case "danger":
+          return theme.danger;
+        case "green":
+          return theme.success;
+        case "peach":
+          return theme.tint;
       }
     }
     return base[key as keyof typeof PEDIU_BASE];
@@ -228,7 +260,7 @@ export function PrimaryButton({
         { backgroundColor: theme.primary, shadowColor: theme.primary },
         disabled
           ? {
-              backgroundColor: "#C96B78",
+              opacity: 0.5,
               shadowOpacity: 0,
               elevation: 0,
             }
@@ -236,8 +268,8 @@ export function PrimaryButton({
         style,
       ]}
     >
-      <Text style={s.primaryText}>{title}</Text>
-      <MaterialIcons name="arrow-forward" size={18} color={PEDIU.white} />
+      <Text style={[s.primaryText, { color: theme.onPrimary }]}>{title}</Text>
+      <MaterialIcons name="arrow-forward" size={18} color={theme.onPrimary} />
     </PediuPressable>
   );
 }
@@ -267,7 +299,7 @@ export function OutlineButton({
         style,
       ]}
     >
-      <Text style={[s.outlineText, { color: selected ? PEDIU.white : theme.primary }]}>{title}</Text>
+      <Text style={[s.outlineText, { color: selected ? theme.onPrimary : theme.primary }]}>{title}</Text>
     </PediuPressable>
   );
 }
@@ -539,7 +571,6 @@ function themedStyles(theme: AppTheme): PageStyles {
     ...baseStyles,
     root: { ...baseStyles.root, backgroundColor: theme.canvas },
     back: { ...baseStyles.back, backgroundColor: theme.card, borderColor: theme.line },
-    eyebrow: { ...baseStyles.eyebrow, color: theme.primary },
     title: { ...baseStyles.title, color: theme.text },
     card: { ...baseStyles.card, backgroundColor: theme.card, borderColor: theme.line },
     sectionTitle: { ...baseStyles.sectionTitle, color: theme.text },
@@ -547,6 +578,8 @@ function themedStyles(theme: AppTheme): PageStyles {
     label: { ...baseStyles.label, color: theme.muted },
     input: { ...baseStyles.input, backgroundColor: theme.canvas, borderColor: theme.line, color: theme.text },
     primary: { ...baseStyles.primary, backgroundColor: theme.primary, shadowColor: theme.primary },
+    primaryText: { ...baseStyles.primaryText, color: theme.onPrimary },
+    eyebrow: { ...baseStyles.eyebrow, color: theme.primary },
     outline: { ...baseStyles.outline, borderColor: theme.primary },
     outlineText: { ...baseStyles.outlineText, color: theme.primary },
     row: { ...baseStyles.row, backgroundColor: theme.card, borderColor: theme.line },
