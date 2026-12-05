@@ -24,8 +24,18 @@ function send(lat, lng) {
   else window.parent.postMessage(message, '*');
 }
 markers.forEach((marker, index) => {
-  const pin = L.marker([marker.latitude, marker.longitude], { draggable: ${draggable ? "true" : "false"} && index === 0 }).addTo(map);
+  const movable = ${draggable ? "true" : "false"} && index === 0;
+  // Fixed points (store, courier, destination) get their own color and a
+  // visible name, so several pins on one map can be told apart.
+  const pin = movable || !marker.color
+    ? L.marker([marker.latitude, marker.longitude], { draggable: movable }).addTo(map)
+    : L.circleMarker([marker.latitude, marker.longitude], { radius: 10, color: '#FFFFFF', weight: 3, fillColor: marker.color, fillOpacity: 1 }).addTo(map);
   pin.bindPopup(marker.label);
+  if (markers.length > 1) {
+    const name = document.createElement('span');
+    name.textContent = marker.label;
+    pin.bindTooltip(name, { permanent: true, direction: 'top', offset: [0, movable || !marker.color ? -32 : -10] });
+  }
   if (${draggable ? "true" : "false"} && index === 0) {
     pin.on('dragend', () => {
       const next = pin.getLatLng();

@@ -33,10 +33,10 @@ export default function TrackingMapPage() {
             ? [{ latitude: current.data.storePoint.latitude, longitude: current.data.storePoint.longitude, label: current.data.storePoint.name, color: PEDIU.coral }]
             : []),
           ...(current.data?.latestLocation
-            ? [{ latitude: Number(current.data.latestLocation.latitude), longitude: Number(current.data.latestLocation.longitude), label: "Entregador", color: PEDIU.ink }]
+            ? [{ latitude: Number(current.data.latestLocation.latitude), longitude: Number(current.data.latestLocation.longitude), label: "Motoboy", color: PEDIU.ink }]
             : []),
           ...(current.data?.destination
-            ? [{ latitude: current.data.destination.latitude, longitude: current.data.destination.longitude, label: "Entrega", color: "#0E7A45" }]
+            ? [{ latitude: current.data.destination.latitude, longitude: current.data.destination.longitude, label: "Seu endereço", color: "#0E7A45" }]
             : []),
         ]}
       />
