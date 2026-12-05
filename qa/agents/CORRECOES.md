@@ -5,7 +5,7 @@ Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens 
 
 Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
 
-Rodada 1: 30 corrigidos, 5 parciais, 0 em andamento, 17 pendentes, de 52. Piloto: 6 corrigidos, 0 parciais, 0 em andamento, 7 pendentes, de 13.
+Rodada 1: 37 corrigidos, 7 parciais, 0 em andamento, 8 pendentes, de 52. Piloto: 10 corrigidos, 0 parciais, 0 em andamento, 3 pendentes, de 13.
 
 ## Rodada 1 (personas 01, 10, 13, 15)
 
