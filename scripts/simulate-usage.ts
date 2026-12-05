@@ -27,6 +27,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import postgres from "postgres";
+import { completeCnpj } from "../shared/br-documents";
 
 // ---------------------------------------------------------------- settings
 
@@ -283,7 +284,7 @@ async function runMerchant(index: number) {
       kind: index % 5 === 4 ? "market" : "restaurant",
       legalName: `${name} LTDA`,
       taxIdKind: "cnpj",
-      taxId: `12.345.678/0001-${String(10 + (index % 89)).padStart(2, "0")}`,
+      taxId: completeCnpj(`1234567800${String(index % 100).padStart(2, "0")}`),
       responsibleName: `Lojista ${index + 1}`,
       prepMinutes: between(10, 30),
     },

@@ -1,3 +1,6 @@
+import { isValidCpf, taxIdKindOf, taxIdProblem, type TaxIdKind } from "../../shared/br-documents";
+import { openingHoursProblem } from "../../shared/pilot-ops";
+
 export type StoreApprovalStatus = "pending" | "approved" | "rejected";
 export type DeliveryFeeMode = "fixed" | "distance";
 
@@ -79,4 +82,36 @@ export function cardOnDeliveryRejection(
 
 export function roundMoney(value: number): string {
   return (Math.round((value + Number.EPSILON) * 100) / 100).toFixed(2);
+}
+
+/**
+ * Store fields the form also checks, checked again on the server: CNPJ/CPF
+ * check digits and opening hours from 00:00 to 23:59. Fields left out are
+ * not checked, so an update that does not touch them still goes through.
+ */
+export function storeInputProblems(input: {
+  taxId?: string;
+  taxIdKind?: TaxIdKind;
+  responsibleTaxId?: string;
+  openingHours?: string;
+}): { path: string; message: string }[] {
+  const problems: { path: string; message: string }[] = [];
+  const taxId = input.taxId?.trim();
+  if (taxId) {
+    const kind = input.taxIdKind ?? taxIdKindOf(taxId);
+    const message = kind
+      ? taxIdProblem(kind, taxId)
+      : "Informe um CNPJ com 14 números ou um CPF com 11.";
+    if (message) problems.push({ path: "taxId", message });
+  }
+  const responsible = input.responsibleTaxId?.trim();
+  if (responsible && !isValidCpf(responsible)) {
+    problems.push({
+      path: "responsibleTaxId",
+      message: "O CPF do responsável não é válido. Confira os números.",
+    });
+  }
+  const hours = openingHoursProblem(input.openingHours);
+  if (hours) problems.push({ path: "openingHours", message: hours });
+  return problems;
 }
