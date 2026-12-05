@@ -29,10 +29,10 @@ Rodada 1: 13 corrigidos, 5 parciais, 5 em andamento, 29 pendentes, de 52. Piloto
 | R1-16 | P2 | Sem internet, checkout culpa o endereço em vez da conexão | 01-cliente-primeira-vez | Pendente | — |  |
 | R1-17 | P2 | Controles pequenos na sacola e estrelas de avaliação com contraste 1,32 | 01-cliente-primeira-vez | Parcial | — | Contraste na onda 2; tamanho dos controles pendente |
 | R1-18 | P2 | Botões sem papel e campos/interruptores sem rótulo para TalkBack | 01-cliente-primeira-vez | Pendente | — |  |
-| R1-19 | P2 | Horário aceita e salva 25:00 | 10-lojista-novo | Pendente | — |  |
-| R1-20 | P2 | Foto do produto não aparece no catálogo do lojista (mostra 🍰) | 10-lojista-novo | Pendente | — |  |
-| R1-21 | P2 | Sem controle de estoque para restaurante, embora a dica prometa | 10-lojista-novo | Pendente | — |  |
-| R1-22 | P2 | Loja em análise mostra botão verde Aberta | 10-lojista-novo | Pendente | — |  |
+| R1-19 | P2 | Horário aceita e salva 25:00 | 10-lojista-novo | Corrigido | 53d1131 | Editor marca o campo e diz o dia errado (00:00 a 23:59); Ajustes não salva; servidor recusa (stores.update). |
+| R1-20 | P2 | Foto do produto não aparece no catálogo do lojista (mostra 🍰) | 10-lojista-novo | Corrigido | 53d1131 | A lista do painel / não repassava imageData para a linha do catálogo; agora mostra a miniatura. |
+| R1-21 | P2 | Sem controle de estoque para restaurante, embora a dica prometa | 10-lojista-novo | Corrigido | 53d1131 | Não há tela de estoque para nenhum tipo de loja (só a API). Dica do tour corrigida para "Preço, foto e disponibilidade"; tela de estoque fica como melhoria. |
+| R1-22 | P2 | Loja em análise mostra botão verde Aberta | 10-lojista-novo | Corrigido | 53d1131 | Pílula mostra "Em análise" (ou "Não aprovada") e não alterna; Ajustes explica que a loja só aparece após aprovação. |
 | R1-23 | P2 | E-mail inválido só desabilita o botão, sem mensagem | 10-lojista-novo | Pendente | — |  |
 | R1-24 | P2 | Letra grande corta valores, aba Ajustes e campos de horário | 10-lojista-novo | Pendente | — |  |
 | R1-25 | P2 | Campos de cadastro sem rótulo acessível | 10-lojista-novo | Pendente | — |  |
@@ -51,10 +51,10 @@ Rodada 1: 13 corrigidos, 5 parciais, 5 em andamento, 29 pendentes, de 52. Piloto
 | R1-38 | P3 | Endereço: cabeçalho só GPS no web, exemplos parecem preenchidos, CEP por último, sem confirmação | 01-cliente-primeira-vez | Pendente | — |  |
 | R1-39 | P3 | Termos difíceis, prazo divergente, preço quebrado, botões concorrentes, alfinetes iguais no mapa | 01-cliente-primeira-vez | Pendente | — |  |
 | R1-40 | P3 | Primeira abertura levou 15 s (provável bundle de desenvolvimento) | 01-cliente-primeira-vez | Pendente | — |  |
-| R1-41 | P3 | CNPJ com dígito verificador errado é aceito | 10-lojista-novo | Pendente | — |  |
+| R1-41 | P3 | CNPJ com dígito verificador errado é aceito | 10-lojista-novo | Corrigido | 53d1131 | shared/br-documents.ts valida CNPJ/CPF (loja e responsável) no formulário e em stores.create/update. |
 | R1-42 | P3 | Termos de uso não são aceitos no cadastro | 10-lojista-novo | Corrigido | b04cc9a |  |
-| R1-43 | P3 | Ver no mapa falha sem explicar | 10-lojista-novo | Pendente | — |  |
-| R1-44 | P3 | Textos e polimento (jargão, exemplos que parecem dados, horário padrão 11-23, sem aviso de aprovação) | 10-lojista-novo | Pendente | — |  |
+| R1-43 | P3 | Ver no mapa falha sem explicar | 10-lojista-novo | Corrigido | 53d1131 | Falha de rede/CORS tem mensagem própria; se o CEP tem coordenadas, o pino fica no CEP com aviso para arrastar. |
+| R1-44 | P3 | Textos e polimento (jargão, exemplos que parecem dados, horário padrão 11-23, sem aviso de aprovação) | 10-lojista-novo | Parcial | 53d1131 | Feitos no lojista: jargão do catálogo, placeholders "Ex.:", aviso da sugestão de horário, aviso de aprovação no cadastro e no banner. Fora: cor mais clara dos placeholders (tema), itens de onboarding/cadastro de conta. |
 | R1-45 | P3 | Sem confirmação visual após entregar | 13-motoboy-entregas | Corrigido | f07499b |  |
 | R1-46 | P3 | Recusar sem confirmação nem desfazer | 13-motoboy-entregas | Pendente | — |  |
 | R1-47 | P3 | Oferta que vence antes aparece embaixo | 13-motoboy-entregas | Pendente | — |  |
