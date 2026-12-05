@@ -38,7 +38,7 @@ function Rating({
             <Text
               style={{
                 fontSize: 30,
-                color: n <= value ? PEDIU.coral : PEDIU.line,
+                color: n <= value ? PEDIU.coral : PEDIU.muted,
               }}
             >
               ★
