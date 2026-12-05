@@ -1,6 +1,7 @@
 import { DEFAULT_IMAGE_MODEL, DEFAULT_SPEECH_MODEL, DEFAULT_TEXT_MODEL } from "../shared/ai-models";
 import {
   and,
+  asc,
   desc,
   eq,
   gt,
@@ -4824,7 +4825,8 @@ export async function listPendingDeliveryOffers(courierUserId: number) {
         eq(deliveryOffers.status, "pending"),
       ),
     )
-    .orderBy(desc(deliveryOffers.createdAt))
+    // The offer that expires first comes first (the app sorts the same way).
+    .orderBy(asc(deliveryOffers.expiresAt), asc(deliveryOffers.id))
     .limit(50);
 }
 
