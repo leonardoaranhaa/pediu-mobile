@@ -19,6 +19,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useDismissOnBack } from "@/hooks/use-dismiss-on-back";
 import { bottomSafeInset } from "@/lib/screen-space";
 import { cartLineKey, type CartProduct } from "@/lib/cart";
 import { useAppPreferences } from "@/lib/app-preferences";
@@ -68,6 +69,8 @@ export function AssistantChat({
   const { theme } = useAppPreferences();
   const cart = useCart();
   const insets = useSafeAreaInsets();
+  // Back (Android button, browser back, Escape) closes only this sheet.
+  useDismissOnBack(onClose);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder);
   const chat = trpc.pediu.assistant.chat.useMutation();
@@ -346,10 +349,10 @@ export function AssistantChat({
             returnKeyType="send"
           />
           <Pressable accessibilityLabel={recorderState.isRecording ? "Parar gravação" : "Falar com o assistente"} style={[styles.send, { backgroundColor: recorderState.isRecording ? theme.ink : theme.primary }]} onPress={() => void toggleMic()} disabled={busy && !recorderState.isRecording}>
-            <MaterialIcons name={recorderState.isRecording ? "stop" : "mic"} size={18} color="#FFFFFF" />
+            <MaterialIcons name={recorderState.isRecording ? "stop" : "mic"} size={18} color={recorderState.isRecording ? theme.canvas : theme.onPrimary} />
           </Pressable>
           <Pressable accessibilityLabel="Enviar" style={[styles.send, { backgroundColor: theme.primary }]} onPress={() => void send(draft)} disabled={busy || !draft.trim()}>
-            <MaterialIcons name="send" size={18} color="#FFFFFF" />
+            <MaterialIcons name="send" size={18} color={theme.onPrimary} />
           </Pressable>
         </View>
       </View>

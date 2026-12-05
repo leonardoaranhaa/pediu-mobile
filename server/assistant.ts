@@ -119,6 +119,18 @@ function blankTurn(reply: string): AssistantTurn {
   return { reply, cards: [], clientActions: [] };
 }
 
+/**
+ * A courier asking what they earned ("Quanto ganhei hoje?"). Answered straight
+ * from the earnings, with or without the AI model, so it is never "indisponível".
+ */
+export function asksCourierEarnings(text: string): boolean {
+  const plain = text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  return /\b(ganhei|ganhos?|ganhando|faturei|faturamento|recebi hoje)\b/.test(plain);
+}
+
 export async function runAssistantChat(input: {
   user: AssistantActor | null;
   messages: Array<{ role: "user" | "assistant"; content: string }>;
@@ -127,6 +139,21 @@ export async function runAssistantChat(input: {
   res?: unknown;
 }): Promise<AssistantTurn> {
   const audience = await resolveAssistantAudience(input.user);
+  const lastAsk = [...input.messages].reverse().find((message) => message.role === "user");
+  if (audience === "courier" && input.user && lastAsk && asksCourierEarnings(lastAsk.content)) {
+    const effect = await performAssistantTool("earnings_today", {}, {
+      user: input.user,
+      audience,
+      cart: input.cart,
+      req: input.req,
+      res: input.res,
+    });
+    return presentTurn({
+      reply: `${effect.text} O histórico completo fica na aba Ganhos.`,
+      cards: effect.cards,
+      clientActions: [],
+    });
+  }
   if (!openAiConfigured()) return presentTurn(blankTurn(ASSISTANT_UNAVAILABLE));
   const settings = await db.getPlatformSettings().catch(() => null);
   const model = settings?.textModel?.trim() || DEFAULT_TEXT_MODEL;

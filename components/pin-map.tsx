@@ -79,24 +79,43 @@ export function PinMap({
   return <MapFrame html={frozen.current.html} onChange={onChange} />;
 }
 
-export function RouteMap({ markers }: { markers: Marker[] }) {
-  const html = useMemo(() => mapHtml(markers, false), [markers]);
+/**
+ * `interactive={false}` lets the touch or wheel pass to the page around the map,
+ * so a map inside a scrolling screen does not grab the scroll gesture.
+ */
+export function RouteMap({
+  markers,
+  interactive = true,
+  height = 240,
+}: {
+  markers: Marker[];
+  interactive?: boolean;
+  height?: number;
+}) {
+  // Rebuilt only when the points change, so a parent re-render does not reload the map.
+  const key = JSON.stringify(markers);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const html = useMemo(() => mapHtml(markers, false), [key]);
   if (!markers.length) {
     return (
-      <View style={{ height: 220, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "#F4F1EC" }}>
+      <View style={{ height: Math.min(height, 220), borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "#F4F1EC" }}>
         <Text>O mapa aparece quando a entrega tiver um ponto.</Text>
       </View>
     );
   }
-  return <MapFrame html={html} />;
+  return <MapFrame html={html} interactive={interactive} height={height} />;
 }
 
 function MapFrame({
   html,
   onChange,
+  interactive = true,
+  height = 240,
 }: {
   html: string;
   onChange?: (point: Point) => void;
+  interactive?: boolean;
+  height?: number;
 }) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -114,12 +133,21 @@ function MapFrame({
   if (Platform.OS === "web") {
     return createElement("iframe", {
       srcDoc: html,
-      style: { width: "100%", height: 240, border: 0, borderRadius: 16 },
+      style: {
+        width: "100%",
+        height,
+        border: 0,
+        borderRadius: 16,
+        pointerEvents: interactive ? "auto" : "none",
+      },
     });
   }
 
   return (
-    <View style={{ height: 240, borderRadius: 16, overflow: "hidden" }}>
+    <View
+      pointerEvents={interactive ? "auto" : "none"}
+      style={{ height, borderRadius: 16, overflow: "hidden" }}
+    >
       <WebView
         originWhitelist={["*"]}
         source={{ html }}

@@ -298,7 +298,8 @@ export type OpsDockItem = {
   onPress?: () => void;
 };
 
-export function OpsDock({ items }: { items: OpsDockItem[] }) {
+/** `compact`: a slimmer bar with icon and label side by side, for a phone held sideways. */
+export function OpsDock({ items, compact = false }: { items: OpsDockItem[]; compact?: boolean }) {
   const { theme } = useAppPreferences();
   const insets = useSafeAreaInsets();
   return (
@@ -307,9 +308,10 @@ export function OpsDock({ items }: { items: OpsDockItem[] }) {
       style={[
         styles.dockWrap,
         { bottom: bottomSafeInset(insets.bottom, Platform.OS) },
+        compact ? styles.dockWrapCompact : null,
       ]}
     >
-      <View style={styles.dock}>
+      <View style={[styles.dock, compact ? styles.dockCompact : null]}>
         {items.map((item) => (
           <PediuPressable
             key={item.label}
@@ -322,6 +324,7 @@ export function OpsDock({ items }: { items: OpsDockItem[] }) {
             }}
             style={[
               styles.dockItem,
+              compact ? styles.dockItemCompact : null,
               item.active ? { backgroundColor: theme.highlight } : null,
             ]}
           >
@@ -543,6 +546,9 @@ const styles = themedStyleSheet(() => ({
     gap: 2,
     paddingHorizontal: 10,
   },
+  dockWrapCompact: { left: 12, right: 12 },
+  dockCompact: { minHeight: 56, paddingVertical: 4, borderRadius: 28 },
+  dockItemCompact: { minHeight: 48, flexDirection: "row", gap: 6, borderRadius: 24 },
   dockLabel: {
     fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 12,
