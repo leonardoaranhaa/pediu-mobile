@@ -357,6 +357,9 @@ async function main() {
       "Aceito",
       "Preparando",
       "Pronto",
+      // The courier tapped "Cheguei na loja" above; the arrival is part of the
+      // customer's timeline (shared/pilot-ops.ts COURIER_AT_STORE_EVENT).
+      "Motoboy na loja",
       "A caminho",
     ]);
 
@@ -408,7 +411,7 @@ async function main() {
       (eventRows as Array<{ eventType: string }>).map(
         (event) => event.eventType,
       ),
-      ["Pendente", "Aceito", "Preparando", "Pronto", "A caminho", "Entregue"],
+      ["Pendente", "Aceito", "Preparando", "Pronto", "Motoboy na loja", "A caminho", "Entregue"],
     );
     const [inventoryRows] = await connection.execute(
       "SELECT stockQuantity, reservedQuantity FROM pediu_products WHERE id = ?",
