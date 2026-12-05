@@ -6,9 +6,9 @@ import { Platform, type ViewStyle } from "react-native";
 export const PEDIU_TOKENS = {
   fontDisplay: "Fredoka",
   fontBody: "Nunito",
-  primary: "#E20D2A",
+  primary: "#DA0C28",
   primarySoft: "#FFE8EB",
-  primaryFg: "#FFF7F5",
+  primaryFg: "#FFFFFF",
   accent: "#FFC400",
   accentFg: "#1A120C",
   ink: "#163B48",

@@ -32,6 +32,8 @@ export type AppTheme = {
   label: string;
   tagline: string;
   primary: string;
+  /** Text and icons drawn on a `primary` background (buttons, bars, badges). */
+  onPrimary: string;
   primarySoft: string;
   canvas: string;
   ink: string;
@@ -44,6 +46,12 @@ export type AppTheme = {
   highlight: string;
   highlightText: string;
   iconBackground: string;
+  /** Errors and destructive actions: red in every theme, readable on card and canvas. */
+  danger: string;
+  /** Confirmations ("Aberta", "Entregue"), readable on card and canvas. */
+  success: string;
+  /** Warm tinted box for notes and fees (peach in light mode); text and muted stay readable on it. */
+  tint: string;
 };
 
 export const APP_THEMES: AppTheme[] = [
@@ -51,8 +59,9 @@ export const APP_THEMES: AppTheme[] = [
     id: "classic",
     label: "Clássico",
     tagline: "Vermelho vivo, calor local e muita atitude",
-    primary: "#E20D2A",
-    primarySoft: "#FFE7E7",
+    primary: "#DA0C28",
+    onPrimary: "#FFFFFF",
+    primarySoft: "#FFEDED",
     canvas: "#F7F6F4",
     ink: "#111111",
     text: "#1A120C",
@@ -63,18 +72,22 @@ export const APP_THEMES: AppTheme[] = [
     onDeep: "#FFFDF9",
     highlight: "#FFC400",
     highlightText: "#1A120C",
-    iconBackground: "#FFE7E7",
+    iconBackground: "#FFEDED",
+    danger: "#C81E1E",
+    success: "#0B7A51",
+    tint: "#FFF0D7",
   },
   {
     id: "ocean",
     label: "Onda local",
     tagline: "Fresco, confiante e vibrante",
-    primary: "#008C95",
+    primary: "#00787F",
+    onPrimary: "#FFFFFF",
     primarySoft: "#E2F7F5",
     canvas: "#F1FBFA",
     ink: "#073B4C",
     text: "#12343B",
-    muted: "#68858A",
+    muted: "#4E6B70",
     line: "#D8ECEB",
     card: "#FFFFFF",
     deep: "#073B4C",
@@ -82,17 +95,21 @@ export const APP_THEMES: AppTheme[] = [
     highlight: "#7BDFF2",
     highlightText: "#073B4C",
     iconBackground: "#E2F7F5",
+    danger: "#C81E1E",
+    success: "#0B7A51",
+    tint: "#FFF0D7",
   },
   {
     id: "sunset",
     label: "Pôr do sol",
     tagline: "Criativo, doce e compartilhável",
-    primary: "#E64980",
+    primary: "#CC2D66",
+    onPrimary: "#FFFFFF",
     primarySoft: "#FFF0F5",
     canvas: "#FFF8FC",
     ink: "#44213B",
     text: "#382332",
-    muted: "#92788D",
+    muted: "#7A5C72",
     line: "#F2DDE8",
     card: "#FFFFFF",
     deep: "#44213B",
@@ -100,6 +117,9 @@ export const APP_THEMES: AppTheme[] = [
     highlight: "#FFCB77",
     highlightText: "#44213B",
     iconBackground: "#FFF0F5",
+    danger: "#C81E1E",
+    success: "#0B7A51",
+    tint: "#FFF0D7",
   },
 ];
 
@@ -114,7 +134,8 @@ const DARK_THEME_OVERRIDES: Record<
   }
 > = {
   classic: {
-    primary: "#FF5268",
+    primary: "#FF6377",
+    onPrimary: "#1A120C",
     primarySoft: "#4A2026",
     canvas: "#1A120C",
     ink: "#FFF4E8",
@@ -127,9 +148,13 @@ const DARK_THEME_OVERRIDES: Record<
     highlight: "#FFD85C",
     highlightText: "#2B2018",
     iconBackground: "#4A2026",
+    danger: "#FF8A80",
+    success: "#5FD39A",
+    tint: "#3A2A1C",
   },
   ocean: {
     primary: "#4FD1D9",
+    onPrimary: "#06282C",
     primarySoft: "#163C41",
     canvas: "#071C20",
     ink: "#E9FFFF",
@@ -142,9 +167,13 @@ const DARK_THEME_OVERRIDES: Record<
     highlight: "#9BEAF0",
     highlightText: "#073B4C",
     iconBackground: "#163C41",
+    danger: "#FF8A80",
+    success: "#5FD39A",
+    tint: "#173A3F",
   },
   sunset: {
     primary: "#FF7DA5",
+    onPrimary: "#2A0D1B",
     primarySoft: "#4C2435",
     canvas: "#21101A",
     ink: "#FFF0F6",
@@ -157,6 +186,9 @@ const DARK_THEME_OVERRIDES: Record<
     highlight: "#FFD38D",
     highlightText: "#44213B",
     iconBackground: "#4C2435",
+    danger: "#FF8A80",
+    success: "#5FD39A",
+    tint: "#43242F",
   },
 };
 
