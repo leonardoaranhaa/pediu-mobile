@@ -37,11 +37,11 @@ Rodada 1: 24 corrigidos, 6 parciais, 0 em andamento, 22 pendentes, de 52. Piloto
 | R1-24 | P2 | Letra grande corta valores, aba Ajustes e campos de horário | 10-lojista-novo | Pendente | — |  |
 | R1-25 | P2 | Campos de cadastro sem rótulo acessível | 10-lojista-novo | Pendente | — |  |
 | R1-26 | P2 | Lojista vê 'Procurando motoboy' após corrida aceita; Chamar de novo falha calado | 13-motoboy-entregas | Corrigido | f07499b |  |
-| R1-27 | P2 | Oferta expira sem aviso, Aceitar ativo em 0:00 | 13-motoboy-entregas | Pendente | — |  |
-| R1-28 | P2 | Mapa captura o gesto de rolar na corrida | 13-motoboy-entregas | Pendente | — |  |
+| R1-27 | P2 | Oferta expira sem aviso, Aceitar ativo em 0:00 | 13-motoboy-entregas | Corrigido | aba1829 | Em 0:00 o Aceitar desliga e o card diz "Oferta expirada" (ou o motivo do servidor, ex.: outro entregador aceitou) por 4 s. Se a oferta some antes do prazo sem resposta do servidor, diz "Esta corrida não está mais disponível" (o app não sabe se foi outro motoboy ou a loja) |
+| R1-28 | P2 | Mapa captura o gesto de rolar na corrida | 13-motoboy-entregas | Corrigido | aba1829 | O mapa da corrida ignora toques até tocar em "Mover mapa" (web e nativo); o mapa do cliente não mudou |
 | R1-29 | P2 | Código digitado e botões de pagamento com contraste ruim no escuro | 13-motoboy-entregas | Corrigido | 8f352e6, 7a936ac, 6236f5e | Código digitado claro no escuro; "Dinheiro recebido" amarelo com texto escuro |
 | R1-30 | P2 | Etiqueta Offline branca sobre branco | 13-motoboy-entregas | Corrigido | 8f352e6, 7a936ac, 6236f5e | Etiqueta Online/Offline com fundo e texto do tema |
-| R1-31 | P2 | Voltar do Android com assistente aberto fecha o app | 13-motoboy-entregas | Pendente | — |  |
+| R1-31 | P2 | Voltar do Android com assistente aberto fecha o app | 13-motoboy-entregas | Corrigido | aba1829 | Voltar fecha só o assistente: BackHandler no Android, entrada no histórico + Esc na web; vale também para cliente e loja |
 | R1-32 | P2 | Botões do motoboy sem papel de botão para TalkBack | 13-motoboy-entregas | Pendente | — |  |
 | R1-33 | P2 | Letra grande quebra nome e barra cobre cards | 13-motoboy-entregas | Pendente | — |  |
 | R1-34 | P2 | Cancelar em Meus pedidos sem confirmação | 15-ponta-a-ponta | Corrigido | 4870e3a |  |
@@ -56,13 +56,13 @@ Rodada 1: 24 corrigidos, 6 parciais, 0 em andamento, 22 pendentes, de 52. Piloto
 | R1-43 | P3 | Ver no mapa falha sem explicar | 10-lojista-novo | Corrigido | 53d1131 | Falha de rede/CORS tem mensagem própria; se o CEP tem coordenadas, o pino fica no CEP com aviso para arrastar. |
 | R1-44 | P3 | Textos e polimento (jargão, exemplos que parecem dados, horário padrão 11-23, sem aviso de aprovação) | 10-lojista-novo | Parcial | 53d1131 | Feitos no lojista: jargão do catálogo, placeholders "Ex.:", aviso da sugestão de horário, aviso de aprovação no cadastro e no banner. Fora: cor mais clara dos placeholders (não mudou: segue o texto secundário do tema), itens de onboarding/cadastro de conta. |
 | R1-45 | P3 | Sem confirmação visual após entregar | 13-motoboy-entregas | Corrigido | f07499b |  |
-| R1-46 | P3 | Recusar sem confirmação nem desfazer | 13-motoboy-entregas | Pendente | — |  |
-| R1-47 | P3 | Oferta que vence antes aparece embaixo | 13-motoboy-entregas | Pendente | — |  |
-| R1-48 | P3 | Sem aviso de sem internet; paisagem esconde a corrida; assistente não responde ganhos | 13-motoboy-entregas | Parcial | f07499b | Aviso de sem internet feito; paisagem e assistente pendentes |
+| R1-46 | P3 | Recusar sem confirmação nem desfazer | 13-motoboy-entregas | Corrigido | aba1829 | "Oferta recusada · Desfazer" por 5 s antes de enviar; sair da aba envia na hora |
+| R1-47 | P3 | Oferta que vence antes aparece embaixo | 13-motoboy-entregas | Corrigido | aba1829 | Ordem pelo prazo, no app e no servidor |
+| R1-48 | P3 | Sem aviso de sem internet; paisagem esconde a corrida; assistente não responde ganhos | 13-motoboy-entregas | Corrigido | f07499b, aba1829 | Paisagem: cabeçalho enxuto, botões lado a lado, mapa menor e barra de abas compacta (não testado em aparelho). Assistente responde os ganhos de hoje direto dos dados (com ou sem IA) e aponta a aba Ganhos |
 | R1-49 | P3 | Cupom difícil: código gigante sem copiar, exemplo BEMVINDO10 inválido, botão Remover após erro | 15-ponta-a-ponta | Corrigido | 2378c67 |  |
 | R1-50 | P3 | Voltar na aba Perfil fecha o app; Continuar escolhendo vai à home; barra da sacola cobre itens | 15-ponta-a-ponta | Pendente | — |  |
 | R1-51 | P3 | Textos confusos: PIX promete QR, Pendente sem contexto, Termos pendentes, Lifetime, endereço errado na oferta, pinos sem legenda | 15-ponta-a-ponta | Parcial | 2378c67, b04cc9a | Lifetime traduzido e termos aceitos no cadastro; demais textos pendentes |
-| R1-52 | P3 | Instabilidades vistas uma vez: atraso no A caminho, Confirmar entrega silencioso, som da loja com erro | 15-ponta-a-ponta | Parcial | f07499b | Confirmar entrega silencioso resolvido; demais pendentes |
+| R1-52 | P3 | Instabilidades vistas uma vez: atraso no A caminho, Confirmar entrega silencioso, som da loja com erro | 15-ponta-a-ponta | Parcial | f07499b, aba1829 | Confirmar entrega silencioso resolvido. Som da loja: na web só toca depois do primeiro toque na página (antes só vibra), sem o erro play(). Atraso no A caminho: /order/track consulta a cada 5 s, sem push; 3 s cabe no intervalo. Encurtar ou atualizar ao voltar para a tela fica com quem cuida da tela do cliente |
 
 ## Piloto (persona 02, versão anterior do app)
 
