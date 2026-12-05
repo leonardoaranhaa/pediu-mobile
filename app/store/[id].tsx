@@ -1,7 +1,8 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
 import { useLocalSearchParams, router } from "expo-router";
-import { Image, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Image, Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { storeHeaderCopy } from "@/lib/store-header";
 import { minimumOrderShortfall } from "@/shared/pilot-ops";
@@ -92,7 +93,7 @@ export default function StoreScreen() {
   if (!store || !header) {
     return (
       <View style={{ flex: 1, backgroundColor: PAGE, paddingTop: insets.top, paddingHorizontal: 16, gap: 12 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={goBack} style={{ width: 44, height: 44, justifyContent: "center" }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={goBack} style={{ width: 48, height: 48, justifyContent: "center" }}>
           <MaterialIcons name="arrow-back" size={22} color={T.text} />
         </Pressable>
         <Text style={{ fontFamily: T.fontBody, fontSize: 15, color: query.error ? T.primary : T.muted, fontWeight: query.error ? "700" : "400" }}>
@@ -129,9 +130,9 @@ export default function StoreScreen() {
                 position: "absolute",
                 top: insets.top + 12,
                 left: 16,
-                width: 44,
-                height: 44,
-                borderRadius: 22,
+                width: 48,
+                height: 48,
+                borderRadius: 24,
                 backgroundColor: T.surface,
                 alignItems: "center",
                 justifyContent: "center",
@@ -194,7 +195,7 @@ export default function StoreScreen() {
                     accessibilityRole="tab"
                     accessibilityState={{ selected }}
                     onPress={() => setCategory(item)}
-                    style={{ minHeight: 44, justifyContent: "center", borderBottomWidth: 3, borderBottomColor: selected ? T.primary : "transparent" }}
+                    style={{ minHeight: 48, minWidth: 48, alignItems: "center", justifyContent: "center", borderBottomWidth: 3, borderBottomColor: selected ? T.primary : "transparent" }}
                   >
                     <Text style={{ fontFamily: T.fontBody, fontSize: 15, fontWeight: selected ? "800" : "600", color: selected ? T.text : T.muted }}>
                       {item}
@@ -210,7 +211,7 @@ export default function StoreScreen() {
                 if (searchOpen) setMenuQuery("");
                 setSearchOpen(!searchOpen);
               }}
-              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+              style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
             >
               <MaterialIcons name={searchOpen ? "close" : "search"} size={22} color={T.text} />
             </Pressable>
@@ -218,11 +219,12 @@ export default function StoreScreen() {
           {searchOpen ? (
             <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
               <TextInput
+                accessibilityLabel="Buscar no cardápio"
                 autoFocus
                 value={menuQuery}
                 onChangeText={setMenuQuery}
                 placeholder="Buscar no cardápio"
-                placeholderTextColor={T.muted}
+                placeholderTextColor={T.placeholder}
                 style={{
                   backgroundColor: T.surface,
                   borderWidth: 1,

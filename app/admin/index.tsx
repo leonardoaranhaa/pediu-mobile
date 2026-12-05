@@ -1,6 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Page, PEDIU, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";

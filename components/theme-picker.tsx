@@ -5,12 +5,12 @@ import {
   Easing,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   Text,
   View,
   useWindowDimensions,
 } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PediuMascot } from "@/components/pediu-mascot";
@@ -55,6 +55,8 @@ function ThemeOption({
 
   return (
     <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected, checked: selected }}
       onPress={onPress}
       style={({ pressed }) => [pressed && { opacity: 0.84 }]}
     >
@@ -238,6 +240,8 @@ function MascotStyleOption({
   const option = labels[id];
   return (
     <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected, checked: selected }}
       onPress={onPress}
       style={{ width: "31%", flexGrow: 0, flexShrink: 1, minWidth: 0 }}
     >
@@ -322,7 +326,7 @@ function AppearanceOption({
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, checked: selected }}
       onPress={onPress}
       style={{ flex: 1, minWidth: 0 }}
     >
@@ -378,6 +382,10 @@ function PreferenceToggle({
 }) {
   return (
     <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={title}
+      accessibilityHint={subtitle}
+      accessibilityState={{ checked: value }}
       onPress={() => onChange(!value)}
       style={({ pressed }) => [
         {
@@ -579,17 +587,22 @@ export function ThemePicker({
           </Text>
         </View>
         <Pressable
+          accessibilityLabel="Abrir personalização"
           onPress={() => setVisible(true)}
-          style={{
-            backgroundColor: theme.deep,
-            borderRadius: 12,
-            paddingHorizontal: 11,
-            paddingVertical: 9,
-          }}
+          style={{ minWidth: 48, minHeight: 48, marginVertical: -8, justifyContent: "center" }}
         >
-          <Text style={{ color: theme.onDeep, fontSize: 11, fontWeight: "900" }}>
-            Abrir
-          </Text>
+          <View
+            style={{
+              backgroundColor: theme.deep,
+              borderRadius: 12,
+              paddingHorizontal: 11,
+              paddingVertical: 9,
+            }}
+          >
+            <Text style={{ color: theme.onDeep, fontSize: 11, fontWeight: "900" }}>
+              Abrir
+            </Text>
+          </View>
         </Pressable>
       </View>
       <Modal
@@ -671,17 +684,22 @@ export function ThemePicker({
                 </Text>
               </View>
               <Pressable
+                accessibilityLabel="Fechar"
                 onPress={close}
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 14,
-                  backgroundColor: theme.canvas,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
+                style={{ width: 48, height: 48, margin: -5, alignItems: "center", justifyContent: "center" }}
               >
-                <MaterialIcons name="close" size={20} color={theme.ink} />
+                <View
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 14,
+                    backgroundColor: theme.canvas,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <MaterialIcons name="close" size={20} color={theme.ink} />
+                </View>
               </Pressable>
             </View>
             <ScrollView

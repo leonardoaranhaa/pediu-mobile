@@ -1,4 +1,5 @@
-import { Image, Linking, Pressable, Text, View } from "react-native";
+import { Image, Linking, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   Card,

@@ -8,12 +8,12 @@ import {
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
-  Pressable,
   Text,
   View,
   useWindowDimensions,
   type ListRenderItemInfo,
 } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { MaterialIcons } from "@expo/vector-icons";
 import Animated, {
   useAnimatedStyle,
@@ -43,25 +43,28 @@ function Segment({
   onStage,
   onPress,
   label,
+  interactive,
 }: {
   state: "done" | "active" | "next";
   onStage: "light" | "dark";
   onPress: () => void;
   label: string;
+  /** False when the bar is too narrow for a 48dp target: it is then only a progress mark. */
+  interactive: boolean;
 }) {
   const reduced = useReducedMotion();
   const fill = useAnimatedStyle(() => ({
     width: withTiming(state === "next" ? "0%" : "100%", { duration: reduced ? 0 : 320 }),
   }));
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={{ top: 14, bottom: 14 }}
-      style={[styles.segment, { backgroundColor: onStage === "light" ? "rgba(255,255,255,0.35)" : "rgba(26,18,12,0.16)" }]}
-    >
+  const bar = (
+    <View style={[styles.segment, { backgroundColor: onStage === "light" ? "rgba(255,255,255,0.35)" : "rgba(26,18,12,0.16)" }]}>
       <Animated.View style={[styles.segmentFill, { backgroundColor: onStage === "light" ? "#FFFFFF" : THEMED_TOKENS.text }, fill]} />
+    </View>
+  );
+  if (!interactive) return <View style={styles.segmentTarget}>{bar}</View>;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.segmentTarget}>
+      {bar}
     </Pressable>
   );
 }
@@ -72,6 +75,8 @@ export default function OnboardingScreen() {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   // Fallbacks cover the first static web paint, before the window is measured.
   const width = windowWidth || 375;
+  // Top bar: 36dp of margins, about 76dp for "Pular" and its gap, 6dp between bars.
+  const segmentWidth = (width - 36 - 76 - 6 * (SLIDES.length - 1)) / SLIDES.length;
   const height = windowHeight || 812;
   // The illustration takes what the copy and buttons leave, between 280 and 470 dp,
   // so small phones keep the text and buttons on screen.
@@ -252,11 +257,12 @@ export default function OnboardingScreen() {
               onStage={palette.onStage}
               onPress={() => goTo(i)}
               label={`Ir para etapa ${i + 1}`}
+              interactive={segmentWidth >= 48}
             />
           ))}
         </View>
         {!isLast ? (
-          <Pressable onPress={() => void finish()} accessibilityRole="button" hitSlop={10} style={styles.skip}>
+          <Pressable onPress={() => void finish()} accessibilityRole="button" accessibilityLabel="Pular apresentação" style={styles.skip}>
             <Text style={[styles.skipText, { color: palette.onStage === "light" ? "#FFFFFF" : THEMED_TOKENS.text }]}>Pular</Text>
           </Pressable>
         ) : null}
@@ -287,9 +293,11 @@ const styles = themedStyleSheet(() => ({
     gap: 14,
   },
   segments: { flex: 1, flexDirection: "row", gap: 6 },
-  segment: { flex: 1, height: 4, borderRadius: 2, overflow: "hidden" },
+  // A 48dp-tall target around each 4dp progress bar.
+  segmentTarget: { flex: 1, height: 48, marginVertical: -22, justifyContent: "center" },
+  segment: { height: 4, borderRadius: 2, overflow: "hidden" },
   segmentFill: { height: 4, borderRadius: 2 },
-  skip: { minHeight: 32, justifyContent: "center", paddingHorizontal: 4 },
+  skip: { minHeight: 48, minWidth: 48, marginVertical: -8, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   skipText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "800" },
   copy: { paddingHorizontal: 24, paddingTop: 24, gap: 10 },
   eyebrow: {

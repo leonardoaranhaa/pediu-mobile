@@ -117,6 +117,7 @@ export function PediuPressable({
       ]}
     >
       <AnimatedPressable
+        {...defaultButtonRole(props)}
         {...props}
         disabled={disabled}
         onPressIn={(event) => {
@@ -141,6 +142,16 @@ export function PediuPressable({
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/**
+ * A tappable control with no role is announced by TalkBack/VoiceOver as plain
+ * text (and on the web as a bare focusable div). Default it to "button"; a
+ * caller's own role (switch, radio, tab, link...) always wins.
+ */
+export function defaultButtonRole(props: Pick<PressableProps, "accessibilityRole" | "role" | "onPress" | "onLongPress">) {
+  if (props.accessibilityRole || props.role || !(props.onPress || props.onLongPress)) return null;
+  return { accessibilityRole: "button" as const };
+}
 
 /** Movimento ambiente discreto para radar, badges e elementos decorativos. */
 export function PediuFloating({

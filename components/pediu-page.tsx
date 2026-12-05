@@ -17,7 +17,7 @@ import { useAppPreferences } from "@/lib/app-preferences";
 import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { bottomSafeInset } from "@/lib/screen-space";
 import { activeThemeVersion, getActiveTheme } from "@/lib/active-theme";
-import type { AppTheme } from "@/lib/app-preferences-core";
+import { placeholderColor, type AppTheme } from "@/lib/app-preferences-core";
 
 export { themedStyleSheet } from "@/lib/themed-style-sheet";
 
@@ -28,6 +28,8 @@ const PEDIU_BASE = {
   onPrimary: "#FFFFFF",
   /** Cards and raised surfaces. */
   card: "#FFFFFF",
+  /** Hint text inside empty inputs: fainter than `muted`, so it never reads as a typed value. */
+  placeholder: placeholderColor({ muted: "#5F6368", canvas: "#FFF4E8", card: "#FFFFFF" }),
   /** Text on `deep` surfaces. */
   onDeep: "#FFFDF9",
   /** Errors and destructive actions; stays red in every theme. */
@@ -63,6 +65,8 @@ export const PEDIU: typeof PEDIU_BASE = new Proxy(PEDIU_BASE, {
           return theme.text;
         case "muted":
           return theme.muted;
+        case "placeholder":
+          return placeholderColor(theme);
         case "canvas":
           return theme.canvas;
         case "line":
@@ -138,14 +142,13 @@ export function Page({
         },
       ]}
     >
-      <View
-        pointerEvents="none"
-        style={[s.backgroundOrb, s.backgroundOrbOne, { backgroundColor: theme.primarySoft }]}
-      />
-      <View
-        pointerEvents="none"
-        style={[s.backgroundOrb, s.backgroundOrbTwo, { backgroundColor: theme.iconBackground, opacity: 0.35 }]}
-      />
+      {/* Clipped in their own layer so the orbs never widen the screen. */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
+        <View style={[s.backgroundOrb, s.backgroundOrbOne, { backgroundColor: theme.primarySoft }]} />
+        <View
+          style={[s.backgroundOrb, s.backgroundOrbTwo, { backgroundColor: theme.iconBackground, opacity: 0.35 }]}
+        />
+      </View>
       <ScrollView
         ref={scrollRef}
         keyboardShouldPersistTaps="handled"
@@ -238,7 +241,7 @@ export function Field({
         accessibilityLabel={label}
         accessibilityHint={error}
         {...props}
-        placeholderTextColor={theme.muted}
+        placeholderTextColor={placeholderColor(theme)}
         style={[
           s.input,
           { backgroundColor: theme.canvas, borderColor: error ? theme.danger : theme.line, color: theme.ink },
@@ -268,6 +271,8 @@ export function PrimaryButton({
   const { theme } = useAppPreferences();
   return (
     <PediuPressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
       style={[
@@ -305,6 +310,8 @@ export function OutlineButton({
   const { theme } = useAppPreferences();
   return (
     <PediuPressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled, selected: !!selected }}
       disabled={disabled}
       onPress={onPress}
       style={[
@@ -325,18 +332,44 @@ export function Row({
   subtitle,
   onPress,
   right,
+  actions,
+  bare = false,
+  accessibility,
 }: {
   icon: ComponentProps<typeof MaterialIcons>["name"];
   title: string;
   subtitle?: string;
   onPress?: () => void;
   right?: ReactNode;
+  /**
+   * Buttons of their own (e.g. "Arquivar"): drawn beside the row's button, never
+   * inside it, so each one is reachable by TalkBack and by touch.
+   */
+  actions?: ReactNode;
+  /** Internal: the button part of a row with actions (no frame of its own). */
+  bare?: boolean;
+  /** Overrides the default "button named by the title" (e.g. a switch row). */
+  accessibility?: Pick<
+    ComponentProps<typeof PediuPressable>,
+    "accessibilityRole" | "accessibilityLabel" | "accessibilityHint" | "accessibilityState"
+  >;
 }) {
   const { theme } = useAppPreferences();
+  if (actions) {
+    return (
+      <View style={[s.row, s.rowWithActions, { backgroundColor: theme.card, borderColor: theme.line }]}>
+        <Row icon={icon} title={title} subtitle={subtitle} onPress={onPress} right={right ?? <View />} accessibility={accessibility} bare />
+        <View style={s.rowActions}>{actions}</View>
+      </View>
+    );
+  }
+  const Container = onPress ? PediuPressable : View;
   return (
-    <PediuPressable
+    <Container
       onPress={onPress}
-      style={[s.row, { backgroundColor: theme.card, borderColor: theme.line }]}
+      accessibilityRole={onPress ? "button" : undefined}
+      {...accessibility}
+      style={[s.row, { backgroundColor: theme.card, borderColor: theme.line }, bare ? s.rowBare : null]}
     >
       <View style={[s.icon, { backgroundColor: theme.primarySoft }]}>
         <MaterialIcons name={icon} size={20} color={theme.ink} />
@@ -348,7 +381,7 @@ export function Row({
       {right ?? (
         <MaterialIcons name="chevron-right" size={21} color={theme.muted} />
       )}
-    </PediuPressable>
+    </Container>
   );
 }
 
@@ -366,20 +399,27 @@ export function ToggleRow({
   onChange: (value: boolean) => void;
 }) {
   const { theme } = useAppPreferences();
+  // The whole row is the switch: a named, full-height target instead of a 42x25 pill.
   return (
     <Row
       icon={icon}
       title={title}
       subtitle={subtitle}
+      onPress={() => onChange(!value)}
+      accessibility={{
+        accessibilityRole: "switch",
+        accessibilityLabel: title,
+        accessibilityHint: subtitle,
+        accessibilityState: { checked: value },
+      }}
       right={
-        <PediuPressable
-          onPress={() => onChange(!value)}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: value }}
+        <View
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
           style={[s.toggle, value && { backgroundColor: theme.primary }]}
         >
           <View style={[s.knob, value && s.knobOn, { backgroundColor: theme.card }]} />
-        </PediuPressable>
+        </View>
       }
     />
   );
@@ -410,8 +450,8 @@ const baseStyles = StyleSheet.create({
     marginBottom: 4,
   },
   back: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: 16,
     backgroundColor: "rgba(255,255,255,0.88)",
     alignItems: "center",
@@ -424,7 +464,7 @@ const baseStyles = StyleSheet.create({
     shadowOffset: { width: 0, height: 5 },
     elevation: 2,
   },
-  backPlaceholder: { width: 42 },
+  backPlaceholder: { width: 48 },
   eyebrow: {
     fontSize: 10,
     fontWeight: "900",
@@ -481,6 +521,7 @@ const baseStyles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
+    minHeight: 48,
     color: PEDIU.ink,
     fontSize: 14,
   },
@@ -501,12 +542,14 @@ const baseStyles = StyleSheet.create({
   },
   primaryText: {
     color: PEDIU.white,
+    flexShrink: 1,
+    textAlign: "center",
     fontSize: 14,
     fontWeight: "900",
     fontFamily: PEDIU_TOKENS.fontDisplay,
   },
   outline: {
-    minHeight: 44,
+    minHeight: 48,
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: PEDIU.coral,
@@ -558,6 +601,9 @@ const baseStyles = StyleSheet.create({
     color: "#5F6368",
     fontFamily: PEDIU_TOKENS.fontDisplay,
   },
+  rowWithActions: { paddingVertical: 0, paddingHorizontal: 0, paddingRight: 8, gap: 0 },
+  rowBare: { flex: 1, borderWidth: 0, backgroundColor: "transparent" },
+  rowActions: { alignItems: "flex-end", justifyContent: "center" },
   toggle: {
     width: 42,
     height: 25,

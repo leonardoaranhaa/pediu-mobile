@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import { Image, ScrollView, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, router } from "expo-router";
 import { askToJoin } from "@/components/auth-prompt";

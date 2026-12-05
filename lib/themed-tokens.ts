@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { activeThemeVersion, getActiveTheme } from "@/lib/active-theme";
 import { useAppPreferences } from "@/lib/app-preferences";
-import type { AppTheme } from "@/lib/app-preferences-core";
+import { placeholderColor, type AppTheme } from "@/lib/app-preferences-core";
 import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 
 type Base = typeof PEDIU_TOKENS;
@@ -30,6 +30,7 @@ export function themedTokens(theme: AppTheme): ThemedTokens {
     text: theme.text,
     muted: theme.muted,
     subtle: theme.muted,
+    placeholder: placeholderColor(theme),
     line: theme.line,
     accent: theme.highlight,
     accentFg: theme.highlightText,

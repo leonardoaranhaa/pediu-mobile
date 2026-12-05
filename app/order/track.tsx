@@ -1,7 +1,8 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect } from "react";
-import { AppState, Image, Linking, Pressable, Text, View } from "react-native";
+import { AppState, Image, Linking, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { Page, Card, OutlineButton, PrimaryButton, PEDIU, s } from "@/components/pediu-page";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { confirmAction } from "@/lib/confirm";

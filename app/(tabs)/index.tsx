@@ -21,7 +21,6 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   Share,
@@ -30,8 +29,9 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
-
+import { Pressable } from "@/components/pressable";
 import { OpeningHoursEditor } from "@/components/opening-hours-editor";
 import { PinMap } from "@/components/pin-map";
 import { ProductExtrasFields, type ProductExtras } from "@/components/product-extras-fields";
@@ -49,7 +49,9 @@ import type { AccountAction, SignupRole } from "@/lib/guest-access";
 import { MAP_OFFLINE_MESSAGE, placeAddressOnMap } from "@/lib/address-lookup";
 import { StoreReviewBanner } from "@/components/store-review-banner";
 import {
+  DOCK_LABEL_MAX_SCALE,
   bottomSafeInset,
+  dockLayout,
   scrollPaddingForFloatingBar,
   scrollPaddingForScreenEnd,
 } from "@/lib/screen-space";
@@ -1626,35 +1628,39 @@ export default function HomeScreen() {
                 <Text style={styles.sheetTitle}>Novo produto</Text>
                 <Text style={styles.fieldLabel}>NOME DO PRODUTO</Text>
                 <TextInput
+                  accessibilityLabel="Nome do produto"
                   value={newProductName}
                   onChangeText={setNewProductName}
                   placeholder="Ex.: Torta de morango"
-                  placeholderTextColor={COLORS.muted}
+                  placeholderTextColor={COLORS.placeholder}
                   style={styles.input}
                 />
                 <Text style={styles.fieldLabel}>CATEGORIA</Text>
                 <TextInput
+                  accessibilityLabel="Categoria"
                   value={newProductCategory}
                   onChangeText={setNewProductCategory}
                   placeholder="Ex.: Doces"
-                  placeholderTextColor={COLORS.muted}
+                  placeholderTextColor={COLORS.placeholder}
                   style={styles.input}
                 />
                 <Text style={styles.fieldLabel}>PREÇO</Text>
                 <TextInput
+                  accessibilityLabel="Preço"
                   value={newProductPrice}
                   onChangeText={setNewProductPrice}
                   placeholder="Ex.: 18,00"
-                  placeholderTextColor={COLORS.muted}
+                  placeholderTextColor={COLORS.placeholder}
                   style={styles.input}
                   keyboardType="decimal-pad"
                 />
                 <Text style={styles.fieldLabel}>DESCRIÇÃO (OPCIONAL)</Text>
                 <TextInput
+                  accessibilityLabel="Descrição (opcional)"
                   value={newProductDescription}
                   onChangeText={setNewProductDescription}
                   placeholder="Ex.: Serve duas pessoas"
-                  placeholderTextColor={COLORS.muted}
+                  placeholderTextColor={COLORS.placeholder}
                   style={styles.input}
                   multiline
                 />
@@ -2392,8 +2398,9 @@ function SellerHome({
             { backgroundColor: theme.card, borderColor: theme.line },
           ]}
         >
+          {/* Web cannot shrink text to fit: let the value wrap there instead of "R$ 0,...". */}
           <Text
-            numberOfLines={1}
+            numberOfLines={Platform.OS === "web" ? 2 : 1}
             adjustsFontSizeToFit
             minimumFontScale={0.6}
             style={[styles.statNumber, { color: theme.ink, width: "100%" }]}
@@ -3072,7 +3079,7 @@ function SellerSettings({
           value={name}
           onChangeText={setName}
           placeholder="Ex.: Delícia de Avaí"
-          placeholderTextColor={COLORS.muted}
+          placeholderTextColor={COLORS.placeholder}
           style={styles.input}
           accessibilityLabel="Nome da loja"
         />
@@ -3082,7 +3089,7 @@ function SellerSettings({
           value={phone}
           onChangeText={(value) => setPhone(maskBrazilPhone(value))}
           placeholder="Ex.: (11) 91234-5678"
-          placeholderTextColor={COLORS.muted}
+          placeholderTextColor={COLORS.placeholder}
           style={styles.input}
           keyboardType="phone-pad"
           accessibilityLabel="WhatsApp da loja"
@@ -3093,7 +3100,7 @@ function SellerSettings({
           value={cep}
           onChangeText={setCep}
           placeholder="Ex.: 01310-100"
-          placeholderTextColor={COLORS.muted}
+          placeholderTextColor={COLORS.placeholder}
           style={styles.input}
           keyboardType="number-pad"
           accessibilityLabel="CEP da loja"
@@ -3103,7 +3110,7 @@ function SellerSettings({
           value={doorNumber}
           onChangeText={setDoorNumber}
           placeholder="Ex.: 123"
-          placeholderTextColor={COLORS.muted}
+          placeholderTextColor={COLORS.placeholder}
           style={styles.input}
           accessibilityLabel="Número da loja"
         />
@@ -3112,7 +3119,7 @@ function SellerSettings({
           value={cityName}
           onChangeText={setCityName}
           placeholder="Preenche com o CEP"
-          placeholderTextColor={COLORS.muted}
+          placeholderTextColor={COLORS.placeholder}
           style={styles.input}
           accessibilityLabel="Cidade da loja"
         />
@@ -3122,7 +3129,7 @@ function SellerSettings({
           value={address}
           onChangeText={setAddress}
           placeholder="Rua, número, bairro e cidade"
-          placeholderTextColor={COLORS.muted}
+          placeholderTextColor={COLORS.placeholder}
           style={[styles.input, { minHeight: 72, height: undefined, textAlignVertical: "top", paddingTop: 12 }]}
           multiline
           accessibilityLabel="Endereço da loja"
@@ -3146,7 +3153,7 @@ function SellerSettings({
           value={pixKey}
           onChangeText={setPixKey}
           placeholder="CPF, celular, e-mail ou chave aleatória"
-          placeholderTextColor={COLORS.muted}
+          placeholderTextColor={COLORS.placeholder}
           style={styles.input}
           accessibilityLabel="Chave PIX da loja"
         />
@@ -3158,7 +3165,7 @@ function SellerSettings({
             value={deliveryFee}
             onChangeText={(value) => setDeliveryFee(maskBrlTyping(value))}
             placeholder="0,00"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.placeholder}
             style={[styles.input, styles.moneyInput]}
             keyboardType="decimal-pad"
             accessibilityLabel="Taxa de entrega em reais"
@@ -3180,6 +3187,7 @@ function SellerSettings({
               </Text>
             </View>
             <Switch
+              accessibilityLabel="Delivery"
               value={deliveryEnabled}
               onValueChange={setDeliveryEnabled}
               trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
@@ -3195,6 +3203,7 @@ function SellerSettings({
               <Text style={styles.muted}>Pedido sem taxa e sem entregador</Text>
             </View>
             <Switch
+              accessibilityLabel="Retirada na loja"
               value={pickupEnabled}
               onValueChange={setPickupEnabled}
               trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
@@ -3211,7 +3220,7 @@ function SellerSettings({
               setDeliveryRadiusKm(value.replace(/[^\d,]/g, "").replace(/(,.*),/g, "$1"))
             }
             placeholder="10"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.placeholder}
             style={[styles.input, styles.moneyInput]}
             keyboardType="decimal-pad"
             accessibilityLabel="Raio de entrega em quilômetros"
@@ -3301,7 +3310,7 @@ function SellerSettings({
                 value={feePerKm}
                 onChangeText={(value) => setFeePerKm(maskBrlTyping(value))}
                 placeholder="2,00"
-                placeholderTextColor={COLORS.muted}
+                placeholderTextColor={COLORS.placeholder}
                 style={[styles.input, styles.moneyInput]}
                 keyboardType="decimal-pad"
                 accessibilityLabel="Valor por quilômetro"
@@ -3468,6 +3477,16 @@ function SellerNav({
   bottomInset: number;
   theme: AppTheme;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const { edge, labelSize } = dockLayout({
+    width,
+    fontScale,
+    labels: ["Início", "Pedidos", "Cardápio", "Anúncios", "Ajustes"],
+    sideSpace: 52,
+    itemPadding: 2,
+    baseSize: 10,
+    charWidth: 0.58,
+  });
   return (
     <View
       style={[
@@ -3477,6 +3496,8 @@ function SellerNav({
           backgroundColor: theme.deep,
           bottom: bottomSafeInset(bottomInset, Platform.OS),
         },
+        // Edge to edge when the side margins would make a tab narrower than 48dp.
+        edge ? { left: 0, right: 0, borderRadius: 0, paddingHorizontal: 0 } : null,
       ]}
     >
       {[
@@ -3510,11 +3531,15 @@ function SellerNav({
               size={22}
               color={active === key ? COLORS.white : theme.muted}
             />
-            <Text
-              style={[styles.navLabel, active === key && styles.navLabelActive]}
-            >
-              {label}
-            </Text>
+            {labelSize ? (
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={DOCK_LABEL_MAX_SCALE}
+                style={[styles.navLabel, active === key && styles.navLabelActive]}
+              >
+                {label}
+              </Text>
+            ) : null}
           </PediuPressable>
         );
         return item;
@@ -3992,10 +4017,11 @@ const styles = themedStyleSheet(() => ({
     elevation: 8,
   },
   navItem: {
+    flex: 1,
+    minWidth: 0,
     alignItems: "center",
     justifyContent: "center",
     gap: 3,
-    minWidth: 52,
     height: 48,
     borderRadius: 20,
   },
@@ -4517,7 +4543,10 @@ const styles = themedStyleSheet(() => ({
     backgroundColor: COLORS.card,
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 9,
+    minHeight: 48,
+    minWidth: 48,
+    alignItems: "center",
+    justifyContent: "center",
   },
   smallLightButtonText: {
     color: COLORS.coral,
@@ -5057,6 +5086,7 @@ function VoiceAssistantModal({
             ]}
           >
             <TextInput
+              accessibilityLabel="Comando para o assistente"
               value={command}
               onChangeText={setCommand}
               onSubmitEditing={() => onCommand(command)}
@@ -5065,7 +5095,7 @@ function VoiceAssistantModal({
                   ? "Ex.: quero pedir doces"
                   : "Ex.: quem me deve?"
               }
-              placeholderTextColor={theme.muted}
+              placeholderTextColor={PEDIU.placeholder}
               style={[voiceStyles.commandInput, { color: theme.ink }]}
               returnKeyType="done"
             />
@@ -5276,7 +5306,7 @@ function SellerClients({
             value={name}
             onChangeText={setName}
             placeholder="Nome completo"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.placeholder}
             style={styles.input}
             accessibilityLabel="Nome do cliente"
           />
@@ -5286,7 +5316,7 @@ function SellerClients({
             value={phone}
             onChangeText={(value) => setPhone(maskBrazilPhone(value))}
             placeholder="(14) 99999-9999"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.placeholder}
             style={styles.input}
             keyboardType="phone-pad"
             accessibilityLabel="Telefone do cliente"
@@ -5299,7 +5329,7 @@ function SellerClients({
               value={creditLimit}
               onChangeText={(value) => setCreditLimit(maskBrlTyping(value))}
               placeholder="0,00"
-              placeholderTextColor={COLORS.muted}
+              placeholderTextColor={COLORS.placeholder}
               style={[styles.input, styles.moneyInput]}
               keyboardType="decimal-pad"
               accessibilityLabel="Limite de fiado"
@@ -5310,7 +5340,7 @@ function SellerClients({
             value={notes}
             onChangeText={setNotes}
             placeholder="Opcional"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.placeholder}
             style={styles.input}
             accessibilityLabel="Observações do cliente"
           />
@@ -5363,10 +5393,11 @@ function SellerClients({
                 {selected ? (
                   <View style={clientStyles.inlineActions}>
                     <TextInput
+                      accessibilityLabel="Novo limite de fiado"
                       value={selectedLimit}
                       onChangeText={setSelectedLimit}
                       placeholder="Novo limite"
-                      placeholderTextColor={COLORS.muted}
+                      placeholderTextColor={COLORS.placeholder}
                       style={[styles.input, clientStyles.limitInput]}
                       keyboardType="decimal-pad"
                     />
@@ -5780,35 +5811,39 @@ function SellerOnboardingModal({
             <>
               <Text style={styles.fieldLabel}>NOME DA LOJA</Text>
               <TextInput
+                accessibilityLabel="Nome da loja"
                 value={name}
                 onChangeText={onChangeName}
                 placeholder="Ex.: Doce Encanto Bakery"
-                placeholderTextColor={COLORS.muted}
+                placeholderTextColor={COLORS.placeholder}
                 style={styles.input}
               />
               <Text style={styles.fieldLabel}>WHATSAPP / TELEFONE</Text>
               <TextInput
+                accessibilityLabel="WhatsApp ou telefone"
                 value={phone}
                 onChangeText={onChangePhone}
                 placeholder="(11) 99999-9999"
-                placeholderTextColor={COLORS.muted}
+                placeholderTextColor={COLORS.placeholder}
                 style={styles.input}
                 keyboardType="phone-pad"
               />
               <Text style={styles.fieldLabel}>ENDEREÇO</Text>
               <TextInput
+                accessibilityLabel="Endereço da loja"
                 value={address}
                 onChangeText={onChangeAddress}
                 placeholder="Rua, número e bairro"
-                placeholderTextColor={COLORS.muted}
+                placeholderTextColor={COLORS.placeholder}
                 style={styles.input}
               />
               <Text style={styles.fieldLabel}>CHAVE PIX</Text>
               <TextInput
+                accessibilityLabel="Chave PIX"
                 value={pixKey}
                 onChangeText={onChangePixKey}
                 placeholder="CPF, telefone ou e-mail"
-                placeholderTextColor={COLORS.muted}
+                placeholderTextColor={COLORS.placeholder}
                 style={styles.input}
               />
               <Pressable
@@ -5903,7 +5938,7 @@ function SaleModal({
               value={total}
               onChangeText={(value) => onChangeTotal(maskBrlTyping(value))}
               placeholder="0,00"
-              placeholderTextColor={COLORS.muted}
+              placeholderTextColor={COLORS.placeholder}
               style={[styles.input, styles.moneyInput]}
               keyboardType="decimal-pad"
               accessibilityLabel="Valor da venda"
@@ -5962,7 +5997,7 @@ function SaleModal({
                       value={creditLimit}
                       onChangeText={(value) => onChangeCreditLimit(maskBrlTyping(value))}
                       placeholder="0,00"
-                      placeholderTextColor={COLORS.muted}
+                      placeholderTextColor={COLORS.placeholder}
                       style={[styles.input, styles.moneyInput]}
                       keyboardType="decimal-pad"
                       accessibilityLabel="Limite de fiado"
@@ -6114,10 +6149,11 @@ function CheckoutModal({
           ) : null}
           <Text style={styles.fieldLabel}>ENDEREÇO DE ENTREGA</Text>
           <TextInput
+            accessibilityLabel="Endereço de entrega"
             value={address}
             onChangeText={onChangeAddress}
             placeholder="Rua, número, bairro e complemento"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.placeholder}
             style={[styles.input, checkoutStyles.addressInput]}
             multiline
             returnKeyType="done"

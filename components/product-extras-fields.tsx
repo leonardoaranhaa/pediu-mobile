@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Image, Pressable, Text, TextInput, View } from "react-native";
+import { Image, Text, TextInput, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { pickPhotoDataUrl } from "@/lib/pick-photo";
 import { PEDIU } from "@/components/pediu-page";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
@@ -238,7 +239,7 @@ export function ProductExtrasFields({
               value={group.name}
               onChangeText={(name) => updateGroup(groupIndex, { name })}
               placeholder="Ex.: Ponto da carne, Adicionais, Sabores"
-              placeholderTextColor={PEDIU.muted}
+              placeholderTextColor={PEDIU.placeholder}
               accessibilityLabel="Nome do grupo"
               style={inputStyles.input}
             />
@@ -265,7 +266,7 @@ export function ProductExtrasFields({
                   value={choice.name}
                   onChangeText={(name) => updateChoice(groupIndex, choiceIndex, { name })}
                   placeholder="Nome da opção"
-                  placeholderTextColor={PEDIU.muted}
+                  placeholderTextColor={PEDIU.placeholder}
                   accessibilityLabel="Nome da opção"
                   style={[inputStyles.input, { flex: 1, minWidth: 0 }]}
                 />
@@ -273,7 +274,7 @@ export function ProductExtrasFields({
                   value={choice.price}
                   onChangeText={(price) => updateChoice(groupIndex, choiceIndex, { price })}
                   placeholder="0,00"
-                  placeholderTextColor={PEDIU.muted}
+                  placeholderTextColor={PEDIU.placeholder}
                   keyboardType="decimal-pad"
                   accessibilityLabel="Preço adicional da opção"
                   style={[inputStyles.input, { width: 84 }]}

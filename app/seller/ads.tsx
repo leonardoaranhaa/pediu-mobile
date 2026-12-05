@@ -1,7 +1,8 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { Image, Platform, Pressable, Share, Text, View } from "react-native";
+import { Image, Platform, Share, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import * as FileSystem from "expo-file-system/legacy";
 
 import {

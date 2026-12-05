@@ -33,7 +33,7 @@ export function DeleteAccount() {
 
   if (!open) {
     return (
-      <Text onPress={() => setOpen(true)} style={{ color: PEDIU.muted, fontWeight: "700", textAlign: "center", paddingVertical: 8 }}>
+      <Text accessibilityRole="button" onPress={() => setOpen(true)} style={{ color: PEDIU.muted, fontWeight: "700", textAlign: "center", paddingVertical: 14 }}>
         Excluir minha conta
       </Text>
     );

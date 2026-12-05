@@ -4802,6 +4802,7 @@ export async function listPendingDeliveryOffers(courierUserId: number) {
       expiresAt: deliveryOffers.expiresAt,
       createdAt: deliveryOffers.createdAt,
       storeName: stores.name,
+      storeAddress: stores.address,
       storeKind: stores.kind,
       storeLatitude: stores.latitude,
       storeLongitude: stores.longitude,

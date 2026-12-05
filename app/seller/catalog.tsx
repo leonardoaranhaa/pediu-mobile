@@ -3,7 +3,8 @@ import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ProductExtrasFields, type ProductExtras } from "@/components/product-extras-fields";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, Text, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, Share, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { edgeModalProps } from "@/components/edge-modal";
 import { SellerDock } from "@/components/seller-dock";
 import { EmptyState } from "@/components/pediu/empty-state";
@@ -429,9 +430,15 @@ export default function SellerCatalogPage() {
               setEditingId(product.id);
               setFormOpen(true);
             }}
-            right={
-              <View style={{ alignItems: "flex-end", gap: 8 }}>
-                <Pressable onPress={() => availability.mutate({ productId: product.id, available: !product.available })} style={{ padding: 4 }}>
+            actions={
+              <>
+                <Pressable
+                  accessibilityRole="switch"
+                  accessibilityLabel={`${product.name} disponível`}
+                  accessibilityState={{ checked: Boolean(product.available) }}
+                  onPress={() => availability.mutate({ productId: product.id, available: !product.available })}
+                  style={CATALOG_ACTION}
+                >
                   <Text style={{ color: product.available ? PEDIU.green : PEDIU.danger, fontWeight: "900", fontSize: 11 }}>
                     {product.available ? "DISPONÍVEL" : "ESGOTADO"}
                   </Text>
@@ -440,11 +447,11 @@ export default function SellerCatalogPage() {
                   accessibilityRole="button"
                   accessibilityLabel={`Arquivar ${product.name}`}
                   onPress={() => confirmArchive(product)}
-                  style={{ padding: 4 }}
+                  style={CATALOG_ACTION}
                 >
                   <Text style={{ color: PEDIU.danger, fontWeight: "800", fontSize: 11 }}>ARQUIVAR</Text>
                 </Pressable>
-              </View>
+              </>
             }
           />
         ))}
@@ -481,3 +488,6 @@ const styles = themedStyleSheet(() => ({
     lineHeight: 18,
   },
 }));
+
+// 48dp targets for the per-product actions beside each catalog row.
+const CATALOG_ACTION = { minHeight: 48, minWidth: 48, paddingHorizontal: 6, alignItems: "flex-end" as const, justifyContent: "center" as const };

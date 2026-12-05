@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Dimensions, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Dimensions, Modal, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable } from "@/components/pressable";
 import Svg, { Path } from "react-native-svg";
 import Animated, {
   Easing,

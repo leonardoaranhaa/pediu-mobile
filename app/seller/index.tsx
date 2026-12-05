@@ -420,7 +420,7 @@ export default function SellerHomePage() {
           <Text style={s.muted}>Os clientes veem a loja, mas não conseguem pedir até ela voltar.</Text>
         </OpsCard>
       ) : null}
-      <View style={{ flexDirection: "row", gap: 12 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
         <OpsMetric value={pending.length} label="na fila" />
         <OpsMetric value={cooking.length} label="no fogo" />
         <OpsMetric value={money(sales)} label="vendas" dark />

@@ -146,10 +146,11 @@ export default function MarketScreen() {
         <View style={styles.searchRow}>
           <MaterialIcons name="search" size={22} color={PEDIU.muted} />
           <TextInput
+            accessibilityLabel="Buscar no mercado"
             value={query}
             onChangeText={setQuery}
             placeholder="Buscar arroz, leite, frutas..."
-            placeholderTextColor={PEDIU.muted}
+            placeholderTextColor={PEDIU.placeholder}
             style={styles.searchInput}
             returnKeyType="search"
           />

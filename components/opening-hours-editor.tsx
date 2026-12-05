@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import {
   defaultOpeningHours,
   isValidClock,
@@ -105,8 +106,14 @@ export function OpeningHoursEditor({
         const badOpen = !closed && !isValidClock(day.open);
         const badClose = !closed && !isValidClock(day.close);
         return (
-          <View key={key} style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-            <Pressable onPress={() => patch(key, { closed: !closed })} style={{ width: 54 }}>
+          <View key={key} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            <Pressable
+              onPress={() => patch(key, { closed: !closed })}
+              accessibilityRole="switch"
+              accessibilityLabel={`${label}: loja aberta`}
+              accessibilityState={{ checked: !closed }}
+              style={{ minWidth: 54, minHeight: 48, justifyContent: "center" }}
+            >
               <Text style={{ color: closed ? PEDIU.coral : PEDIU.ink, fontWeight: "900" }}>
                 {label}
               </Text>
@@ -119,9 +126,14 @@ export function OpeningHoursEditor({
                   value={day.open}
                   onChangeText={(open) => patch(key, { open })}
                   placeholder="11:00"
+                  placeholderTextColor={PEDIU.placeholder}
                   accessibilityLabel={`${label}: abre às`}
                   style={{
-                    width: 72,
+                    flexGrow: 1,
+                    flexBasis: 64,
+                    minWidth: 64,
+                    maxWidth: 96,
+                    minHeight: 48,
                     borderWidth: 1,
                     borderColor: badOpen ? PEDIU.danger : PEDIU.line,
                     borderRadius: 10,
@@ -135,9 +147,14 @@ export function OpeningHoursEditor({
                   value={day.close}
                   onChangeText={(close) => patch(key, { close })}
                   placeholder="23:00"
+                  placeholderTextColor={PEDIU.placeholder}
                   accessibilityLabel={`${label}: fecha às`}
                   style={{
-                    width: 72,
+                    flexGrow: 1,
+                    flexBasis: 64,
+                    minWidth: 64,
+                    maxWidth: 96,
+                    minHeight: 48,
                     borderWidth: 1,
                     borderColor: badClose ? PEDIU.danger : PEDIU.line,
                     borderRadius: 10,

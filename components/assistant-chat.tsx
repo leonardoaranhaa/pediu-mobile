@@ -12,17 +12,18 @@ import { useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDismissOnBack } from "@/hooks/use-dismiss-on-back";
 import { bottomSafeInset } from "@/lib/screen-space";
 import { cartLineKey, type CartProduct } from "@/lib/cart";
 import { useAppPreferences } from "@/lib/app-preferences";
+import { placeholderColor } from "@/lib/app-preferences-core";
 import { useCart } from "@/providers/cart-provider";
 import { trpc } from "@/lib/trpc";
 import type {
@@ -342,7 +343,7 @@ export function AssistantChat({
             onChangeText={setDraft}
             accessibilityLabel="Mensagem para o assistente"
             placeholder="Escreva aqui"
-            placeholderTextColor={theme.muted}
+            placeholderTextColor={placeholderColor(theme)}
             style={[styles.input, { color: theme.ink }]}
             editable={!busy}
             onSubmitEditing={() => void send(draft)}

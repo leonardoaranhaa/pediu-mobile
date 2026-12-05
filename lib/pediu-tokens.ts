@@ -22,6 +22,8 @@ export const PEDIU_TOKENS = {
   text: "#1A120C",
   muted: "#5F6368",
   subtle: "#9A8E84",
+  /** Hint text in empty inputs; themed by placeholderColor(). */
+  placeholder: "#8B8E92",
   line: "#F0E4D8",
   success: "#0B8A5C",
   warning: "#FF8A3D",

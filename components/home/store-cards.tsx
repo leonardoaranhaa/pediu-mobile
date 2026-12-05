@@ -77,19 +77,24 @@ export function HomeStoreCards({
               accessibilityRole="button"
               accessibilityState={{ selected }}
               onPress={() => setFilter(selected ? null : item.id)}
-              style={{
-                minHeight: 36,
-                justifyContent: "center",
-                borderRadius: PEDIU_TOKENS.radius.pill,
-                paddingHorizontal: 12,
-                backgroundColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.surfaceElevated,
-                borderWidth: 1,
-                borderColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.line,
-              }}
+              // 48dp target; the visible chip inside stays 36dp tall.
+              style={{ minHeight: 48, justifyContent: "center", marginVertical: -6 }}
             >
-              <Text style={{ color: selected ? PEDIU_TOKENS.canvas : PEDIU_TOKENS.text, fontWeight: "700", fontSize: 13, fontFamily: PEDIU_TOKENS.fontBody }}>
-                {item.label}
-              </Text>
+              <View
+                style={{
+                  minHeight: 36,
+                  justifyContent: "center",
+                  borderRadius: PEDIU_TOKENS.radius.pill,
+                  paddingHorizontal: 12,
+                  backgroundColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.line,
+                }}
+              >
+                <Text style={{ color: selected ? PEDIU_TOKENS.canvas : PEDIU_TOKENS.text, fontWeight: "700", fontSize: 13, fontFamily: PEDIU_TOKENS.fontBody }}>
+                  {item.label}
+                </Text>
+              </View>
             </PediuPressable>
           );
         })}

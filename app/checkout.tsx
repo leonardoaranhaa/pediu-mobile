@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
-import { BackHandler, Pressable, Text, View } from "react-native";
+import { BackHandler, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   Card,
@@ -417,8 +418,9 @@ export default function CheckoutScreen() {
       </Card>
       <Card>
         <Text style={s.sectionTitle}>Cupom de desconto</Text>
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-          <View style={{ flex: 1 }}>
+        {/* Large text / narrow screen: the button wraps under the field instead of squeezing it. */}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 8 }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 170 }}>
             <Field
               label="CÓDIGO"
               value={couponCode}

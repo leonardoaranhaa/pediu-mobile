@@ -1,8 +1,8 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
-import { Keyboard, Platform, ScrollView, Text, View } from "react-native";
-import { scrollPaddingForFloatingBar, bottomSafeInset } from "@/lib/screen-space";
+import { Keyboard, Platform, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { DOCK_LABEL_MAX_SCALE, bottomSafeInset, dockLayout, scrollPaddingForFloatingBar } from "@/lib/screen-space";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { PediuPressable, PediuReveal } from "@/components/pediu-motion";
@@ -47,22 +47,24 @@ export function OpsShell({
   }, []);
   return (
     <View style={[styles.root, { backgroundColor: theme.canvas, paddingTop: insets.top, overflow: "hidden" }]}>
-      <View
-        pointerEvents="none"
-        style={[
-          styles.orb,
-          styles.orbOne,
-          { backgroundColor: theme.primarySoft },
-        ]}
-      />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.orb,
-          styles.orbTwo,
-          { backgroundColor: `${theme.highlight}42` },
-        ]}
-      />
+      {/* Clipped in their own layer: orbs hanging past the edge made the screen
+          wider than the window, so focusing a control could shift it sideways. */}
+      <View pointerEvents="none" style={styles.orbLayer}>
+        <View
+          style={[
+            styles.orb,
+            styles.orbOne,
+            { backgroundColor: theme.primarySoft },
+          ]}
+        />
+        <View
+          style={[
+            styles.orb,
+            styles.orbTwo,
+            { backgroundColor: `${theme.highlight}42` },
+          ]}
+        />
+      </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -101,9 +103,13 @@ export function OpsHeader({
   statusIcon?: IconName;
 }) {
   const { theme } = useAppPreferences();
+  const { width, fontScale } = useWindowDimensions();
+  // Narrow screen or large text: the status pill goes under the title instead
+  // of squeezing it into a column that breaks words letter by letter.
+  const stacked = Boolean(status) && (width - 40) * Math.min(1, 1.15 / fontScale) < 300;
   return (
-    <View style={styles.header}>
-      <PediuReveal style={styles.headerCopy}>
+    <View style={[styles.header, stacked ? styles.headerStacked : null]}>
+      <PediuReveal style={[styles.headerCopy, stacked ? { flex: 0 } : null]}>
         <Text style={[styles.eyebrow, { color: theme.primary }]}>
           {eyebrow}
         </Text>
@@ -116,8 +122,10 @@ export function OpsHeader({
         <PediuPressable
           onPress={onStatusPress}
           disabled={!onStatusPress}
+          accessibilityLabel={status}
           style={[
             styles.statusButton,
+            stacked ? styles.statusButtonStacked : null,
             statusTone === "success"
               ? { backgroundColor: theme.success }
               : statusTone === "accent"
@@ -161,7 +169,14 @@ export function OpsMetric({
         dark ? { backgroundColor: INK, borderColor: INK } : null,
       ]}
     >
-      <Text style={[styles.metricValue, { color: dark ? WHITE : theme.ink }]}>
+      <Text
+        style={[
+          styles.metricValue,
+          // Money values are long: a smaller size keeps "R$ 1.234,56" on one line.
+          String(value).length > 6 ? { fontSize: 22 } : null,
+          { color: dark ? WHITE : theme.ink },
+        ]}
+      >
         {value}
       </Text>
       <Text
@@ -302,6 +317,17 @@ export type OpsDockItem = {
 export function OpsDock({ items, compact = false }: { items: OpsDockItem[]; compact?: boolean }) {
   const { theme } = useAppPreferences();
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  // Large text / display zoom: labels shrink, then the bar goes icon-only
+  // (each tab keeps its spoken name) instead of cutting "Ajustes".
+  const { edge, labelSize } = dockLayout({
+    width,
+    fontScale,
+    labels: items.map((item) => item.label),
+    sideSpace: compact ? 40 : 56,
+    itemPadding: 4,
+    charWidth: 0.58,
+  });
   return (
     <View
       pointerEvents="box-none"
@@ -309,12 +335,16 @@ export function OpsDock({ items, compact = false }: { items: OpsDockItem[]; comp
         styles.dockWrap,
         { bottom: bottomSafeInset(insets.bottom, Platform.OS) },
         compact ? styles.dockWrapCompact : null,
+        edge ? styles.dockWrapEdge : null,
       ]}
     >
-      <View style={[styles.dock, compact ? styles.dockCompact : null]}>
+      <View style={[styles.dock, compact ? styles.dockCompact : null, edge ? styles.dockEdge : null]}>
         {items.map((item) => (
           <PediuPressable
             key={item.label}
+            accessibilityRole="tab"
+            accessibilityLabel={item.label}
+            accessibilityState={{ selected: !!item.active }}
             onPress={() => {
               if (item.onPress) {
                 item.onPress();
@@ -333,14 +363,18 @@ export function OpsDock({ items, compact = false }: { items: OpsDockItem[]; comp
               size={24}
               color={item.active ? theme.highlightText : "#B7ADA5"}
             />
-            <Text
-              style={[
-                styles.dockLabel,
-                { color: item.active ? theme.highlightText : "#B7ADA5" },
-              ]}
-            >
-              {item.label}
-            </Text>
+            {labelSize ? (
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={DOCK_LABEL_MAX_SCALE}
+                style={[
+                  styles.dockLabel,
+                  { fontSize: labelSize, color: item.active ? theme.highlightText : "#B7ADA5" },
+                ]}
+              >
+                {item.label}
+              </Text>
+            ) : null}
           </PediuPressable>
         ))}
       </View>
@@ -380,6 +414,7 @@ const styles = themedStyleSheet(() => ({
     paddingBottom: 126,
     gap: 18,
   },
+  orbLayer: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden" },
   orb: { position: "absolute", borderRadius: 999, opacity: 0.48 },
   orbOne: { width: 220, height: 220, right: -118, top: -104 },
   orbTwo: { width: 190, height: 190, left: -128, bottom: 82 },
@@ -390,6 +425,8 @@ const styles = themedStyleSheet(() => ({
     gap: 14,
   },
   headerCopy: { flex: 1, minWidth: 0 },
+  headerStacked: { flexDirection: "column", alignItems: "stretch", gap: 12 },
+  statusButtonStacked: { marginTop: 0, alignSelf: "flex-start" },
   eyebrow: {
     fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 12,
@@ -432,7 +469,8 @@ const styles = themedStyleSheet(() => ({
   metricRow: { flexDirection: "row", gap: 12 },
   metric: {
     flex: 1,
-    minWidth: 0,
+    // Rows of metrics wrap (flexWrap) instead of squeezing values with large text.
+    minWidth: 92,
     minHeight: 108,
     borderRadius: 26,
     borderWidth: 1,
@@ -544,9 +582,12 @@ const styles = themedStyleSheet(() => ({
     alignItems: "center",
     justifyContent: "center",
     gap: 2,
-    paddingHorizontal: 10,
+    paddingHorizontal: 2,
   },
   dockWrapCompact: { left: 12, right: 12 },
+  // Edge to edge when the side margins would make a tab narrower than 48dp.
+  dockWrapEdge: { left: 0, right: 0 },
+  dockEdge: { borderRadius: 0, paddingHorizontal: 0 },
   dockCompact: { minHeight: 56, paddingVertical: 4, borderRadius: 28 },
   dockItemCompact: { minHeight: 48, flexDirection: "row", gap: 6, borderRadius: 24 },
   dockLabel: {

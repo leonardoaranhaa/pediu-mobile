@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { askToJoin } from "@/components/auth-prompt";
 import { Page, Card, Field, OutlineButton, PrimaryButton, s } from "@/components/pediu-page";
 import { router } from "expo-router";
@@ -42,8 +43,10 @@ export default function AddressesPage() {
   const { isAuthenticated } = useAuth();
   const { theme } = useAppPreferences();
   const addresses = trpc.pediu.addresses.list.useQuery(undefined, { enabled: isAuthenticated });
-  const create = trpc.pediu.addresses.create.useMutation({ onSuccess: () => { setForm(EMPTY_FORM); void addresses.refetch(); } });
-  const update = trpc.pediu.addresses.update.useMutation({ onSuccess: () => { setEditingId(null); setForm(EMPTY_FORM); void addresses.refetch(); } });
+  // Confirms the save in place: the form simply emptying looked like nothing happened.
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const create = trpc.pediu.addresses.create.useMutation({ onSuccess: () => { setForm(EMPTY_FORM); setSavedNotice("Endereço salvo. Ele já aparece em Endereços salvos."); void addresses.refetch(); } });
+  const update = trpc.pediu.addresses.update.useMutation({ onSuccess: () => { setEditingId(null); setForm(EMPTY_FORM); setSavedNotice("Endereço atualizado."); void addresses.refetch(); } });
   const remove = trpc.pediu.addresses.delete.useMutation({ onSuccess: () => void addresses.refetch() });
   const setDefault = trpc.pediu.addresses.setDefault.useMutation({ onSuccess: () => void addresses.refetch() });
   const [form, setForm] = useState<AddressForm>(EMPTY_FORM);
@@ -202,6 +205,11 @@ export default function AddressesPage() {
       ) : null}
       {mapMessage ? <Text style={{ color: theme.primary, fontSize: 12 }}>{mapMessage}</Text> : null}
       {error ? <Text style={{ color: theme.primary, fontSize: 12 }}>{error.message}</Text> : null}
+      {savedNotice && !hasFormChanges ? (
+        <Text accessibilityLiveRegion="polite" style={{ color: theme.success, fontSize: 13, fontWeight: "800" }}>
+          {savedNotice}
+        </Text>
+      ) : null}
       <OutlineButton title={locating ? "Procurando no mapa..." : "Ver no mapa"} onPress={() => void locate()} />
       <PrimaryButton title={isSaving ? "Salvando..." : editingId ? "Salvar endereço" : "Adicionar endereço"} onPress={() => void submit()} disabled={isSaving || locating || !hasFormChanges || !pin} />
       <OutlineButton title="Usar minha localização" onPress={() => router.push("/location")} />

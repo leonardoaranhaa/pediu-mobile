@@ -50,7 +50,7 @@ export default function LoginScreen() {
           onPress={() => login.mutate({ email: email.trim(), password })}
         />
         <OutlineButton title="Criar uma conta" onPress={() => router.push("/register")} />
-        <Text onPress={() => router.push("/forgot-password")} style={{ color: PEDIU.coral, fontWeight: "800", textAlign: "center", paddingVertical: 8 }}>
+        <Text accessibilityRole="button" onPress={() => router.push("/forgot-password")} style={{ color: PEDIU.coral, fontWeight: "800", textAlign: "center", paddingVertical: 15, lineHeight: 18 }}>
           Esqueci a senha
         </Text>
       </Card>

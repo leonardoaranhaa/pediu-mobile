@@ -268,3 +268,52 @@ export function isAppThemeId(
 ): value is AppThemeId {
   return value === "classic" || value === "ocean" || value === "sunset";
 }
+
+function hexChannels(hex: string) {
+  const value = hex.replace("#", "");
+  return [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16));
+}
+
+function relativeLuminance(hex: string) {
+  const [r, g, b] = hexChannels(hex).map((channel) => {
+    const c = channel / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG 2.x contrast ratio between two #RRGGBB colors. */
+export function contrastRatio(a: string, b: string) {
+  const [light, dark] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+function mixHex(from: string, to: string, amount: number) {
+  const a = hexChannels(from);
+  const b = hexChannels(to);
+  const mixed = a.map((channel, i) => Math.round(channel + (b[i] - channel) * amount).toString(16).padStart(2, "0"));
+  return `#${mixed.join("").toUpperCase()}`;
+}
+
+const placeholderCache = new Map<string, string>();
+
+/**
+ * Hint text inside empty inputs. The muted text color read like a typed value
+ * (above all in dark mode), so the hint is muted pulled toward the canvas: the
+ * faintest mix that still keeps 3:1 against both the canvas and the card.
+ */
+export function placeholderColor(theme: Pick<AppTheme, "muted" | "canvas" | "card">) {
+  const key = `${theme.muted}|${theme.canvas}|${theme.card}`;
+  const cached = placeholderCache.get(key);
+  if (cached) return cached;
+  let color = theme.muted;
+  for (let step = 12; step > 0; step -= 1) {
+    const candidate = mixHex(theme.muted, theme.canvas, step * 0.05);
+    if (contrastRatio(candidate, theme.canvas) >= 3 && contrastRatio(candidate, theme.card) >= 3) {
+      color = candidate;
+      break;
+    }
+  }
+  placeholderCache.set(key, color);
+  return color;
+}

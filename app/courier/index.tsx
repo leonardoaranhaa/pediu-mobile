@@ -8,12 +8,12 @@ import {
   Image,
   Linking,
   Modal,
-  Pressable,
   Text,
   TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { AssistantChat } from "@/components/assistant-chat";
 import { edgeModalProps } from "@/components/edge-modal";
 import { askToJoin } from "@/components/auth-prompt";
@@ -225,8 +225,14 @@ function OfferList({
                 <Text style={{ fontFamily: "Fredoka", fontSize: 23, fontWeight: "900", color: theme.ink }}>
                   {offer.storeName}
                 </Text>
-                <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 17, color: theme.muted }}>
-                  {offer.deliveryAddress ?? "Destino informado após o aceite"}
+                {/* Both ends labelled: the line under the store name used to be the customer's address, unlabelled. */}
+                {offer.storeAddress ? (
+                  <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 16, color: theme.muted }}>
+                    Retirada: {offer.storeAddress}
+                  </Text>
+                ) : null}
+                <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 16, color: theme.muted }}>
+                  Entrega: {offer.deliveryAddress ?? "informada após o aceite"}
                 </Text>
               </View>
               <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
@@ -1074,7 +1080,7 @@ export default function CourierHomePage() {
         />
       ) : null}
       {!compact || tab === "offers" ? (
-        <View style={{ flexDirection: "row", gap: 12 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
           <OpsMetric value={offers.data?.length ?? 0} label="no radar" dark />
           <OpsMetric value={formatMoney(earned)} label="no total" />
         </View>
@@ -1279,7 +1285,7 @@ export default function CourierHomePage() {
                   if (complete.isError) complete.reset();
                 }}
                 placeholder="4 dígitos"
-                placeholderTextColor={theme.muted}
+                placeholderTextColor={PEDIU.placeholder}
                 keyboardType="number-pad"
                 accessibilityLabel="Código de entrega, 4 números"
                 style={{

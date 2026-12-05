@@ -1,6 +1,7 @@
 import { usePathname } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, Text, View } from "react-native";
+import { Animated, Easing, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { useReducedMotion } from "react-native-reanimated";
 
 import {
