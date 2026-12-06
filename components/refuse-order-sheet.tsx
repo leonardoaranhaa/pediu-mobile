@@ -1,12 +1,14 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
-import { Modal, Platform, ScrollView, Text, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Modal, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Field, PEDIU, themedStyleSheet } from "@/components/pediu-page";
+import { Field } from "@/components/pediu-page";
 import { Pressable } from "@/components/pressable";
 import { edgeModalProps } from "@/components/edge-modal";
 import { useDismissOnBack } from "@/hooks/use-dismiss-on-back";
 import { bottomSafeInset } from "@/lib/screen-space";
+import { useAppPreferences } from "@/lib/app-preferences";
+import type { AppTheme } from "@/lib/app-preferences-core";
 import { STORE_REFUSAL_REASONS, STORE_REFUSAL_REASON_MAX } from "@/shared/order-cancel";
 
 const OTHER = "__other__";
@@ -34,6 +36,8 @@ export function RefuseOrderSheet({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { theme } = useAppPreferences();
+  const styles = useMemo(() => sheetStyles(theme), [theme]);
   const [choice, setChoice] = useState<string>("");
   const [other, setOther] = useState("");
   const orderId = order?.id;
@@ -89,7 +93,7 @@ export function RefuseOrderSheet({
                     <MaterialIcons
                       name={selected ? "radio-button-checked" : "radio-button-unchecked"}
                       size={22}
-                      color={selected ? PEDIU.coral : PEDIU.muted}
+                      color={selected ? theme.primary : theme.muted}
                     />
                     <Text style={[styles.optionText, selected && styles.optionTextOn]}>{label}</Text>
                   </Pressable>
@@ -125,10 +129,12 @@ export function RefuseOrderSheet({
   );
 }
 
-const styles = themedStyleSheet(() => ({
+// Built from the theme in context, so the sheet always matches the screen under it.
+function sheetStyles(theme: AppTheme) {
+  return StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
   sheet: {
-    backgroundColor: PEDIU.card,
+    backgroundColor: theme.card,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     padding: 20,
@@ -137,9 +143,9 @@ const styles = themedStyleSheet(() => ({
     maxWidth: 640,
     alignSelf: "center",
   },
-  title: { color: PEDIU.ink, fontSize: 22, fontWeight: "900" },
-  body: { color: PEDIU.muted, fontSize: 15, lineHeight: 21 },
-  label: { color: PEDIU.muted, fontSize: 12, fontWeight: "900", letterSpacing: 1 },
+  title: { color: theme.ink, fontSize: 22, fontWeight: "900" },
+  body: { color: theme.muted, fontSize: 15, lineHeight: 21 },
+  label: { color: theme.muted, fontSize: 12, fontWeight: "900", letterSpacing: 1 },
   option: {
     minHeight: 48,
     flexDirection: "row",
@@ -148,31 +154,32 @@ const styles = themedStyleSheet(() => ({
     paddingHorizontal: 12,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: PEDIU.line,
-    backgroundColor: PEDIU.canvas,
+    borderColor: theme.line,
+    backgroundColor: theme.canvas,
   },
-  optionOn: { borderColor: PEDIU.coral, backgroundColor: PEDIU.coralSoft },
-  optionText: { color: PEDIU.ink, fontSize: 15, fontWeight: "700", flexShrink: 1 },
+  optionOn: { borderColor: theme.primary, backgroundColor: theme.primarySoft },
+  optionText: { color: theme.ink, fontSize: 15, fontWeight: "700", flexShrink: 1 },
   optionTextOn: { fontWeight: "900" },
   confirm: {
     minHeight: 52,
     borderRadius: 16,
-    backgroundColor: PEDIU.danger,
+    backgroundColor: theme.danger,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,
     marginTop: 4,
   },
   // Card color on danger: light on the light-mode red, dark on the dark-mode coral.
-  confirmText: { color: PEDIU.card, fontSize: 16, fontWeight: "900" },
+  confirmText: { color: theme.card, fontSize: 16, fontWeight: "900" },
   disabled: { opacity: 0.45 },
   keep: {
     minHeight: 48,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: PEDIU.line,
+    borderColor: theme.line,
     alignItems: "center",
     justifyContent: "center",
   },
-  keepText: { color: PEDIU.ink, fontSize: 15, fontWeight: "800" },
-}));
+  keepText: { color: theme.ink, fontSize: 15, fontWeight: "800" },
+  });
+}

@@ -3656,7 +3656,7 @@ function SellerSettings({
           <Text style={styles.primaryButtonText}>
             {saving ? "Salvando..." : "Salvar configurações"}
           </Text>
-          <MaterialIcons name="check" size={18} color={COLORS.white} />
+          <MaterialIcons name="check" size={18} color={COLORS.onPrimary} />
         </Pressable>
       </View>
       <View style={styles.fieldCard}>
@@ -3804,7 +3804,7 @@ function SellerNav({
         const item = (
           <PediuPressable
             key={key}
-            accessibilityRole="tab"
+            accessibilityRole="button"
             accessibilityLabel={`Abrir ${label}`}
             accessibilityState={{ selected: active === key }}
             style={[
@@ -5685,7 +5685,7 @@ function SellerClients({
             <Text style={styles.primaryButtonText}>
               {creating ? "Salvando..." : "Salvar cliente"}
             </Text>
-            <MaterialIcons name="check" size={18} color={COLORS.white} />
+            <MaterialIcons name="check" size={18} color={COLORS.onPrimary} />
           </Pressable>
         </View>
       ) : null}
@@ -6381,7 +6381,7 @@ function SaleModal({
             <Text style={styles.primaryButtonText}>
               {busy ? "Salvando..." : "Salvar venda"}
             </Text>
-            <MaterialIcons name="check" size={18} color={COLORS.white} />
+            <MaterialIcons name="check" size={18} color={COLORS.onPrimary} />
           </Pressable>
           {errorMessage ? (
             <Text style={{ color: PEDIU.coral, fontSize: 13, fontWeight: "700" }}>
@@ -6546,7 +6546,7 @@ function CheckoutModal({
             <Text style={styles.primaryButtonText}>
               {busy ? "Enviando pedido..." : "Confirmar pedido"}
             </Text>
-            <MaterialIcons name="check" size={18} color={COLORS.white} />
+            <MaterialIcons name="check" size={18} color={COLORS.onPrimary} />
           </Pressable>
           <Pressable style={styles.textButton} onPress={onClose}>
             <Text style={styles.textButtonLabel}>Voltar à sacola</Text>

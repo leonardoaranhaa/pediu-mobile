@@ -1,8 +1,9 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { onlineManager } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
-import { Text, View } from "react-native";
-import { PEDIU, themedStyleSheet } from "@/components/pediu-page";
+import { useMemo, useSyncExternalStore } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { useAppPreferences } from "@/lib/app-preferences";
+import type { AppTheme } from "@/lib/app-preferences-core";
 import { isNetworkError } from "@/lib/user-message";
 
 /** The state of a polled order list: enough to tell "no internet" from "no orders". */
@@ -32,10 +33,12 @@ export function useOrdersOffline(query: PolledQuery): boolean {
 /** A banner on the merchant's order screens while new orders may not arrive. */
 export function OrdersOfflineNotice({ query }: { query: PolledQuery }) {
   const offline = useOrdersOffline(query);
+  const { theme } = useAppPreferences();
+  const styles = useMemo(() => noticeStyles(theme), [theme]);
   if (!offline) return null;
   return (
     <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.box}>
-      <MaterialIcons name="wifi-off" size={22} color={PEDIU.danger} />
+      <MaterialIcons name="wifi-off" size={22} color={theme.danger} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.title}>Sem conexão com a internet</Text>
         <Text style={styles.body}>
@@ -46,7 +49,8 @@ export function OrdersOfflineNotice({ query }: { query: PolledQuery }) {
   );
 }
 
-const styles = themedStyleSheet(() => ({
+function noticeStyles(theme: AppTheme) {
+  return StyleSheet.create({
   box: {
     flexDirection: "row",
     alignItems: "center",
@@ -54,9 +58,10 @@ const styles = themedStyleSheet(() => ({
     padding: 14,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: PEDIU.danger,
-    backgroundColor: PEDIU.card,
+    borderColor: theme.danger,
+    backgroundColor: theme.card,
   },
-  title: { color: PEDIU.danger, fontSize: 15, fontWeight: "900" },
-  body: { color: PEDIU.ink, fontSize: 14, lineHeight: 19 },
-}));
+  title: { color: theme.danger, fontSize: 15, fontWeight: "900" },
+  body: { color: theme.ink, fontSize: 14, lineHeight: 19 },
+  });
+}
