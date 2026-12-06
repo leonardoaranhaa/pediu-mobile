@@ -48,8 +48,20 @@ export type AssistantCard = {
 };
 
 export type AssistantNavigation = {
-  screen: "orders" | "cart" | "track" | "catalog" | "store_orders" | "courier";
+  screen:
+    | "orders"
+    | "cart"
+    | "track"
+    | "catalog"
+    | "store_orders"
+    | "courier"
+    | "search"
+    | "coupons"
+    | "login"
+    | "help";
   orderId?: number;
+  /** What to search for, on the "search" screen. */
+  query?: string;
   label: string;
 };
 
@@ -64,10 +76,16 @@ export type AssistantTurn = {
   clientActions: AssistantClientAction[];
   navigation?: AssistantNavigation;
   pendingConfirmation?: AssistantPending | null;
+  /** Answered from the app's data, without the AI model (simple mode). */
+  simple?: boolean;
 };
 
 export const ASSISTANT_UNAVAILABLE =
   "O assistente não está disponível agora. Você pode continuar pelo aplicativo.";
+
+/** Shown in the chat while the AI model is off (simple mode, QA R2-16). */
+export const ASSISTANT_SIMPLE_NOTE =
+  "O assistente inteligente está desligado agora. Respondo com o que o app já sabe.";
 
 const TECHNICAL_TOKEN = /\b(?:storeId|productId|offerId|orderId|refs)\b/i;
 
