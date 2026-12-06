@@ -561,17 +561,25 @@ export function ThemePicker({
           }}
         />
       </View>
-      <View
-        style={{
-          width: "100%",
-          minWidth: 0,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 10,
-          backgroundColor: theme.canvas,
-          borderRadius: 16,
-          padding: 10,
-        }}
+      {/* The whole preview opens the Studio: only the small "Abrir" chip did (R2-60). */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Abrir personalização: cores, modo claro ou escuro e mascote"
+        onPress={() => setVisible(true)}
+        style={({ pressed }) => [
+          {
+            width: "100%",
+            minWidth: 0,
+            minHeight: 64,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            backgroundColor: theme.canvas,
+            borderRadius: 16,
+            padding: 10,
+          },
+          pressed && { opacity: 0.85 },
+        ]}
       >
         <PediuMascot
           theme={theme}
@@ -588,25 +596,19 @@ export function ThemePicker({
             · toque para ajustar
           </Text>
         </View>
-        <Pressable
-          accessibilityLabel="Abrir personalização"
-          onPress={() => setVisible(true)}
-          style={{ minWidth: 48, minHeight: 48, marginVertical: -8, justifyContent: "center" }}
+        <View
+          style={{
+            backgroundColor: theme.primary,
+            borderRadius: 12,
+            paddingHorizontal: 12,
+            paddingVertical: 9,
+          }}
         >
-          <View
-            style={{
-              backgroundColor: theme.deep,
-              borderRadius: 12,
-              paddingHorizontal: 11,
-              paddingVertical: 9,
-            }}
-          >
-            <Text style={{ color: theme.onDeep, fontSize: 11, fontWeight: "900" }}>
-              Abrir
-            </Text>
-          </View>
-        </Pressable>
-      </View>
+          <Text style={{ color: theme.onPrimary, fontSize: 12, fontWeight: "900" }}>
+            Personalizar
+          </Text>
+        </View>
+      </Pressable>
       <Modal
         visible={visible}
         transparent
