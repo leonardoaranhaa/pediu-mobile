@@ -63,7 +63,7 @@ export function ProfileHome() {
         </View>
         <PrimaryButton title="Entrar" onPress={() => router.push("/login")} />
         <OutlineButton title="Criar conta" onPress={() => router.push("/register")} />
-        <Row icon="help-outline" title="Ajuda" subtitle="Dúvidas sobre pedido e pagamento" onPress={() => router.push("/help")} />
+        <Row icon="help-outline" title="Ajuda" subtitle="Dúvidas, suporte e o assistente" onPress={() => router.push("/help")} />
         <Row icon="description" title="Termos" subtitle="Uso do Pediu e privacidade" onPress={() => router.push("/account/privacy")} />
       </View>
     );
@@ -131,7 +131,7 @@ export function ProfileHome() {
       </Section>
 
       <Section title="AJUDA E PRIVACIDADE">
-        <Row icon="help-outline" title="Ajuda" subtitle="Dúvidas sobre pedido e pagamento" onPress={() => router.push("/help")} />
+        <Row icon="help-outline" title="Ajuda" subtitle="Dúvidas, suporte e o assistente" onPress={() => router.push("/help")} />
         <Row icon="description" title="Termos e privacidade" subtitle="Uso do Pediu e seus dados (LGPD)" onPress={() => router.push("/account/privacy")} />
       </Section>
 

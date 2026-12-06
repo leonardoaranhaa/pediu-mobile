@@ -4950,7 +4950,8 @@ const styles = themedStyleSheet(() => ({
     borderColor: COLORS.coral,
     borderRadius: 12,
     paddingHorizontal: 12,
-    height: 40,
+    // "Avaliar pedido" / "Acompanhar pedido" reach 48 dp (R2-61).
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
   },

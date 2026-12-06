@@ -1,6 +1,6 @@
 import { DEFAULT_TEXT_MODEL } from "../shared/ai-models";
 import type { AssistantAudience, AssistantCartLine, AssistantCard, AssistantTurn } from "../shared/assistant";
-import { ASSISTANT_UNAVAILABLE, assistantTextForUser, stripAssistantTokens } from "../shared/assistant";
+import { assistantTextForUser, stripAssistantTokens } from "../shared/assistant";
 import { COURIER_PAY_RULE, COURIER_PAY_WHERE, asksCourierPayRule } from "../shared/courier-pay";
 import { openAiConfigured, openAiToolStep } from "./_core/openai";
 import {
@@ -13,6 +13,7 @@ import {
   saveAssistantConfirmation,
   takeAssistantConfirmation,
 } from "./assistant-confirmations";
+import { runSimpleAssistant } from "./assistant-simple";
 import { toolsForAudience } from "./assistant-tools";
 import * as db from "./db";
 import { isAdminEmail } from "./_core/env";
@@ -114,6 +115,7 @@ function presentTurn(turn: AssistantTurn): AssistantTurn {
     pendingConfirmation: turn.pendingConfirmation
       ? { ...turn.pendingConfirmation, summary: assistantTextForUser(turn.pendingConfirmation.summary) }
       : turn.pendingConfirmation,
+    ...(turn.simple ? { simple: true } : {}),
   };
 }
 
@@ -165,7 +167,37 @@ export async function runAssistantChat(input: {
       clientActions: [],
     });
   }
-  if (!openAiConfigured()) return presentTurn(blankTurn(ASSISTANT_UNAVAILABLE));
+  // Without the AI model the suggestions and simple questions are still
+  // answered from the app's data, marked as the simple mode (QA R2-16).
+  const simple = async () =>
+    presentTurn(
+      await runSimpleAssistant({
+        user: input.user,
+        audience,
+        text: lastAsk?.content ?? "",
+        cart: input.cart,
+        req: input.req,
+        res: input.res,
+      }),
+    );
+  if (!openAiConfigured()) return simple();
+  const progress = { acted: false };
+  try {
+    return await runModelChat(input, audience, progress);
+  } catch (error) {
+    // The model failed before doing anything: answer from the app's data
+    // instead of an error. After a tool ran, the error is the honest answer.
+    if (progress.acted) throw error;
+    console.warn("[assistant] model unavailable, using the simple mode", error);
+    return simple();
+  }
+}
+
+async function runModelChat(
+  input: Parameters<typeof runAssistantChat>[0],
+  audience: AssistantAudience,
+  progress: { acted: boolean },
+): Promise<AssistantTurn> {
   const settings = await db.getPlatformSettings().catch(() => null);
   const model = settings?.textModel?.trim() || DEFAULT_TEXT_MODEL;
   const tools = toolsForAudience(audience).map((tool) => ({
@@ -222,6 +254,7 @@ export async function runAssistantChat(input: {
         function: { name: call.name, arguments: call.arguments },
       })),
     });
+    progress.acted = true;
     for (const call of calls) {
       let parsed: unknown = {};
       try {

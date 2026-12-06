@@ -31,7 +31,7 @@ import {
 } from "./assistant";
 import { localModerationNote } from "../shared/ad-moderation";
 import { LAST_PAYMENT_METHOD_MESSAGE } from "../shared/account-rules";
-import { openAiFlagged } from "./_core/openai";
+import { openAiConfigured, openAiFlagged } from "./_core/openai";
 import { createPixCharge, mercadoPagoConfigured } from "./payments";
 import {
   composeItemNote,
@@ -2520,6 +2520,9 @@ export const appRouter = router({
         }),
     }),
     assistant: router({
+      // Whether the AI model is on. Without it the chat answers from the
+      // app's data (simple mode) and voice transcription is off (QA R2-16, R2-62).
+      status: publicProcedure.query(() => ({ smart: openAiConfigured() })),
       chat: publicProcedure
         .input(
           z.object({
