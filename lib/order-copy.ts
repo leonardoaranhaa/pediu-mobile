@@ -150,6 +150,56 @@ export const CANCEL_ORDER_CONFIRMATION = {
   destructive: true,
 } as const;
 
+/**
+ * The same question naming the order: "Cancelar o pedido #8 da Loja X?", so
+ * nobody cancels one order thinking it is another (QA R2-35).
+ */
+export function cancelOrderConfirmation(order: {
+  id: number;
+  storeName?: string | null;
+}) {
+  const store = order.storeName?.trim();
+  return {
+    ...CANCEL_ORDER_CONFIRMATION,
+    title: store
+      ? `Cancelar o pedido #${order.id} da ${store}?`
+      : `Cancelar o pedido #${order.id}?`,
+  };
+}
+
+/** Shown instead of cancelling while there is no internet (nothing is queued). */
+export const CANCEL_ORDER_OFFLINE =
+  "Sem conexão com a internet. O pedido não foi cancelado. Confira sua rede e tente de novo.";
+
+/**
+ * The status a customer reads. A PIX order waits for the payment before the
+ * store sees it, so "Pedido recebido" would be wrong (QA R2-56).
+ */
+export function customerOrderStatusLabel(
+  status: string,
+  pixPending?: boolean | null,
+): string {
+  if (status === "Pendente" && pixPending) return "Aguardando PIX";
+  return orderStatusCopy(status).label;
+}
+
+/** "R$ 5,00" with a non-breaking space, so large text never splits it in two lines. */
+export function brl(value: string | number | null | undefined): string {
+  const amount = Number(value ?? 0);
+  return `R$ ${(Number.isFinite(amount) ? amount : 0).toFixed(2).replace(".", ",")}`;
+}
+
+/** "Cupom CLUBE-AB12: − R$ 5,00" for an order placed with a coupon, or null. */
+export function orderDiscountLine(order: {
+  couponCode?: string | null;
+  discount?: string | number | null;
+}): string | null {
+  const discount = Number(order.discount ?? 0);
+  if (!(discount > 0)) return null;
+  const code = order.couponCode?.trim();
+  return `${code ? `Cupom ${code}` : "Desconto"}: − ${brl(discount)}`;
+}
+
 export function trackingFreshnessLabel(freshness: string) {
   switch (freshness) {
     case "fresh":

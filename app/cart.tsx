@@ -15,10 +15,10 @@ import { askToJoin } from "@/components/auth-prompt";
 import { useAuth } from "@/hooks/use-auth";
 import { cartLineKey, cartOptionsLabel } from "@/lib/cart";
 import { useCart } from "@/providers/cart-provider";
+import { useCartAvailability } from "@/hooks/use-cart-availability";
+import { brl } from "@/lib/order-copy";
 
-function money(value: number) {
-  return `R$ ${value.toFixed(2).replace(".", ",")}`;
-}
+const money = (value: number) => brl(value);
 
 export default function CartPage() {
   const { isAuthenticated, loading } = useAuth();
@@ -35,6 +35,11 @@ export default function CartPage() {
     removeItem,
     clear,
   } = useCart();
+  // Items the store switched off or sold out since they went into the bag.
+  const { unavailableIds, unavailableItems } = useCartAvailability(
+    items,
+    isAuthenticated && hydrated,
+  );
 
   if (loading || !hydrated)
     return (
@@ -126,6 +131,11 @@ export default function CartPage() {
                 <Text style={{ fontSize: 28 }}>{item.emoji ?? "🍽️"}</Text>
                 <View style={{ flex: 1, gap: 3 }}>
                   <Text style={s.sectionTitle}>{item.name}</Text>
+                  {unavailableIds.has(item.id) ? (
+                    <Text accessibilityLiveRegion="polite" style={styles.soldOut}>
+                      Esgotado. Tire da sacola para continuar o pedido.
+                    </Text>
+                  ) : null}
                   {item.options?.length ? (
                     <Text style={s.muted}>
                       {cartOptionsLabel(item.options)}
@@ -155,7 +165,8 @@ export default function CartPage() {
                 <Pressable
                   onPress={() => updateQuantity(cartLineKey(item), item.quantity + 1)}
                   accessibilityLabel={`Aumentar ${item.name}`}
-                  style={styles.stepTarget}
+                  disabled={unavailableIds.has(item.id)}
+                  style={[styles.stepTarget, unavailableIds.has(item.id) ? { opacity: 0.35 } : null]}
                 >
                   <View style={styles.stepBox}>
                     <Text style={styles.stepText}>+</Text>
@@ -217,8 +228,16 @@ export default function CartPage() {
           <Text style={s.muted}>
             O valor final é confirmado na hora de fechar o pedido.
           </Text>
+          {unavailableItems.length ? (
+            <Text accessibilityLiveRegion="polite" style={styles.soldOut}>
+              {unavailableItems.length === 1
+                ? `${unavailableItems[0].name} esgotou. Tire o item da sacola para continuar.`
+                : `${unavailableItems.map((item) => item.name).join(", ")} esgotaram. Tire esses itens da sacola para continuar.`}
+            </Text>
+          ) : null}
           <PrimaryButton
             title="Continuar o pedido"
+            disabled={unavailableItems.length > 0}
             onPress={() => router.push("/checkout")}
           />
           <OutlineButton
@@ -252,6 +271,7 @@ const styles = themedStyleSheet(() => ({
     justifyContent: "center" as const,
   },
   stepText: { color: PEDIU.ink, fontSize: 18, fontWeight: "900" as const },
+  soldOut: { color: PEDIU.danger, fontSize: 14, fontWeight: "800" as const },
   textButton: {
     minWidth: 48,
     minHeight: 48,

@@ -14,7 +14,11 @@ import {
 } from "@/components/pediu-page";
 import { askToJoin } from "@/components/auth-prompt";
 import { useAuth } from "@/hooks/use-auth";
-import { cartFlashEligible, cartNoteForOrder } from "@/lib/cart";
+import { useCartAvailability } from "@/hooks/use-cart-availability";
+import { useCheckoutDraft } from "@/hooks/use-checkout-draft";
+import { useIsOnline } from "@/hooks/use-is-online";
+import { cartFlashEligible, cartLineKey, cartNoteForOrder } from "@/lib/cart";
+import { brl } from "@/lib/order-copy";
 import { cancellationPolicyCopy, deliverySummaryCopy } from "@/lib/checkout-copy";
 import { confirmAction } from "@/lib/confirm";
 import { friendlyUserMessage, isNetworkError, userFacingError } from "@/lib/user-message";
@@ -27,18 +31,24 @@ type Fulfillment = "standard" | "flash";
 
 const TIP_OPTIONS = [0, 2, 5, 8] as const;
 
-function money(value: number | string) {
-  return `R$ ${Number(value).toFixed(2).replace(".", ",")}`;
-}
+// Non-breaking space: with large text "R$" and the value never split (QA R2-68).
+const money = (value: number | string) => brl(value);
+
+/** Said when the order could not be sent because there is no internet (R1-16, R2-33). */
+const OFFLINE_ORDER_NOTICE =
+  "Sem conexão com a internet. Seu pedido ainda não foi enviado. Confira sua rede e toque em Confirmar pedido de novo.";
 
 function checkoutKey() {
   return `checkout-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export default function CheckoutScreen() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const params = useLocalSearchParams<{ coupon?: string }>();
-  const { items, total: estimatedTotal, hydrated, clear } = useCart();
+  const { items, total: estimatedTotal, hydrated, clear, removeItem } = useCart();
+  const online = useIsOnline();
+  const { unavailableItems } = useCartAvailability(items, isAuthenticated && hydrated);
+  const checkoutDraft = useCheckoutDraft(user?.id, items[0]?.storeId);
   const flags = trpc.pediu.experience.flags.useQuery(undefined, {
     staleTime: 60_000,
   });
@@ -83,6 +93,7 @@ export default function CheckoutScreen() {
   const [appliedCouponCode, setAppliedCouponCode] = useState("");
   const [fulfillment, setFulfillment] = useState<Fulfillment>("standard");
   const [tipAmount, setTipAmount] = useState(0);
+  const [showPolicy, setShowPolicy] = useState(false);
   const normalizedCouponInput = couponCode.trim().toUpperCase();
   const tipEnabled = flags.data?.tip !== false;
   const flashFlagOn = flags.data?.flash !== false;
@@ -126,8 +137,19 @@ export default function CheckoutScreen() {
   // On the web the query pauses while offline; on a phone the fetch fails.
   const quoteOffline =
     quote.fetchStatus === "paused" || (quote.isError && isNetworkError(quote.error));
-  const createPix = trpc.pediu.payments.createPix.useMutation();
+  // One tap = one order: taps that land before the button re-renders as
+  // disabled are ignored, and only the first success navigates (QA R2-88).
+  const submittingRef = useRef(false);
+  const navigatedRef = useRef(false);
+  const [submitNotice, setSubmitNotice] = useState("");
+  // "always": offline the request fails at once and the screen says so,
+  // instead of waiting in silence and sending the order later (R2-33).
+  const createPix = trpc.pediu.payments.createPix.useMutation({ networkMode: "always" });
   const createOrder = trpc.pediu.orders.create.useMutation({
+    networkMode: "always",
+    onError: () => {
+      submittingRef.current = false;
+    },
     onSuccess: async (result) => {
       let paymentId = result.paymentId;
       if (paymentMethod === "pix" && result.paymentId) {
@@ -138,9 +160,13 @@ export default function CheckoutScreen() {
           paymentId = pixCharge.paymentId;
         } catch {
           // The idempotent order key lets the customer safely retry PIX setup.
+          submittingRef.current = false;
           return;
         }
       }
+      if (navigatedRef.current) return;
+      navigatedRef.current = true;
+      checkoutDraft.clear();
       clear();
       router.dismissAll();
       router.push({
@@ -156,6 +182,38 @@ export default function CheckoutScreen() {
   useEffect(() => {
     if (!idempotencyKey) setIdempotencyKey(checkoutKey());
   }, [idempotencyKey]);
+
+  // Choices saved on this device (payment, tip, coupon...) come back after a
+  // reload or a trip to the bag (QA R2-19, R2-34). A coupon in the link wins.
+  const [draftReady, setDraftReady] = useState(false);
+  useEffect(() => {
+    if (!checkoutDraft.loaded || draftReady) return;
+    const saved = checkoutDraft.draft;
+    if (saved) {
+      setPaymentMethod(saved.paymentMethod);
+      setTipAmount(saved.tipAmount);
+      setFulfillment(saved.fulfillment);
+      setFulfillmentMode(saved.fulfillmentMode);
+      setChangeFor(saved.changeFor);
+      if (saved.couponCode && !params.coupon) {
+        setCouponCode(saved.couponCode);
+        setAppliedCouponCode(saved.couponCode);
+      }
+    }
+    setDraftReady(true);
+  }, [checkoutDraft.draft, checkoutDraft.loaded, draftReady, params.coupon]);
+  const saveDraft = checkoutDraft.save;
+  useEffect(() => {
+    if (!draftReady) return;
+    saveDraft({
+      paymentMethod,
+      tipAmount,
+      couponCode: appliedCouponCode,
+      fulfillment,
+      fulfillmentMode,
+      changeFor,
+    });
+  }, [appliedCouponCode, changeFor, draftReady, fulfillment, fulfillmentMode, paymentMethod, saveDraft, tipAmount]);
 
   // A coupon passed in the link is applied once, so removing or editing it sticks.
   const linkedCoupon = useRef("");
@@ -211,23 +269,35 @@ export default function CheckoutScreen() {
       setFulfillment("standard");
   }, [fulfillment, fulfillmentMode, quote.error?.message, quote.isError]);
 
+  // The server refuses a coupon without refusing the quote (couponError).
+  const couponError = appliedCouponCode ? quote.data?.couponError : undefined;
+  const couponAccepted = Boolean(appliedCouponCode && quote.data?.couponCode);
+  const removeCoupon = () => {
+    setAppliedCouponCode("");
+    setCouponCode("");
+  };
   const applyCoupon = () => {
-    if (appliedCouponCode && normalizedCouponInput === appliedCouponCode) {
-      setAppliedCouponCode("");
-      setCouponCode("");
+    if (couponAccepted && normalizedCouponInput === appliedCouponCode) {
+      removeCoupon();
       return;
     }
     if (normalizedCouponInput) setAppliedCouponCode(normalizedCouponInput);
   };
   const editCoupon = (text: string) => {
     setCouponCode(text);
-    // Editing a code that was refused drops it: the quote works again and the
-    // button goes back to "Aplicar" for the corrected code.
-    if (appliedCouponCode && quote.isError) setAppliedCouponCode("");
+    // Editing a code that was refused drops it, so "Aplicar" tries the new one.
+    if (couponError) setAppliedCouponCode("");
   };
 
   const submit = () => {
+    if (submittingRef.current || createOrder.isPending || createPix.isPending) return;
+    if (!online) {
+      setSubmitNotice(OFFLINE_ORDER_NOTICE);
+      return;
+    }
+    setSubmitNotice("");
     if (
+      unavailableItems.length > 0 ||
       !items.length ||
       (effectiveFulfillmentMode === "delivery" && !addressId) ||
       !idempotencyKey ||
@@ -246,6 +316,7 @@ export default function CheckoutScreen() {
       return;
     }
     setChangeError("");
+    submittingRef.current = true;
     createOrder.mutate({
       idempotencyKey,
       storeId: quote.data.storeId,
@@ -312,8 +383,20 @@ export default function CheckoutScreen() {
     flashEtaMaxMinutes: quote.data?.flashEtaMaxMinutes,
   });
   const couponCanBeRemoved = Boolean(
-    appliedCouponCode && normalizedCouponInput === appliedCouponCode,
+    couponAccepted && normalizedCouponInput === appliedCouponCode,
   );
+  const offlineOrderError = Boolean(createOrder.error && isNetworkError(createOrder.error));
+  const offlineNotice = submitNotice || (offlineOrderError ? OFFLINE_ORDER_NOTICE : "");
+  // Why "Confirmar pedido" cannot be tapped, said right above it (QA R2-82, R2-01).
+  const blockedReason = unavailableItems.length
+    ? `Tire da sacola o que esgotou: ${unavailableItems.map((item) => item.name).join(", ")}.`
+    : !online || quoteOffline
+      ? "Sem conexão com a internet. Seu pedido ainda não foi enviado; confirme quando a conexão voltar."
+      : effectiveFulfillmentMode === "delivery" && !addressId
+        ? "Escolha um endereço de entrega para confirmar."
+        : quote.isError
+          ? userFacingError(quote.error)
+          : "";
 
   return (
     <Page title="Finalizar pedido" eyebrow="PEDIU" back onBack={confirmLeave}>
@@ -337,13 +420,12 @@ export default function CheckoutScreen() {
         ) : null}
         {quote.isError && !quoteOffline ? (
           <>
-            <Text style={{ color: PEDIU.danger, fontSize: 13, fontWeight: "700" }}>
+            <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.danger, fontSize: 14, fontWeight: "800" }}>
               {userFacingError(quote.error)}
             </Text>
-            <PrimaryButton
-              title="Atualizar cotação"
-              onPress={() => void quote.refetch()}
-            />
+            {unavailableItems.length ? null : (
+              <OutlineButton title="Tentar de novo" onPress={() => void quote.refetch()} />
+            )}
           </>
         ) : null}
         {quote.data ? (
@@ -369,38 +451,43 @@ export default function CheckoutScreen() {
               }}
             >
               <View style={row}>
-                <Text style={s.muted}>Subtotal</Text>
+                <Text style={[s.muted, valueStyles.label]}>Subtotal</Text>
                 <Text style={valueStyles.value}>{money(quote.data.subtotal)}</Text>
               </View>
               <View style={row}>
-                <Text style={s.muted}>
+                <Text style={[s.muted, valueStyles.label]}>
                   {quote.data.fulfillmentMode === "pickup"
                     ? "Retirada"
                     : "Entrega"}
                 </Text>
                 <Text style={valueStyles.value}>{money(quote.data.deliveryFee)}</Text>
               </View>
+              {Number(quote.data.tipAmount) > 0 ? (
+                <View style={row}>
+                  <Text style={[s.muted, valueStyles.label]}>Gorjeta</Text>
+                  <Text style={valueStyles.value}>{money(quote.data.tipAmount)}</Text>
+                </View>
+              ) : null}
               {Number(quote.data.discount) > 0 ? (
                 <View style={row}>
-                  <Text style={s.muted}>
+                  <Text style={[s.muted, valueStyles.label]}>
                     Desconto{" "}
                     {quote.data.couponCode ? `(${quote.data.couponCode})` : ""}
                   </Text>
-                  <Text style={{ color: PEDIU.green, fontWeight: "900" }}>
+                  <Text style={[valueStyles.value, { color: PEDIU.green, fontWeight: "900" }]}>
                     − {money(quote.data.discount)}
                   </Text>
                 </View>
               ) : null}
               <View style={row}>
-                <Text style={{ color: PEDIU.ink, fontWeight: "900" }}>
+                <Text style={[valueStyles.label, { color: PEDIU.ink, fontWeight: "900" }]}>
                   Total confirmado
                 </Text>
                 <Text
-                  style={{
-                    color: PEDIU.coral,
-                    fontSize: 21,
-                    fontWeight: "900",
-                  }}
+                  style={[
+                    valueStyles.value,
+                    { color: PEDIU.coral, fontSize: 21, fontWeight: "900" },
+                  ]}
                 >
                   {money(quote.data.total)}
                 </Text>
@@ -408,14 +495,50 @@ export default function CheckoutScreen() {
             </View>
           </>
         ) : (
-          <Text style={s.muted}>
-            Total estimado: {money(estimatedTotal)}.
-            {!quoteOffline && effectiveFulfillmentMode === "delivery" && !addressId
-              ? " O valor final aparece quando o endereço estiver escolhido."
-              : ""}
-          </Text>
+          <>
+            {/* The bag stays on screen while the values cannot be confirmed. */}
+            <View style={{ gap: 6 }}>
+              {items.map((item) => (
+                <View key={cartLineKey(item)} style={row}>
+                  <Text style={[s.muted, valueStyles.label]}>
+                    {item.quantity} × {item.name}
+                  </Text>
+                  <Text style={valueStyles.value}>
+                    {money(Number(item.price) * item.quantity)}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <Text style={s.muted}>
+              Total estimado: {money(estimatedTotal)}.
+              {!quoteOffline && effectiveFulfillmentMode === "delivery" && !addressId
+                ? " O valor final aparece quando o endereço estiver escolhido."
+                : ""}
+            </Text>
+          </>
         )}
       </Card>
+      {unavailableItems.length ? (
+        <Card>
+          <Text style={s.sectionTitle}>
+            {unavailableItems.length === 1 ? "Um item esgotou" : "Alguns itens esgotaram"}
+          </Text>
+          <Text style={s.muted}>
+            A loja parou de vender {unavailableItems.length === 1 ? "este item" : "estes itens"}. Tire da sacola para continuar o pedido.
+          </Text>
+          {unavailableItems.map((item) => (
+            <View key={cartLineKey(item)} style={{ gap: 6 }}>
+              <Text style={{ color: PEDIU.danger, fontWeight: "900" }}>
+                {item.quantity} × {item.name} · esgotado
+              </Text>
+              <OutlineButton
+                title={`Tirar ${item.name} da sacola`}
+                onPress={() => removeItem(cartLineKey(item))}
+              />
+            </View>
+          ))}
+        </Card>
+      ) : null}
       <Card>
         <Text style={s.sectionTitle}>Cupom de desconto</Text>
         {/* Large text / narrow screen: the button wraps under the field instead of squeezing it. */}
@@ -432,19 +555,33 @@ export default function CheckoutScreen() {
           <PrimaryButton
             title={couponCanBeRemoved ? "Remover" : "Aplicar"}
             onPress={applyCoupon}
-            disabled={!normalizedCouponInput && !appliedCouponCode}
+            // A refused code is not tried again until it is edited.
+            disabled={
+              couponCanBeRemoved
+                ? false
+                : !normalizedCouponInput ||
+                  (Boolean(couponError) && normalizedCouponInput === appliedCouponCode)
+            }
           />
         </View>
-        {appliedCouponCode && !quote.isError && quote.data ? (
-          <Text style={{ color: PEDIU.green, fontSize: 12, fontWeight: "800" }}>
-            Cupom {appliedCouponCode} validado. Desconto:{" "}
-            {money(quote.data.discount)}.
+        {couponAccepted && quote.data ? (
+          <Text style={{ color: PEDIU.green, fontSize: 13, fontWeight: "800" }}>
+            Cupom {quote.data.couponCode} aplicado. Desconto de{" "}
+            {money(quote.data.discount)} no total.
           </Text>
         ) : null}
-        {appliedCouponCode && quote.isError ? (
-          <Text style={{ color: PEDIU.coral, fontSize: 12 }}>
-            O cupom não foi aplicado. Remova-o ou informe outro código.
-          </Text>
+        {couponError ? (
+          <View style={{ gap: 4 }}>
+            <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.danger, fontSize: 14, fontWeight: "800" }}>
+              {appliedCouponCode}: {couponError.replace(/\.?$/, ".")}
+            </Text>
+            <Text style={s.muted}>
+              Confira o código e toque em Aplicar, ou siga sem cupom. O pedido não tem desconto enquanto isso.
+            </Text>
+            <Pressable onPress={removeCoupon} style={checkoutStyles.textButton}>
+              <Text style={{ color: PEDIU.coral, fontWeight: "900" }}>Seguir sem cupom</Text>
+            </Pressable>
+          </View>
         ) : null}
       </Card>
       <Card>
@@ -542,15 +679,29 @@ export default function CheckoutScreen() {
           </View>
           <View style={checkoutStyles.infoBody}>
             <Text style={s.sectionTitle}>Cancelamento transparente</Text>
-            {cancellationPolicyCopy.map((policy) => (
-              <View key={policy.title} style={checkoutStyles.policyRow}>
-                <View style={[checkoutStyles.policyDot, { backgroundColor: PEDIU.coral }]} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={checkoutStyles.policyTitle}>{policy.title}</Text>
-                  <Text style={s.muted}>{policy.detail}</Text>
-                </View>
-              </View>
-            ))}
+            <Text style={s.muted}>
+              Você pode cancelar até a loja começar a preparar.
+            </Text>
+            {showPolicy
+              ? cancellationPolicyCopy.map((policy) => (
+                  <View key={policy.title} style={checkoutStyles.policyRow}>
+                    <View style={[checkoutStyles.policyDot, { backgroundColor: PEDIU.coral }]} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={checkoutStyles.policyTitle}>{policy.title}</Text>
+                      <Text style={s.muted}>{policy.detail}</Text>
+                    </View>
+                  </View>
+                ))
+              : null}
+            <Pressable
+              onPress={() => setShowPolicy((open) => !open)}
+              accessibilityState={{ expanded: showPolicy }}
+              style={checkoutStyles.textButton}
+            >
+              <Text style={{ color: PEDIU.coral, fontWeight: "900" }}>
+                {showPolicy ? "Ver menos" : "Ver as regras de cancelamento"}
+              </Text>
+            </Pressable>
           </View>
         </View>
       </Card>
@@ -795,9 +946,23 @@ export default function CheckoutScreen() {
         <Text style={s.muted}>
           Total deste pedido: {money(quotedTotal)}.
         </Text>
-        {createOrder.error ? (
-          <Text style={{ color: PEDIU.coral, fontSize: 12 }}>
+        {couponError ? (
+          <Text style={{ color: PEDIU.ink, fontSize: 14, fontWeight: "700" }}>
+            O cupom {appliedCouponCode} não foi aceito. Se confirmar agora, o pedido sai sem desconto.
+          </Text>
+        ) : null}
+        {offlineNotice ? (
+          <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.danger, fontSize: 14, fontWeight: "800" }}>
+            {offlineNotice}
+          </Text>
+        ) : createOrder.error ? (
+          <Text style={{ color: PEDIU.danger, fontSize: 14, fontWeight: "700" }}>
             {friendlyUserMessage(createOrder.error.message)}
+          </Text>
+        ) : null}
+        {blockedReason && !offlineNotice ? (
+          <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.danger, fontSize: 14, fontWeight: "700" }}>
+            {blockedReason}
           </Text>
         ) : null}
         {createPix.error ? (
@@ -819,7 +984,8 @@ export default function CheckoutScreen() {
             createPix.isPending ||
             quote.isFetching ||
             !quote.data ||
-            (fulfillmentMode === "delivery" && !addressId)
+            unavailableItems.length > 0 ||
+            (effectiveFulfillmentMode === "delivery" && !addressId)
           }
         />
       </Card>
@@ -830,10 +996,14 @@ export default function CheckoutScreen() {
 const row = {
   flexDirection: "row" as const,
   justifyContent: "space-between" as const,
+  alignItems: "flex-start" as const,
   gap: 12,
 };
 // Prices never wrap: the label next to them takes the remaining width.
-const valueStyles = themedStyleSheet(() => ({ value: { color: PEDIU.ink, fontWeight: "800" as const, flexShrink: 0 } }));
+const valueStyles = themedStyleSheet(() => ({
+  value: { color: PEDIU.ink, fontWeight: "800" as const, flexShrink: 0, textAlign: "right" as const },
+  label: { flexShrink: 1 },
+}));
 const checkoutStyles = themedStyleSheet(() => ({
   infoPanel: {
     flexDirection: "row",
@@ -855,4 +1025,6 @@ const checkoutStyles = themedStyleSheet(() => ({
   policyRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   policyDot: { width: 7, height: 7, borderRadius: 4, marginTop: 6 },
   policyTitle: { color: PEDIU.ink, fontSize: 12, fontWeight: "900" },
+  // 48dp target for the text-only actions.
+  textButton: { minHeight: 48, justifyContent: "center", alignSelf: "flex-start" },
 }));
