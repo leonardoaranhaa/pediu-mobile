@@ -9,6 +9,7 @@ import { useAppPreferences } from "@/lib/app-preferences";
 import {
   courierDisplayName,
   courierIsAssigned,
+  orderDiscountLine,
   storeCourierLine,
 } from "@/lib/order-copy";
 import { userFacingError } from "@/lib/user-message";
@@ -253,6 +254,8 @@ export default function SellerOrdersPage() {
                             order.tipAmount && Number(order.tipAmount) > 0
                               ? `Gorjeta: ${money(order.tipAmount)}`
                               : "",
+                            // The total already has the coupon off (QA R2-65).
+                            orderDiscountLine(order) ?? "",
                           ].filter(Boolean)}
                         />
                         {order.status === "Pendente" && order.createdAt ? (

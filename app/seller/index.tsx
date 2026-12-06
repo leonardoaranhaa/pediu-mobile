@@ -11,7 +11,7 @@ import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import { useAppPreferences } from "@/lib/app-preferences";
-import { courierIsAssigned, storeCourierLine } from "@/lib/order-copy";
+import { courierIsAssigned, orderDiscountLine, storeCourierLine } from "@/lib/order-copy";
 import { sellerStoreStatus } from "@/lib/store-status";
 import {
   Card,
@@ -62,6 +62,8 @@ function SellerOrderCard({
     deliveryAddress: string | null;
     isFlash: number;
     tipAmount: string | null;
+    couponCode?: string | null;
+    discount?: string | null;
     fulfillmentMode: string | null;
     customerName?: string | null;
     paymentLabel?: string | null;
@@ -172,6 +174,8 @@ function SellerOrderCard({
             : isFlash
               ? "Entrega Flash"
               : "Entrega padrão da loja",
+          // The total already has the coupon off (QA R2-65).
+          ...(orderDiscountLine(order) ? [orderDiscountLine(order) as string] : []),
         ]}
       />
       <OpsButton

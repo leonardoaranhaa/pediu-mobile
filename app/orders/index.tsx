@@ -6,7 +6,7 @@ import { trpc } from "@/lib/trpc";
 import { askToJoin } from "@/components/auth-prompt";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Page, Card, PrimaryButton, Row, PEDIU, s } from "@/components/pediu-page";
-import { orderStatusCopy } from "@/lib/order-copy";
+import { customerOrderStatusLabel } from "@/lib/order-copy";
 
 export default function OrdersPage() {
   const { isAuthenticated } = useAuth();
@@ -32,7 +32,7 @@ export default function OrdersPage() {
               key={order.id}
               icon="receipt-long"
               title={`Pedido #${order.id} · R$ ${Number(order.total).toFixed(2).replace(".", ",")}`}
-              subtitle={`${orderStatusCopy(order.status).label} · ${order.deliveryAddress ?? "Endereço não informado"}`}
+              subtitle={`${customerOrderStatusLabel(order.status, order.pixPending)} · ${order.deliveryAddress ?? "Endereço não informado"}`}
               onPress={() => router.push({ pathname: "/order/track", params: { orderId: String(order.id) } })}
             />
           ))}

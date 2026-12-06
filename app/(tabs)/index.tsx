@@ -66,11 +66,13 @@ import {
 import { friendlyUserMessage } from "@/lib/user-message";
 import { confirmAction, confirmSignOut, showMessage } from "@/lib/confirm";
 import {
-  CANCEL_ORDER_CONFIRMATION,
+  CANCEL_ORDER_OFFLINE,
+  cancelOrderConfirmation,
   courierIsAssigned,
-  orderStatusCopy,
+  customerOrderStatusLabel,
   storeCourierLine,
 } from "@/lib/order-copy";
+import { onlineManager } from "@tanstack/react-query";
 import { useNewOrderChime } from "@/lib/new-order-chime";
 import {
   missingOptionChoice,
@@ -363,6 +365,27 @@ export default function HomeScreen() {
     },
     onError: (error) => notify(friendlyUserMessage(error.message)),
   });
+  // The customer's cancel: offline it fails at once instead of waiting and
+  // cancelling later by itself (QA R2-84).
+  const cancelCustomerOrderMutation = trpc.pediu.orders.status.useMutation({
+    networkMode: "always",
+    onSuccess: () => void customerOrdersQuery.refetch(),
+    onError: (error) => notify(friendlyUserMessage(error.message)),
+  });
+  const cancelCustomerOrder = (orderId: number) => {
+    if (!onlineManager.isOnline()) {
+      showMessage({ title: "Sem conexão", message: CANCEL_ORDER_OFFLINE });
+      return;
+    }
+    const order = customerOrdersQuery.data?.find((item) => item.id === orderId);
+    // Names the order: the list may have changed since it was read (QA R2-35).
+    void confirmAction(
+      cancelOrderConfirmation({ id: orderId, storeName: order?.storeName }),
+    ).then((confirmed) => {
+      if (confirmed)
+        cancelCustomerOrderMutation.mutate({ orderId, status: "Cancelado" });
+    });
+  };
   const clientsQuery = trpc.pediu.clients.mine.useQuery(undefined, {
     enabled: isAuthenticated && role === "seller",
   });
@@ -1337,17 +1360,7 @@ export default function HomeScreen() {
                   loading={customerOrdersQuery.isLoading}
                   isAuthenticated={isAuthenticated}
                   onLogin={() => requestLogin("orders")}
-                  onCancel={(orderId) =>
-                    void confirmAction(CANCEL_ORDER_CONFIRMATION).then(
-                      (confirmed) => {
-                        if (confirmed)
-                          updateOrderStatusMutation.mutate({
-                            orderId,
-                            status: "Cancelado",
-                          });
-                      },
-                    )
-                  }
+                  onCancel={cancelCustomerOrder}
                   onDiscover={() => changeCustomerTab("discover")}
                 />
               )}
@@ -2339,9 +2352,10 @@ function CustomerOrders({
                     },
                   ]}
                 >
-                  {order.status === "Pendente" && (order as { pixPending?: boolean }).pixPending
-                    ? "Aguardando PIX"
-                    : orderStatusCopy(order.status).label}
+                  {customerOrderStatusLabel(
+                    order.status,
+                    (order as { pixPending?: boolean }).pixPending,
+                  )}
                 </Text>
               </View>
             </View>
