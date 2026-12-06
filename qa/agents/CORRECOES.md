@@ -28,8 +28,8 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-13 | P2 | Ilustrações do onboarding ilegíveis no escuro e com cores do Clássico (onboarding) | 02 | Pendente | | Frente E tema |
 | R2-14 | P2 | Com fonte grande, Termos de uso vira uma letra por linha (segurança e privacidade) | 02 | Pendente | | Frente D checkout/busca |
 | R2-15 | P2 | Botões rosa com texto branco abaixo do contraste no escuro (tour/busca/ajuda) | 02 | Pendente | | Frente E tema |
-| R2-16 | P2 | Sugestões do assistente não fazem nada sem IA, nem o que o app já sabe (assistente) | 03 | Pendente | | Frente G assistente/offline |
-| R2-17 | P2 | Sem internet o chat fica mudo, perde a 2ª mensagem e culpa o assistente (assistente) | 03 | Pendente | | Frente G assistente/offline |
+| R2-16 | P2 | Sugestões do assistente não fazem nada sem IA, nem o que o app já sabe (assistente) | 03 | Corrigido | d59ceda, d395355, 984fa4e | Sem IA, as sugestões e perguntas simples (perto, pedidos, repetir último pedido, sacola, cupons, busca) respondem com os dados do app, com aviso de que o assistente inteligente está desligado e link para a tela certa. |
+| R2-17 | P2 | Sem internet o chat fica mudo, perde a 2ª mensagem e culpa o assistente (assistente) | 03 | Corrigido | d395355 | Sem internet aparece "Sem conexão", cada mensagem fica como "Não enviada" com "Enviar de novo", o campo guarda o texto e há um "Pensando…" na espera. |
 | R2-18 | P2 | Texto 'Ele reage quando…' com contraste 2,11 no Estúdio (claro) (aparência/estúdio) | 03 | Pendente | | Frente F acessibilidade |
 | R2-19 | P2 | Cupom aplicado some sem aviso ao sair do checkout ou recarregar (checkout) | 04 | Corrigido | 12495a6 | Cupom, pagamento e gorjeta ficam salvos por loja (1 dia) e voltam ao sair do checkout ou recarregar; cupom recusado mostra o motivo. |
 | R2-20 | P2 | Cupom inválido some com a conferência e mostra 'Atualizar cotação'; botão vira Remover (checkout) | 04 | Corrigido | 576595c, 12495a6 | Cupom recusado não apaga a conferência: o motivo fica sob o campo, o botão segue "Aplicar" e não existe mais "Atualizar cotação". |
@@ -73,9 +73,9 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-58 | P3 | Estilo do mascote só muda o cachecol (estúdio) | 02 | Pendente | | Frente E tema |
 | R2-59 | P3 | Cartões claros no modo escuro (Estúdio e aviso da sacola) (estúdio/loja) | 02 | Pendente | | Frente E tema |
 | R2-60 | P3 | Textos e pequenos polimentos (mercado no checkout, Pizza sem resultado, ofertas ligadas, alvos pequenos) (vários) | 02 | Pendente | | Frente D checkout/busca |
-| R2-61 | P3 | Alvos <48dp no assistente (X 44, chips e campo 40) e na dica do Início (assistente) | 03 | Pendente | | Frente G assistente/offline |
-| R2-62 | P3 | Microfone do assistente sem retorno nem explicação (assistente) | 03 | Pendente | | Frente G assistente/offline |
-| R2-63 | P3 | Conversa se apaga ao fechar; assistente só no Início (assistente) | 03 | Pendente | | Frente G assistente/offline |
+| R2-61 | P3 | Alvos <48dp no assistente (X 44, chips e campo 40) e na dica do Início (assistente) | 03 | Corrigido | d395355, 8f6f15f | X, sugestões, campo, links, Confirmar e "Enviar de novo" têm 48 dp, assim como "Avaliar pedido"; a dica do Início já tinha 48 dp desde 95d76dc. |
+| R2-62 | P3 | Microfone do assistente sem retorno nem explicação (assistente) | 03 | Corrigido | d395355 | O microfone mostra "Ouvindo…", avisa antes de pedir a permissão e explica permissão negada, falta de microfone ou "voz indisponível" sem IA ou sem internet. |
+| R2-63 | P3 | Conversa se apaga ao fechar; assistente só no Início (assistente) | 03 | Corrigido | d395355, 8f6f15f | A última conversa fica no celular por conta (30 mensagens, 7 dias, apagada ao sair, com "Começar nova conversa") e Ajuda e suporte ganhou "Perguntar ao assistente". |
 | R2-64 | P3 | Topo vermelho no onboarding com Oceano; cartões de paleta claros no escuro; termos Pendente (apresentação/estúdio/privacidade) | 03 | Pendente | | Frente E tema |
 | R2-65 | P3 | Desconto não aparece no acompanhamento nem no painel do lojista (acompanhar pedido) | 04 | Corrigido | d5b7916, 23c27df | O acompanhamento lista itens, entrega, gorjeta, desconto do cupom e total; o cartão do lojista mostra a linha do cupom. |
 | R2-66 | P3 | Resgatar desabilitado sem dizer quantos pontos faltam (clube) | 04 | Corrigido | a242b43 | Abaixo do Resgatar aparece "Faltam N pts para o resgate". |
