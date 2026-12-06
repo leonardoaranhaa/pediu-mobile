@@ -19,6 +19,7 @@ import { SEARCH_QUICK_CATEGORIES } from "@/lib/catalog-copy";
 import { useThemedTokens, type ThemedTokens } from "@/lib/themed-tokens";
 import { trpc } from "@/lib/trpc";
 import { formatCatalogPrice } from "@/shared/market-units";
+import { parseOptionalPrice } from "@/shared/pilot-ops";
 
 const PAGE_SIZE = 12;
 const VERTICALS = [
@@ -29,7 +30,6 @@ const VERTICALS = [
 ] as const;
 const QUICK = SEARCH_QUICK_CATEGORIES;
 
-import { parseOptionalPrice } from "@/shared/pilot-ops";
 
 function parsePrice(value: string) {
   return parseOptionalPrice(value);
