@@ -13,7 +13,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 
 | ID | Sev. | Achado | Visto por | Situação | Correção | Observação |
 |---|---|---|---|---|---|---|
-| R2-01 | P1 | Sacola não avisa item esgotado; fechamento bloqueia sem dizer qual item (sacola / finalizar pedido) | 05 | Pendente | | Frente D checkout/busca |
+| R2-01 | P1 | Sacola não avisa item esgotado; fechamento bloqueia sem dizer qual item (sacola / finalizar pedido) | 05 | Corrigido | 576595c, 12495a6 | A sacola marca o item esgotado e trava o Continuar dizendo qual é; o fechamento lista o item com "Tirar da sacola". |
 | R2-02 | P1 | Categoria Mercado no Início vazia, mas a Busca mostra um mercado (início) | 05 | Pendente | | Frente D checkout/busca |
 | R2-03 | P1 | Endereço sem destinatário mostra 'Confira a senha e tente de novo' (Meus endereços) | 09 | Corrigido | a552918, 754727a | O erro de validação nomeia o campo e o formulário marca "Informe o nome de quem recebe." |
 | R2-04 | P1 | Esqueci a senha sem saída: suporte sem link e exige login (Esqueci a senha / Suporte) | 09 | Corrigido | a552918, 95d76dc | Esqueci a senha e o suporte sem login oferecem o e-mail do suporte, que manda o código gerado pelo admin. |
@@ -23,7 +23,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-08 | P1 | Após aprovado não dá para editar veículo, área, horários nem PIX (conta-motoboy) | 12 | Corrigido | 79359f4, 1b3e647, 28dd6b7 | Conta tem "Editar dados de entrega": PIX, área, horários e telefone salvam na hora; trocar veículo ou placa pede foto nova, avisa antes e volta para análise (offline até aprovar). |
 | R2-09 | P1 | Fechar o app apaga o cadastro de motoboy em andamento (cadastro-motoboy) | 12 | Corrigido | 1b3e647 | O cadastro guarda um rascunho por conta neste celular e volta com "Continuamos de onde você parou"; as fotos dos documentos não ficam guardadas e o aviso pede para escolher de novo. |
 | R2-10 | P1 | Recusar loja e suspender motoboy sem confirmação nem motivo (/admin/stores, /admin/couriers) | 14 | Pendente | | Frente J admin |
-| R2-11 | P2 | Botões da tela do PIX encostados nas bordas (pagamento PIX, order/success) | 02, 07 | Pendente | | Frente D checkout/busca |
+| R2-11 | P2 | Botões da tela do PIX encostados nas bordas (pagamento PIX, order/success) | 02, 07 | Corrigido | d5b7916 | Os botões da tela de confirmação/PIX têm a margem lateral da página e 48 dp. |
 | R2-12 | P2 | Busca sem internet não avisa (busca, central-motoboy) | 05, 12 | Pendente | | Frente D checkout/busca |
 | R2-13 | P2 | Ilustrações do onboarding ilegíveis no escuro e com cores do Clássico (onboarding) | 02 | Pendente | | Frente E tema |
 | R2-14 | P2 | Com fonte grande, Termos de uso vira uma letra por linha (segurança e privacidade) | 02 | Pendente | | Frente D checkout/busca |
@@ -31,8 +31,8 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-16 | P2 | Sugestões do assistente não fazem nada sem IA, nem o que o app já sabe (assistente) | 03 | Pendente | | Frente G assistente/offline |
 | R2-17 | P2 | Sem internet o chat fica mudo, perde a 2ª mensagem e culpa o assistente (assistente) | 03 | Pendente | | Frente G assistente/offline |
 | R2-18 | P2 | Texto 'Ele reage quando…' com contraste 2,11 no Estúdio (claro) (aparência/estúdio) | 03 | Pendente | | Frente F acessibilidade |
-| R2-19 | P2 | Cupom aplicado some sem aviso ao sair do checkout ou recarregar (checkout) | 04 | Pendente | | Frente D checkout/busca |
-| R2-20 | P2 | Cupom inválido some com a conferência e mostra 'Atualizar cotação'; botão vira Remover (checkout) | 04 | Pendente | | Frente D checkout/busca |
+| R2-19 | P2 | Cupom aplicado some sem aviso ao sair do checkout ou recarregar (checkout) | 04 | Corrigido | 12495a6 | Cupom, pagamento e gorjeta ficam salvos por loja (1 dia) e voltam ao sair do checkout ou recarregar; cupom recusado mostra o motivo. |
+| R2-20 | P2 | Cupom inválido some com a conferência e mostra 'Atualizar cotação'; botão vira Remover (checkout) | 04 | Corrigido | 576595c, 12495a6 | Cupom recusado não apaga a conferência: o motivo fica sob o campo, o botão segue "Aplicar" e não existe mais "Atualizar cotação". |
 | R2-21 | P2 | Campo 'Até (R$)' do filtro de preço fica fora da tela (busca/preço) | 05 | Pendente | | Frente D checkout/busca |
 | R2-22 | P2 | Busca não acha palavra sem acento (busca) | 05 | Pendente | | Frente D checkout/busca |
 | R2-23 | P2 | Item de outra loja: bloqueia sem oferecer trocar a sacola (produto) | 05 | Pendente | | Frente D checkout/busca |
@@ -45,9 +45,9 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-30 | P2 | Dica da home: Pular sobre as bolinhas e Próximo com contraste baixo (home) | 06 | Pendente | | Frente F acessibilidade |
 | R2-31 | P2 | Folha do prato translúcida e com largura total em tablet/desktop (início/folha do prato) | 07 | Pendente | | Frente H tablet/desktop |
 | R2-32 | P2 | Desktop não permite trocar endereço pelo topo (só aviso de GPS com ícone de sucesso) (início) | 07 | Pendente | | Frente H tablet/desktop |
-| R2-33 | P2 | Offline no checkout fica em 'Criando pedido...' sem aviso de conexão (R1-16 voltou) (checkout) | 08 | Pendente | | Frente D checkout/busca |
-| R2-34 | P2 | Recarregar o checkout volta para PIX e zera a gorjeta sem avisar (checkout) | 08 | Pendente | | Frente D checkout/busca |
-| R2-35 | P2 | Confirmação de cancelar não diz qual pedido; lista muda de ordem (meus pedidos) | 08 | Pendente | | Frente D checkout/busca |
+| R2-33 | P2 | Offline no checkout fica em 'Criando pedido...' sem aviso de conexão (R1-16 voltou) (checkout) | 08 | Corrigido | 12495a6, 3a59dcd | Sem internet o Confirmar avisa na hora que o pedido não foi enviado; nada fica preso em "Criando pedido..." nem sai sozinho depois. |
+| R2-34 | P2 | Recarregar o checkout volta para PIX e zera a gorjeta sem avisar (checkout) | 08 | Corrigido | 12495a6 | Recarregar o checkout mantém pagamento, gorjeta, troco e cupom escolhidos. |
+| R2-35 | P2 | Confirmação de cancelar não diz qual pedido; lista muda de ordem (meus pedidos) | 08 | Corrigido | 576595c, 23c27df | A pergunta diz "Cancelar o pedido #8 da Loja X?" e a lista fica na ordem em que os pedidos foram feitos. |
 | R2-36 | P2 | Exportação de dados em JSON cru e sem o telefone (Termos e privacidade) | 09 | Corrigido | a552918, 810f406 | Exportação mostra um resumo legível com telefone e baixa (web) ou compartilha (celular) o arquivo JSON. |
 | R2-37 | P2 | Telefone não pode ser visto nem editado em Dados pessoais (Dados pessoais) | 09 | Corrigido | a552918, 95d76dc | Dados pessoais mostra, edita e remove o telefone, com DDD validado. |
 | R2-38 | P2 | Salvar nome e trocar e-mail sem retorno (e-mail não enviado em silêncio) (Dados pessoais) | 09 | Corrigido | a552918, 95d76dc | Salvar nome e telefone confirma na tela; sem envio de e-mail ligado, a tela diz isso e leva ao suporte. |
@@ -68,7 +68,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-53 | P2 | Lojista reprovado vê o tour 'Sua loja já está no mapa' (lojista/início) | 14 | Pendente | | Frente J admin |
 | R2-54 | P2 | Motoboys aprovados sem documentos enviados (/admin/couriers) | 14 | Pendente | | Frente J admin |
 | R2-55 | P2 | Chips de ação/filtro do admin com 30-34 px (/admin/stores, orders, tips, support) | 14 | Pendente | | Frente J admin |
-| R2-56 | P3 | Status Pedido recebido x Aguardando PIX (acompanhar pedido) | 02, 07 | Pendente | | Frente D checkout/busca |
+| R2-56 | P3 | Status Pedido recebido x Aguardando PIX (acompanhar pedido) | 02, 07 | Corrigido | 576595c, d5b7916, 23c27df | Acompanhar, Meus pedidos e /orders dizem "Aguardando PIX" enquanto o PIX não é pago. |
 | R2-57 | P3 | Alvos de 44 a 45 dp (várias, varias) | 06, 12 | Pendente | | Frente F acessibilidade |
 | R2-58 | P3 | Estilo do mascote só muda o cachecol (estúdio) | 02 | Pendente | | Frente E tema |
 | R2-59 | P3 | Cartões claros no modo escuro (Estúdio e aviso da sacola) (estúdio/loja) | 02 | Pendente | | Frente E tema |
@@ -77,12 +77,12 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-62 | P3 | Microfone do assistente sem retorno nem explicação (assistente) | 03 | Pendente | | Frente G assistente/offline |
 | R2-63 | P3 | Conversa se apaga ao fechar; assistente só no Início (assistente) | 03 | Pendente | | Frente G assistente/offline |
 | R2-64 | P3 | Topo vermelho no onboarding com Oceano; cartões de paleta claros no escuro; termos Pendente (apresentação/estúdio/privacidade) | 03 | Pendente | | Frente E tema |
-| R2-65 | P3 | Desconto não aparece no acompanhamento nem no painel do lojista (acompanhar pedido) | 04 | Pendente | | Frente D checkout/busca |
-| R2-66 | P3 | Resgatar desabilitado sem dizer quantos pontos faltam (clube) | 04 | Pendente | | Frente D checkout/busca |
-| R2-67 | P3 | Sem entrada para cupons/Clube no Perfil (perfil) | 04 | Pendente | | Frente D checkout/busca |
-| R2-68 | P3 | Com letra grande, valores do checkout quebram em duas linhas (checkout) | 04 | Pendente | | Frente D checkout/busca |
+| R2-65 | P3 | Desconto não aparece no acompanhamento nem no painel do lojista (acompanhar pedido) | 04 | Corrigido | d5b7916, 23c27df | O acompanhamento lista itens, entrega, gorjeta, desconto do cupom e total; o cartão do lojista mostra a linha do cupom. |
+| R2-66 | P3 | Resgatar desabilitado sem dizer quantos pontos faltam (clube) | 04 | Corrigido | a242b43 | Abaixo do Resgatar aparece "Faltam N pts para o resgate". |
+| R2-67 | P3 | Sem entrada para cupons/Clube no Perfil (perfil) | 04 | Corrigido | a242b43 | O Perfil ganhou "Clube Pediu" e "Cupons e vantagens". |
+| R2-68 | P3 | Com letra grande, valores do checkout quebram em duas linhas (checkout) | 04 | Corrigido | 12495a6, d5b7916 | Valores com espaço inseparável e sem encolher, então "R$ 23,00" não quebra; verificar visualmente com letra 1,4×. |
 | R2-69 | P3 | Botões −/+ do produto e Pular/Próximo do tour com 44 dp (produto) | 04 | Pendente | | Frente F acessibilidade |
-| R2-70 | P3 | Copiar código falhou (incerto, navegador de teste) (clube) | 04 | Pendente | | Frente D checkout/busca |
+| R2-70 | P3 | Copiar código falhou (incerto, navegador de teste) (clube) | 04 | Corrigido | a242b43 | A cópia tenta a área de transferência e o comando de cópia; se o navegador recusar, explica ao lado como copiar à mão (confirmar em aparelho). |
 | R2-71 | P3 | Pequenos problemas de texto e polimento na busca e no produto (busca/produto) | 05 | Pendente | | Frente D checkout/busca |
 | R2-72 | P3 | Áreas de toque de 44 a 46 dp; X da busca com 18 dp (várias) | 05 | Pendente | | Frente F acessibilidade |
 | R2-73 | P3 | Dados de exemplo da loja mercado sem itens de mercado (loja mercado) | 05 | Pendente | | Frente D checkout/busca |
@@ -94,13 +94,13 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-79 | P3 | Larguras inconsistentes: abas em coluna estreita, outras telas esticadas; −/+ e pagamentos desalinhados (login/loja/produto/checkout) | 07 | Pendente | | Frente H tablet/desktop |
 | R2-80 | P3 | Enter não envia login no computador (login) | 07 | Pendente | | Frente H tablet/desktop |
 | R2-81 | P3 | Carrossel de pratos não rola com mouse e arraste vira clique (início) | 07 | Pendente | | Frente H tablet/desktop |
-| R2-82 | P3 | Cupom inválido desabilita Confirmar sem explicar perto; 'Atualizar cotação' é jargão (checkout) | 07 | Pendente | | Frente D checkout/busca |
+| R2-82 | P3 | Cupom inválido desabilita Confirmar sem explicar perto; 'Atualizar cotação' é jargão (checkout) | 07 | Corrigido | 12495a6 | Logo acima do Confirmar aparece o motivo do bloqueio, e o cupom recusado avisa que o pedido sai sem desconto. |
 | R2-83 | P3 | Polimento: vazio na apresentação, aviso cobre voltar, alvos 40-46px, contraste VENDA 4,02, sem pergunta de troco (vários) | 07 | Pendente | | Frente F acessibilidade |
-| R2-84 | P3 | Cancelar offline sem retorno e executado depois sozinho (meus pedidos) | 08 | Pendente | | Frente D checkout/busca |
-| R2-85 | P3 | Acompanhar offline sem indicação de desatualizado (acompanhar pedido) | 08 | Pendente | | Frente D checkout/busca |
+| R2-84 | P3 | Cancelar offline sem retorno e executado depois sozinho (meus pedidos) | 08 | Corrigido | d5b7916, 23c27df | Sem internet o cancelar avisa que o pedido não foi cancelado, e nada fica pendente para depois. |
+| R2-85 | P3 | Acompanhar offline sem indicação de desatualizado (acompanhar pedido) | 08 | Corrigido | d5b7916 | Sem internet o acompanhamento mostra que o status pode estar desatualizado e mantém o último status na tela. |
 | R2-86 | P3 | Opção do produto se perde após login (produto) | 08 | Pendente | | Frente D checkout/busca |
 | R2-87 | P3 | Botões de Meus pedidos com 40 dp e do tour/aviso com 44 dp (meus pedidos) | 08 | Pendente | | Frente F acessibilidade |
-| R2-88 | P3 | Checkout longo; sem tela de sucesso após toque triplo (incerto) (checkout) | 08 | Pendente | | Frente D checkout/busca |
+| R2-88 | P3 | Checkout longo; sem tela de sucesso após toque triplo (incerto) (checkout) | 08 | Corrigido | 12495a6, d5b7916 | Um toque = um pedido e só o primeiro sucesso abre a confirmação, cujos botões esperam 0,7 s; as regras de cancelamento ficam recolhidas para encurtar a tela. |
 | R2-89 | P3 | Validações caladas (telefone, CEP, botão sem motivo, código de 7 dígitos) (Cadastro/Endereços/Esqueci a senha) | 09 | Corrigido | 754727a, 95d76dc, 6e99964 | Telefone, CEP, código e campos do endereço dizem o que falta, e os botões explicam em vez de ficarem apagados. |
 | R2-90 | P3 | Trocar senha aceita a mesma senha e não confirma a troca (Trocar senha) | 09 | Corrigido | a552918, 754727a | A mesma senha é recusada no app e no servidor, e a troca termina em "Senha alterada". |
 | R2-91 | P3 | Ofertas e novidades ligado por padrão (Notificações) | 09 | Corrigido | a552918 | Ofertas começam desligadas só para quem nunca escolheu; preferências salvas não mudam. |
@@ -136,7 +136,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R1-13 | P2 | Adicionar sem escolha obrigatória não avisa nada | 01-cliente-primeira-vez | Corrigido | 4206022 | Adicionar sem a escolha obrigatória contorna o grupo em vermelho, rola até ele e avisa acima do botão |
 | R1-14 | P2 | Voltar de telas do Perfil cai no Início; voltar do formulário pula escolha do papel | 01-cliente-primeira-vez | Corrigido | 4206022 | Aba guardada no endereço (?tab=): voltar de Endereços/Aparência cai no Perfil; o formulário do cadastro abre como tela própria e o voltar retorna à escolha do papel |
 | R1-15 | P2 | Fonte grande corta a aba Perfil e espreme o cupom | 01-cliente-primeira-vez | Corrigido | 1e3f99e | Dock do cliente divide a largura, encolhe o rótulo e vai de ponta a ponta antes de cortar "Perfil"; campo de cupom passa o botão para baixo com letra grande. playAudit 1,4×: 0 alvos pequenos |
-| R1-16 | P2 | Sem internet, checkout culpa o endereço em vez da conexão | 01-cliente-primeira-vez | Voltou (R2) | 4206022 | Sem internet o checkout diz "Sem conexão", com Tentar de novo, e se recupera sozinho (web e celular); rodada 2: voltou/parcial (visto por 03, 08) |
+| R1-16 | P2 | Sem internet, checkout culpa o endereço em vez da conexão | 01-cliente-primeira-vez | Corrigido | 4206022, 12495a6 | Sem internet o checkout diz "Sem conexão", com Tentar de novo, e se recupera sozinho (web e celular); rodada 2: voltou/parcial (visto por 03, 08); rodada 2: corrigido de novo (12495a6): o Confirmar offline avisa na hora e não enfileira o pedido |
 | R1-17 | P2 | Controles pequenos na sacola e estrelas de avaliação com contraste 1,32 | 01-cliente-primeira-vez | Corrigido | 8f352e6, 7a936ac, 6236f5e, ced98fb, 1e3f99e | Contraste feito antes; agora −/+ com área de 48 dp, Remover/Limpar 48 dp e estrelas 48×48 |
 | R1-18 | P2 | Botões sem papel e campos/interruptores sem rótulo para TalkBack | 01-cliente-primeira-vez | Voltou (R2) | 1e3f99e | Pressable/PediuPressable tocáveis viram botão por padrão; interruptores com nome (linha inteira é o switch); campos com rótulo. playAudit: no-role 72 → 0, sem rótulo 2 → 0; rodada 2: voltou/parcial (visto por 06) |
 | R1-19 | P2 | Horário aceita e salva 25:00 | 10-lojista-novo | Corrigido | 53d1131 | Editor marca o campo e diz o dia errado (00:00 a 23:59); Ajustes não salva; servidor recusa (stores.update). |
@@ -169,7 +169,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R1-46 | P3 | Recusar sem confirmação nem desfazer | 13-motoboy-entregas | Corrigido | aba1829 | "Oferta recusada · Desfazer" por 5 s antes de enviar; sair da aba envia na hora |
 | R1-47 | P3 | Oferta que vence antes aparece embaixo | 13-motoboy-entregas | Corrigido | aba1829 | Ordem pelo prazo, no app e no servidor |
 | R1-48 | P3 | Sem aviso de sem internet; paisagem esconde a corrida; assistente não responde ganhos | 13-motoboy-entregas | Corrigido | f07499b, aba1829, 1b3e647 | Sem conexão o selo vira "Sem internet" com um aviso; "Ficar online" é recusado com explicação e "Ficar offline" avisa que vale quando a conexão voltar. |
-| R1-49 | P3 | Cupom difícil: código gigante sem copiar, exemplo BEMVINDO10 inválido, botão Remover após erro | 15-ponta-a-ponta | Voltou (R2) | 2378c67 | ; rodada 2: voltou/parcial (visto por 04) |
+| R1-49 | P3 | Cupom difícil: código gigante sem copiar, exemplo BEMVINDO10 inválido, botão Remover após erro | 15-ponta-a-ponta | Corrigido | 2378c67, 12495a6, a242b43 | ; rodada 2: voltou/parcial (visto por 04); rodada 2: após erro o botão segue "Aplicar" com o motivo junto ao campo, e a cópia tem alternativa visível |
 | R1-50 | P3 | Voltar na aba Perfil fecha o app; Continuar escolhendo vai à home; barra da sacola cobre itens | 15-ponta-a-ponta | Voltou (R2) | 4206022 | Continuar escolhendo volta à loja; barras da sacola não cobrem o último item. Voltar na aba Perfil: no Android o app já vai para Início; no web o voltar do navegador ainda sai; rodada 2: voltou/parcial (visto por 02, 07) |
 | R1-51 | P3 | Textos confusos: PIX promete QR, Pendente sem contexto, Termos pendentes, Lifetime, endereço errado na oferta, pinos sem legenda | 15-ponta-a-ponta | Corrigido | 2378c67, b04cc9a, 4206022, 6b0e6a2, 1e3f99e | Oferta do motoboy mostra "Retirada: endereço da loja" e "Entrega: endereço do cliente" |
 | R1-52 | P3 | Instabilidades vistas uma vez: atraso no A caminho, Confirmar entrega silencioso, som da loja com erro | 15-ponta-a-ponta | Corrigido | f07499b, aba1829, 4206022 | Acompanhar pedido atualiza a cada 2,5 s com o pedido ativo, para ao terminar e atualiza ao voltar para a tela ou para o app |
