@@ -1,0 +1,153 @@
+/**
+ * How the admin audit trail reads for a person: what was decided, about what,
+ * by whom and why. The log stores short codes ("store_reviewed") and a JSON
+ * metadata blob; this turns them into plain Portuguese.
+ */
+
+export type AuditEntryInput = {
+  action: string;
+  entityType: string;
+  entityId: number | null;
+  metadata: string | null;
+  actorName?: string | null;
+  entityName?: string | null;
+};
+
+export type AuditEntryView = {
+  title: string;
+  detail: string;
+};
+
+const ENTITY_LABELS: Record<string, string> = {
+  store: "Loja",
+  courier_profile: "Entregador",
+  support_ticket: "Chamado",
+  refund: "Estorno",
+  payment_reconciliation_run: "Conferência de pagamentos",
+  platform_settings: "Configuração de IA",
+  generated_ad: "Anúncio",
+};
+
+const TICKET_STATUS: Record<string, string> = {
+  open: "aberto",
+  in_progress: "em atendimento",
+  resolved: "resolvido",
+  closed: "encerrado",
+};
+
+const STORE_KIND: Record<string, string> = {
+  restaurant: "Restaurante",
+  market: "Mercado",
+  service: "Serviço",
+};
+
+function parseMetadata(raw: string | null): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function text(value: unknown) {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function subject(entry: AuditEntryInput, metadata: Record<string, unknown>) {
+  const label = ENTITY_LABELS[entry.entityType] ?? "Registro";
+  const name = text(entry.entityName) ?? text(metadata.storeName) ?? text(metadata.courierName);
+  if (name) return `${label} ${name}`;
+  return entry.entityId ? `${label} #${entry.entityId}` : label;
+}
+
+function storeChanges(metadata: Record<string, unknown>) {
+  const parts: string[] = [];
+  if (typeof metadata.isOpen === "boolean") parts.push(metadata.isOpen ? "aberta" : "fechada");
+  if (typeof metadata.flashEnabled === "boolean")
+    parts.push(metadata.flashEnabled ? "Flash ligado" : "Flash desligado");
+  if (typeof metadata.kind === "string") parts.push(`tipo ${STORE_KIND[metadata.kind] ?? metadata.kind}`);
+  if (typeof metadata.flashEtaMaxMinutes === "number")
+    parts.push(`Flash em até ${metadata.flashEtaMaxMinutes} min`);
+  return parts.join(", ");
+}
+
+function headline(entry: AuditEntryInput, metadata: Record<string, unknown>) {
+  const who = subject(entry, metadata);
+  switch (entry.action) {
+    case "store_reviewed":
+      return metadata.decision === "rejected"
+        ? `${who} recusada`
+        : metadata.decision === "approved"
+          ? `${who} aprovada`
+          : `${who} revisada`;
+    case "store_updated": {
+      const changes = storeChanges(metadata);
+      return changes ? `${who}: ${changes}` : `${who} alterada`;
+    }
+    case "courier_approved":
+      return metadata.missingDocuments
+        ? `${who} aprovado sem documentos`
+        : `${who} aprovado`;
+    case "courier_rejected":
+      return `${who} recusado`;
+    case "courier_suspended":
+      return `${who} suspenso`;
+    case "courier_pending":
+      return `${who} voltou para análise`;
+    case "support_ticket_status_updated": {
+      const status = TICKET_STATUS[String(metadata.status)];
+      return status ? `${who} marcado como ${status}` : `${who} atualizado`;
+    }
+    case "payment_refund_requested":
+      return `${who} pedido`;
+    case "payment_reconciliation_completed": {
+      const mismatches = Number(metadata.mismatches);
+      return Number.isFinite(mismatches)
+        ? `${who} concluída: ${mismatches} diferença(s)`
+        : `${who} concluída`;
+    }
+    case "ai_settings_updated":
+      return `${who} alterada`;
+    case "ad_publish":
+      return `${who} publicado`;
+    case "ad_archive":
+      return `${who} tirado do ar`;
+    default:
+      return `${who}: ação registrada`;
+  }
+}
+
+/** Title (what happened) and detail (who, why, when) for one audit row. */
+export function describeAuditEntry(
+  entry: AuditEntryInput,
+  createdAt?: Date | string,
+): AuditEntryView {
+  const metadata = parseMetadata(entry.metadata);
+  const parts = [`Por ${text(entry.actorName) ?? "admin removido"}`];
+  const reason = text(metadata.reason);
+  if (reason) parts.push(`Motivo: ${reason}`);
+  if (createdAt) parts.push(new Date(createdAt).toLocaleString("pt-BR"));
+  return { title: headline(entry, metadata), detail: parts.join(" · ") };
+}
+
+/** Payment methods as the team says them. */
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  pix: "PIX",
+  card: "Cartão na entrega",
+  card_credit: "Cartão de crédito na entrega",
+  card_debit: "Cartão de débito na entrega",
+  cash: "Dinheiro",
+  fiado: "Fiado",
+};
+
+export function paymentMethodLabel(method: string) {
+  return PAYMENT_METHOD_LABELS[method] ?? "Outra forma";
+}
+
+/** "12.5" becomes "R$ 12,50". */
+export function formatBrl(value: string | number | null | undefined) {
+  const amount = Number(value ?? 0);
+  return `R$ ${(Number.isFinite(amount) ? amount : 0).toFixed(2).replace(".", ",")}`;
+}

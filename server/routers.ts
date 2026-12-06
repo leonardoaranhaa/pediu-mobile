@@ -906,7 +906,11 @@ export const appRouter = router({
         const store = await db.getStoreForOwner(ctx.user.id);
         // null, not undefined: React Query rejects undefined query data.
         if (!store) return null;
-        return db.withStoreOps(store);
+        const withOps = await db.withStoreOps(store);
+        // A refused store owner reads why, in the team's words.
+        const review =
+          withOps.approvalStatus === "rejected" ? await db.getLatestStoreReview(store.id) : null;
+        return { ...withOps, reviewReason: review?.reason ?? null };
       }),
       create: protectedProcedure
         .input(
