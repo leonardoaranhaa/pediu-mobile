@@ -19,9 +19,9 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-04 | P1 | Esqueci a senha sem saída: suporte sem link e exige login (Esqueci a senha / Suporte) | 09 | Pendente | | Frente C conta |
 | R2-05 | P1 | Recusar cancela o pedido na hora, sem confirmação nem desfazer (pedidos) | 11 | Pendente | | Frente A lojista |
 | R2-06 | P1 | Loja aberta/fechada só vale após Salvar configurações no fim da página (ajustes) | 11 | Pendente | | Frente A lojista |
-| R2-07 | P1 | Cadastro em análise prende o motoboy: Voltar ao perfil e seta não fazem nada (central-em-analise) | 12 | Pendente | | Frente B motoboy |
-| R2-08 | P1 | Após aprovado não dá para editar veículo, área, horários nem PIX (conta-motoboy) | 12 | Pendente | | Frente B motoboy |
-| R2-09 | P1 | Fechar o app apaga o cadastro de motoboy em andamento (cadastro-motoboy) | 12 | Pendente | | Frente B motoboy |
+| R2-07 | P1 | Cadastro em análise prende o motoboy: Voltar ao perfil e seta não fazem nada (central-em-analise) | 12 | Corrigido | 1b3e647 | A seta e "Voltar ao perfil" abrem o Perfil mesmo sem histórico, e a tela em análise ganhou "Sair da conta". |
+| R2-08 | P1 | Após aprovado não dá para editar veículo, área, horários nem PIX (conta-motoboy) | 12 | Corrigido | 79359f4, 1b3e647, 28dd6b7 | Conta tem "Editar dados de entrega": PIX, área, horários e telefone salvam na hora; trocar veículo ou placa pede foto nova, avisa antes e volta para análise (offline até aprovar). |
+| R2-09 | P1 | Fechar o app apaga o cadastro de motoboy em andamento (cadastro-motoboy) | 12 | Corrigido | 1b3e647 | O cadastro guarda um rascunho por conta neste celular e volta com "Continuamos de onde você parou"; as fotos dos documentos não ficam guardadas e o aviso pede para escolher de novo. |
 | R2-10 | P1 | Recusar loja e suspender motoboy sem confirmação nem motivo (/admin/stores, /admin/couriers) | 14 | Pendente | | Frente J admin |
 | R2-11 | P2 | Botões da tela do PIX encostados nas bordas (pagamento PIX, order/success) | 02, 07 | Pendente | | Frente D checkout/busca |
 | R2-12 | P2 | Busca sem internet não avisa (busca, central-motoboy) | 05, 12 | Pendente | | Frente D checkout/busca |
@@ -61,7 +61,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-46 | P2 | Painel não indica loja fechada (painel) | 11 | Pendente | | Frente A lojista |
 | R2-47 | P2 | Cancelamento automático sem motivo para o lojista; PIX não pago aparece como cancelado (pedidos) | 11 | Pendente | | Frente A lojista |
 | R2-48 | P2 | Rótulo da aba ativa com contraste 1,8 (menu inferior) | 11 | Pendente | | Frente A lojista |
-| R2-49 | P2 | Nenhuma explicação de ganho por corrida ou taxas (cadastro/assistente) | 12 | Pendente | | Frente B motoboy |
+| R2-49 | P2 | Nenhuma explicação de ganho por corrida ou taxas (cadastro/assistente) | 12 | Corrigido | a7b737a, 1b3e647 | Cadastro, tela em análise e Ganhos explicam a regra do código (100% da taxa de entrega da loja e da gorjeta, valor mostrado em cada oferta), e o assistente responde isso mesmo sem IA. |
 | R2-50 | P2 | Salvar configurações de IA falha calado (400) com valor inválido ou vírgula (/admin/intelligence) | 14 | Pendente | | Frente J admin |
 | R2-51 | P2 | Auditoria não mostra a decisão nem quem fez; códigos em inglês (/admin/audit) | 14 | Pendente | | Frente J admin |
 | R2-52 | P2 | Pedidos sem detalhe; pagamentos sem valor e com CASH/CARD_DEBIT (/admin/orders, /admin/payments) | 14 | Pendente | | Frente J admin |
@@ -109,10 +109,10 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-94 | P3 | Alvos de toque de 44-45 dp (tour, links de termos, Excluir minha conta) (Tour/Cadastro/Perfil) | 09 | Pendente | | Frente C conta |
 | R2-95 | P3 | Vendas do painel demoram a incluir pedido entregue e não abrem relatório (painel) | 11 | Pendente | | Frente A lojista |
 | R2-96 | P3 | Tablet em coluna estreita, alvos <48dp e sem filtro de pedidos ativos (pedidos / cardápio) | 11 | Pendente | | Frente A lojista |
-| R2-97 | P3 | CNH 'somente números' aceita letras; placa minúscula (cadastro-motoboy) | 12 | Pendente | | Frente B motoboy |
-| R2-98 | P3 | Arquivo não imagem gera erro JS sem mensagem (web) (cadastro-motoboy) | 12 | Pendente | | Frente B motoboy |
-| R2-99 | P3 | 'Falta as fotos' e 'Fique online' quando já online (cadastro/central) | 12 | Pendente | | Frente B motoboy |
-| R2-100 | P3 | Minha conta escondido sob o dock até rolar (conta-motoboy) | 12 | Pendente | | Frente B motoboy |
+| R2-97 | P3 | CNH 'somente números' aceita letras; placa minúscula (cadastro-motoboy) | 12 | Corrigido | 61b9821, 28dd6b7 | A CNH aceita só 11 números e avisa quando letras ficam de fora; a placa vira maiúscula e precisa do formato ABC1D23 ou ABC1234. |
+| R2-98 | P3 | Arquivo não imagem gera erro JS sem mensagem (web) (cadastro-motoboy) | 12 | Corrigido | 61b9821 | No web um arquivo que não é imagem mostra "Esse arquivo não é uma foto..." em vez do erro de JavaScript. |
+| R2-99 | P3 | 'Falta as fotos' e 'Fique online' quando já online (cadastro/central) | 12 | Corrigido | 61b9821, 1b3e647 | "Faltam as fotos" com o verbo certo, e online a caixa vazia diz que as ofertas aparecem ali assim que uma loja chamar. |
+| R2-100 | P3 | Minha conta escondido sob o dock até rolar (conta-motoboy) | 12 | Corrigido | 1b3e647 | Os números de radar e total ficam só em Ofertas, e em 360×740 "Minha conta" aparece acima da barra de abas sem rolar. |
 | R2-101 | P3 | Jargão e inglês em Gorjetas, Crédito e Acesso restrito (/admin/tips, /admin/credit) | 14 | Pendente | | Frente J admin |
 | R2-102 | P3 | Navegação do admin: painel escondido no Perfil, sem busca de usuários, Aprovar novamente em vermelho, sem uso de IA por loja (/admin) | 14 | Pendente | | Frente J admin |
 | R2-103 | P1 | Nenhuma forma de denunciar/ocultar avaliação ou conteúdo de outro usuário (política de UGC do Google Play) | todas | Pendente | | Frente I política Play |
@@ -168,7 +168,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R1-45 | P3 | Sem confirmação visual após entregar | 13-motoboy-entregas | Corrigido | f07499b |  |
 | R1-46 | P3 | Recusar sem confirmação nem desfazer | 13-motoboy-entregas | Corrigido | aba1829 | "Oferta recusada · Desfazer" por 5 s antes de enviar; sair da aba envia na hora |
 | R1-47 | P3 | Oferta que vence antes aparece embaixo | 13-motoboy-entregas | Corrigido | aba1829 | Ordem pelo prazo, no app e no servidor |
-| R1-48 | P3 | Sem aviso de sem internet; paisagem esconde a corrida; assistente não responde ganhos | 13-motoboy-entregas | Voltou (R2) | f07499b, aba1829 | Paisagem: cabeçalho enxuto, botões lado a lado, mapa menor e barra de abas compacta (não testado em aparelho). Assistente responde os ganhos de hoje direto dos dados (com ou sem IA) e aponta a aba Ganhos; rodada 2: voltou/parcial (visto por 12) |
+| R1-48 | P3 | Sem aviso de sem internet; paisagem esconde a corrida; assistente não responde ganhos | 13-motoboy-entregas | Corrigido | f07499b, aba1829, 1b3e647 | Sem conexão o selo vira "Sem internet" com um aviso; "Ficar online" é recusado com explicação e "Ficar offline" avisa que vale quando a conexão voltar. |
 | R1-49 | P3 | Cupom difícil: código gigante sem copiar, exemplo BEMVINDO10 inválido, botão Remover após erro | 15-ponta-a-ponta | Voltou (R2) | 2378c67 | ; rodada 2: voltou/parcial (visto por 04) |
 | R1-50 | P3 | Voltar na aba Perfil fecha o app; Continuar escolhendo vai à home; barra da sacola cobre itens | 15-ponta-a-ponta | Voltou (R2) | 4206022 | Continuar escolhendo volta à loja; barras da sacola não cobrem o último item. Voltar na aba Perfil: no Android o app já vai para Início; no web o voltar do navegador ainda sai; rodada 2: voltou/parcial (visto por 02, 07) |
 | R1-51 | P3 | Textos confusos: PIX promete QR, Pendente sem contexto, Termos pendentes, Lifetime, endereço errado na oferta, pinos sem legenda | 15-ponta-a-ponta | Corrigido | 2378c67, b04cc9a, 4206022, 6b0e6a2, 1e3f99e | Oferta do motoboy mostra "Retirada: endereço da loja" e "Entrega: endereço do cliente" |
