@@ -86,8 +86,10 @@ export function DeleteAccount() {
           {userFacingError(closeAccount.error)}
         </Text>
       ) : null}
+      {/* Danger fill with the card color as text: white on red in light, dark on salmon in dark. */}
       <PediuPressable
         accessibilityRole="button"
+        accessibilityLabel={closeAccount.isPending ? "Excluindo..." : "Excluir minha conta"}
         accessibilityState={{ disabled: closeAccount.isPending }}
         disabled={closeAccount.isPending}
         onPress={ask}
@@ -98,8 +100,8 @@ export function DeleteAccount() {
         ]}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <MaterialIcons name="delete-outline" size={18} color="#FFFFFF" />
-          <Text style={[s.primaryText, { color: "#FFFFFF" }]}>
+          <MaterialIcons name="delete-outline" size={18} color={theme.card} />
+          <Text style={[s.primaryText, { color: theme.card }]}>
             {closeAccount.isPending ? "Excluindo..." : "Excluir minha conta"}
           </Text>
         </View>

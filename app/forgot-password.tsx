@@ -67,7 +67,7 @@ export default function ForgotPasswordScreen() {
           value={email}
           onChangeText={setEmail}
           onBlur={leave("email")}
-          error={touched.email ? errors.email : undefined}
+          error={shown("email")}
           autoCapitalize="none"
           autoComplete="email"
           keyboardType="email-address"
