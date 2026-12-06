@@ -1145,6 +1145,27 @@ export const appRouter = router({
             }
             return db.upsertCourierProfile({ ...input, userId: ctx.user.id });
           }),
+        // Editing after the sign-up. PIX, area, hours and phone save at once;
+        // a new vehicle or plate needs a new photo and goes back to review.
+        update: protectedProcedure
+          .input(
+            z
+              .object({
+                vehicleType: z.enum(["bike", "moto", "car"]).optional(),
+                vehiclePlate: z.string().trim().max(16).nullable().optional(),
+                vehiclePhoto: z
+                  .string()
+                  .max(350_000)
+                  .refine((value) => value.startsWith("data:image/"), "Envie uma foto.")
+                  .optional(),
+                phone: z.string().trim().min(8).max(32).optional(),
+                pixKey: z.string().trim().min(3).max(255).optional(),
+                workArea: z.string().trim().min(2).max(160).optional(),
+                workHours: z.string().trim().min(2).max(160).optional(),
+              })
+              .strict(),
+          )
+          .mutation(({ ctx, input }) => db.updateCourierProfileDetails(ctx.user.id, input)),
         locationConsent: protectedProcedure
           .input(z.object({ accepted: z.boolean() }))
           .mutation(({ ctx, input }) =>

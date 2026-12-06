@@ -177,6 +177,7 @@ import {
 import { isTrackingCapturedAtAcceptable } from "./domain/tracking";
 import { isUniqueConstraintError } from "./domain/idempotency";
 import { planOptionSync } from "./domain/option-sync";
+import { planCourierProfileEdit, type CourierProfileEdit } from "./domain/courier-profile";
 import {
   COUPON_ALREADY_USED_REASON,
   couponRedemptionRefusal,
@@ -1394,6 +1395,45 @@ export async function upsertCourierProfile(
     if (!created[0])
       throw new Error("Perfil de entregador não encontrado após criação");
     return created[0];
+  });
+}
+
+/**
+ * The courier edits their own profile after signing up (vehicle, plate, PIX,
+ * area, hours, phone). A vehicle change goes back to the admin's review; see
+ * planCourierProfileEdit for the rules.
+ */
+export async function updateCourierProfileDetails(
+  userId: number,
+  edit: CourierProfileEdit,
+): Promise<CourierProfile> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.transaction(async (tx) => {
+    const current = (
+      await tx
+        .select()
+        .from(courierProfiles)
+        .where(eq(courierProfiles.userId, userId))
+        .limit(1)
+        .for("update")
+    )[0];
+    if (!current)
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: "Envie o cadastro de entregador antes de editar os dados.",
+      });
+    const plan = planCourierProfileEdit(current, edit);
+    if (!plan.ok) throw new TRPCError({ code: "BAD_REQUEST", message: plan.message });
+    await tx
+      .update(courierProfiles)
+      .set({ ...plan.values, updatedAt: new Date() })
+      .where(eq(courierProfiles.id, current.id));
+    const updated = (
+      await tx.select().from(courierProfiles).where(eq(courierProfiles.id, current.id)).limit(1)
+    )[0];
+    if (!updated) throw new Error("Perfil de entregador não encontrado após atualização");
+    return updated;
   });
 }
 
