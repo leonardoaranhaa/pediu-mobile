@@ -115,7 +115,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-100 | P3 | Minha conta escondido sob o dock até rolar (conta-motoboy) | 12 | Corrigido | 1b3e647 | Os números de radar e total ficam só em Ofertas, e em 360×740 "Minha conta" aparece acima da barra de abas sem rolar. |
 | R2-101 | P3 | Jargão e inglês em Gorjetas, Crédito e Acesso restrito (/admin/tips, /admin/credit) | 14 | Pendente | | Frente J admin |
 | R2-102 | P3 | Navegação do admin: painel escondido no Perfil, sem busca de usuários, Aprovar novamente em vermelho, sem uso de IA por loja (/admin) | 14 | Pendente | | Frente J admin |
-| R2-103 | P1 | Nenhuma forma de denunciar/ocultar avaliação ou conteúdo de outro usuário (política de UGC do Google Play) | todas | Pendente | | Frente I política Play |
+| R2-103 | P1 | Nenhuma forma de denunciar/ocultar avaliação ou conteúdo de outro usuário (política de UGC do Google Play) | todas | Corrigido | 2b78713, e7ce49b, d8d30e3, 3756748, dbe42ad | Avaliações da loja aparecem na página dela e para o lojista com "Denunciar" (some na hora para quem denunciou, uma vez por pessoa, 10 por dia), e o admin retira ou mantém em Admin › Denúncias. |
 
 ## Rodada 1 (personas 01, 10, 13, 15)
 
