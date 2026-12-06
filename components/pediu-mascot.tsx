@@ -21,6 +21,7 @@ import {
   type MascotReaction,
   type MascotScene,
 } from "@/lib/mascot-scenes";
+import { mascotColors } from "@/lib/app-preferences-core";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 export { sceneForReaction } from "@/lib/mascot-scenes";
@@ -72,12 +73,8 @@ export function PediuMascot({
     blinking && baseExpression.eyes !== "closed" && !baseExpression.hands
       ? { ...baseExpression, eyes: "closed" as const }
       : baseExpression;
-  const scarfColor =
-    styleId === "ocean"
-      ? "#7BDFF2"
-      : styleId === "sunset"
-        ? "#FFCB77"
-        : theme.highlight;
+  // The style dresses the whole figure (body, face and scarf), not only the scarf.
+  const colors = mascotColors(theme, styleId);
   const speech = speechText ?? scene.line;
 
   useEffect(() => {
@@ -177,10 +174,10 @@ export function PediuMascot({
         <MascotFigure
           width={box.width}
           height={box.height}
-          body={theme.primary}
-          face={theme.highlight}
-          ink={theme.ink}
-          scarf={scarfColor}
+          body={colors.body}
+          face={colors.face}
+          ink={colors.ink}
+          scarf={colors.scarf}
           expression={expression}
         />
       </Animated.View>

@@ -288,6 +288,41 @@ export function contrastRatio(a: string, b: string) {
   return (light + 0.05) / (dark + 0.05);
 }
 
+/** True for the dark variant of a palette (its canvas is closer to black than to white). */
+export function isDarkTheme(theme: Pick<AppTheme, "canvas">) {
+  return contrastRatio(theme.canvas, "#FFFFFF") > contrastRatio(theme.canvas, "#000000");
+}
+
+/**
+ * The palette of a mascot style. "classic" (Pediu original) follows the app's
+ * palette; the other styles dress the mascot in their own palette, in the
+ * current light or dark mode, so the choice changes more than the scarf.
+ */
+export function mascotPalette(theme: AppTheme, styleId: AppMascotStyle): AppTheme {
+  if (styleId === "classic" || styleId === theme.id) return theme;
+  const base = APP_THEMES.find((item) => item.id === styleId);
+  if (!base) return theme;
+  return themeForMode(base, isDarkTheme(theme) ? "dark" : "light");
+}
+
+/** Body, face, features and scarf colors of the mascot for a style. */
+export function mascotColors(theme: AppTheme, styleId: AppMascotStyle) {
+  const palette = mascotPalette(theme, styleId);
+  return {
+    body: palette.primary,
+    face: palette.highlight,
+    // Eyes and mouth sit on the light face: its own text color keeps them visible in dark mode too.
+    ink: palette.highlightText,
+    scarf: palette.highlight,
+  };
+}
+
+/** "#RRGGBB" as an rgba() string with the given opacity. */
+export function withAlpha(hex: string, alpha: number) {
+  const [r, g, b] = hexChannels(hex);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
 function mixHex(from: string, to: string, amount: number) {
   const a = hexChannels(from);
   const b = hexChannels(to);

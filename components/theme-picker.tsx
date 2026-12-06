@@ -25,6 +25,7 @@ import {
   type AppMascotStyle,
   type AppTheme,
 } from "@/lib/app-preferences";
+import { themeForMode, withAlpha } from "@/lib/app-preferences-core";
 import { trpc } from "@/lib/trpc";
 import { APPEARANCE_MODES, type AppearanceMode } from "@/lib/appearance-mode";
 import { useReducedMotion } from "react-native-reanimated";
@@ -223,17 +224,17 @@ function MascotStyleOption({
   > = {
     classic: {
       title: "Pediu original",
-      subtitle: "Coral e acolhedor",
+      subtitle: "Nas cores da sua paleta",
       icon: "favorite",
     },
     ocean: {
       title: "Pediu onda",
-      subtitle: "Fresco e vibrante",
+      subtitle: "Azul fresco e vibrante",
       icon: "water-drop",
     },
     sunset: {
       title: "Pediu pôr do sol",
-      subtitle: "Doce e criativo",
+      subtitle: "Rosa, doce e criativo",
       icon: "wb-sunny",
     },
   };
@@ -459,6 +460,7 @@ export function ThemePicker({
   const {
     themeId,
     theme,
+    colorScheme,
     appearanceMode,
     setAppearanceMode,
     setTheme,
@@ -766,7 +768,7 @@ export function ThemePicker({
                   </Text>
                   <Text
                     numberOfLines={3}
-                    style={{ color: theme.muted, fontSize: 11, lineHeight: 16 }}
+                    style={{ color: withAlpha(theme.onDeep, 0.82), fontSize: 11, lineHeight: 16 }}
                   >
                     {customization.mascotEnabled
                       ? "Ele reage quando você escolhe seus itens."
@@ -798,7 +800,9 @@ export function ThemePicker({
                 {APP_THEMES.map((item) => (
                   <ThemeOption
                     key={item.id}
-                    theme={item}
+                    // Each palette as it looks in the current mode: the light
+                    // versions glared in dark mode (R2-59).
+                    theme={themeForMode(item, colorScheme)}
                     selected={item.id === themeId}
                     motionEnabled={customization.motionEnabled}
                     onPress={() => chooseTheme(item.id)}
@@ -880,6 +884,7 @@ export function ThemePicker({
                   alignItems: "center",
                   justifyContent: "center",
                   gap: 7,
+                  minHeight: 48,
                   paddingVertical: 10,
                 }}
               >
