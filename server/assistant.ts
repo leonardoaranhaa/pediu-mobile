@@ -1,6 +1,7 @@
 import { DEFAULT_TEXT_MODEL } from "../shared/ai-models";
 import type { AssistantAudience, AssistantCartLine, AssistantCard, AssistantTurn } from "../shared/assistant";
 import { ASSISTANT_UNAVAILABLE, assistantTextForUser, stripAssistantTokens } from "../shared/assistant";
+import { COURIER_PAY_RULE, COURIER_PAY_WHERE, asksCourierPayRule } from "../shared/courier-pay";
 import { openAiConfigured, openAiToolStep } from "./_core/openai";
 import {
   commitAssistantAction,
@@ -47,6 +48,7 @@ function systemPrompt(audience: AssistantAudience, cart: AssistantCartLine[]) {
     "Nunca peça número de cartão, validade ou código de segurança.",
     "Quando uma ferramenta disser que está aguardando confirmação, avise a pessoa para tocar em Confirmar. Não diga que a ação já foi feita e não confirme no lugar dela.",
     "Se a pessoa escrever que confirma, peça para tocar no botão. Não chame a ferramenta de novo.",
+    ...(audience === "courier" ? [`Como o motoboy ganha: ${COURIER_PAY_RULE} ${COURIER_PAY_WHERE}`] : []),
     `Sacola atual: ${bag}.`,
   ].join(" ");
 }
@@ -119,6 +121,18 @@ function blankTurn(reply: string): AssistantTurn {
   return { reply, cards: [], clientActions: [] };
 }
 
+/**
+ * A courier asking what they earned ("Quanto ganhei hoje?"). Answered straight
+ * from the earnings, with or without the AI model, so it is never "indisponível".
+ */
+export function asksCourierEarnings(text: string): boolean {
+  const plain = text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  return /\b(ganhei|ganhos?|ganhando|faturei|faturamento|recebi hoje)\b/.test(plain);
+}
+
 export async function runAssistantChat(input: {
   user: AssistantActor | null;
   messages: Array<{ role: "user" | "assistant"; content: string }>;
@@ -127,6 +141,30 @@ export async function runAssistantChat(input: {
   res?: unknown;
 }): Promise<AssistantTurn> {
   const audience = await resolveAssistantAudience(input.user);
+  const lastAsk = [...input.messages].reverse().find((message) => message.role === "user");
+  // "Quanto eu ganho por corrida? O Pediu cobra taxa?" gets the pay rule first,
+  // then today's earnings, with or without the AI model.
+  const asksRule = Boolean(lastAsk && asksCourierPayRule(lastAsk.content));
+  if (
+    audience === "courier" &&
+    input.user &&
+    lastAsk &&
+    (asksRule || asksCourierEarnings(lastAsk.content))
+  ) {
+    const effect = await performAssistantTool("earnings_today", {}, {
+      user: input.user,
+      audience,
+      cart: input.cart,
+      req: input.req,
+      res: input.res,
+    });
+    const rule = asksRule ? `${COURIER_PAY_RULE} ${COURIER_PAY_WHERE} ` : "";
+    return presentTurn({
+      reply: `${rule}${effect.text} O histórico completo fica na aba Ganhos.`,
+      cards: effect.cards,
+      clientActions: [],
+    });
+  }
   if (!openAiConfigured()) return presentTurn(blankTurn(ASSISTANT_UNAVAILABLE));
   const settings = await db.getPlatformSettings().catch(() => null);
   const model = settings?.textModel?.trim() || DEFAULT_TEXT_MODEL;

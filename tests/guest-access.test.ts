@@ -60,8 +60,12 @@ describe("guest browsing and role signup", () => {
     expect(register).toContain("Lojista");
     expect(register).toContain("Motoboy");
     expect(storeForm).toContain("Nome fantasia");
-    expect(register).toContain("Como você entrega");
-    expect(register).toContain("Cadastro em análise");
+    // The courier fills one form, in the courier central (it keeps a draft and checks the CNH).
+    const courierCentral = readFileSync("app/courier/index.tsx", "utf8");
+    const courierForms = readFileSync("components/courier-profile-forms.tsx", "utf8");
+    expect(register).toContain('router.replace("/courier"');
+    expect(courierForms).toContain("COMO VOCÊ ENTREGA");
+    expect(courierCentral).toContain("Seu cadastro está em análise");
   });
 
   it("returns the person to the action that asked for an account", () => {

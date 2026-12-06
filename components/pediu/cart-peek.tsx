@@ -1,5 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { bottomSafeInset, TAB_BAR_HEIGHT } from "@/lib/screen-space";
 import {
@@ -7,7 +7,8 @@ import {
   PediuPulse,
   PediuReveal,
 } from "@/components/pediu-motion";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 type Props = {
   itemCount: number;
@@ -49,7 +50,7 @@ export function CartPeek({ itemCount, subtitle, totalLabel, onPress }: Props) {
             <MaterialIcons
               name="arrow-forward"
               size={18}
-              color={PEDIU_TOKENS.primaryFg}
+              color={THEMED_TOKENS.primaryFg}
             />
           </View>
         </PediuPressable>
@@ -58,20 +59,20 @@ export function CartPeek({ itemCount, subtitle, totalLabel, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   wrap: { position: "absolute", left: 16, right: 16, bottom: 88, zIndex: 20 },
   bar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: PEDIU_TOKENS.primary,
+    backgroundColor: THEMED_TOKENS.primary,
     borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    shadowColor: PEDIU_TOKENS.primary,
-    shadowOpacity: PEDIU_TOKENS.shadow.primary.shadowOpacity,
-    shadowRadius: PEDIU_TOKENS.shadow.primary.shadowRadius,
-    shadowOffset: { width: 0, height: PEDIU_TOKENS.shadow.primary.y },
+    shadowColor: THEMED_TOKENS.primary,
+    shadowOpacity: THEMED_TOKENS.shadow.primary.shadowOpacity,
+    shadowRadius: THEMED_TOKENS.shadow.primary.shadowRadius,
+    shadowOffset: { width: 0, height: THEMED_TOKENS.shadow.primary.y },
     elevation: 6,
   },
   left: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
@@ -83,9 +84,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  countText: { color: PEDIU_TOKENS.primaryFg, fontSize: 14, fontWeight: "800" },
+  countText: { color: THEMED_TOKENS.primaryFg, fontSize: 14, fontWeight: "800" },
   copy: { flex: 1 },
-  title: { color: PEDIU_TOKENS.primaryFg, fontSize: 14, fontWeight: "800" },
+  title: { color: THEMED_TOKENS.primaryFg, fontSize: 14, fontWeight: "800" },
   sub: {
     color: "rgba(255,247,245,0.8)",
     fontSize: 11,
@@ -93,5 +94,5 @@ const styles = StyleSheet.create({
     maxWidth: 160,
   },
   right: { flexDirection: "row", alignItems: "center", gap: 6 },
-  total: { color: PEDIU_TOKENS.primaryFg, fontSize: 14, fontWeight: "800" },
-});
+  total: { color: THEMED_TOKENS.primaryFg, fontSize: 14, fontWeight: "800" },
+}));

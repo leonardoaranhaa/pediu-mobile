@@ -4,11 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  Pressable,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Page, PEDIU, s } from "@/components/pediu-page";
 import { CustomerDock } from "@/components/customer-dock";
@@ -58,6 +58,17 @@ export default function SearchScreen() {
     setFilters((current) => ({ ...current, query: initialQuery.trim() }));
   }, [initialQuery]);
 
+  // Filter while typing, after a short pause (Enter still applies at once).
+  useEffect(() => {
+    const term = query.trim();
+    if (term === filters.query) return;
+    const timer = setTimeout(() => {
+      setPage(0);
+      setFilters((current) => ({ ...current, query: term }));
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [query, filters.query]);
+
   const flashHint = filters.query.trim().toLowerCase() === "flash";
   const productsQuery = trpc.pediu.marketplace.search.useQuery(
     {
@@ -69,7 +80,8 @@ export default function SearchScreen() {
       limit: PAGE_SIZE,
       offset: page * PAGE_SIZE,
     },
-    { staleTime: 30_000, refetchOnWindowFocus: false },
+    // Keep the last results on screen while the next term loads.
+    { staleTime: 30_000, refetchOnWindowFocus: false, placeholderData: (previous) => previous },
   );
 
   const products = productsQuery.data?.items ?? [];
@@ -136,13 +148,14 @@ export default function SearchScreen() {
         <View style={styles.searchBox}>
           <MaterialIcons name="search" size={20} color={PEDIU_TOKENS.muted} />
           <TextInput
+            accessibilityLabel="Buscar"
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={() => applyFilters()}
             placeholder="Busque por prato, produto ou loja"
             returnKeyType="search"
             autoFocus
-            placeholderTextColor={PEDIU_TOKENS.subtle}
+            placeholderTextColor={PEDIU.placeholder}
             style={styles.searchInput}
           />
           {query ? (
@@ -177,26 +190,32 @@ export default function SearchScreen() {
                 setVertical(item.id);
                 applyFilters(query, item.id);
               }}
-              style={[styles.chip, on && styles.chipOn]}
+              accessibilityState={{ selected: on }}
+              style={styles.chipTarget}
             >
-              <Text style={[styles.chipText, on && styles.chipTextOn]}>
-                {item.label}
-              </Text>
+              <View style={[styles.chip, on && styles.chipOn]}>
+                <Text style={[styles.chipText, on && styles.chipTextOn]}>
+                  {item.label}
+                </Text>
+              </View>
             </Pressable>
           );
         })}
         <Pressable
           onPress={() => setShowPrice((v) => !v)}
-          style={[styles.chip, showPrice && styles.chipOn]}
+          accessibilityState={{ expanded: showPrice }}
+          style={styles.chipTarget}
         >
-          <MaterialIcons
-            name="tune"
-            size={14}
-            color={showPrice ? PEDIU_TOKENS.white : PEDIU_TOKENS.muted}
-          />
-          <Text style={[styles.chipText, showPrice && styles.chipTextOn]}>
-            Preço
-          </Text>
+          <View style={[styles.chip, showPrice && styles.chipOn]}>
+            <MaterialIcons
+              name="tune"
+              size={14}
+              color={showPrice ? PEDIU_TOKENS.white : PEDIU_TOKENS.muted}
+            />
+            <Text style={[styles.chipText, showPrice && styles.chipTextOn]}>
+              Preço
+            </Text>
+          </View>
         </Pressable>
       </View>
 
@@ -206,19 +225,21 @@ export default function SearchScreen() {
           <Text style={s.muted}>Use valores em reais. Deixe um campo vazio para não limitar aquele lado.</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
             <TextInput
+              accessibilityLabel="Preço mínimo (R$)"
               value={minPrice}
               onChangeText={setMinPrice}
               keyboardType="decimal-pad"
               placeholder="De (R$)"
-              placeholderTextColor={PEDIU_TOKENS.subtle}
+              placeholderTextColor={PEDIU.placeholder}
               style={[s.input, { flex: 1 }]}
             />
             <TextInput
+              accessibilityLabel="Preço máximo (R$)"
               value={maxPrice}
               onChangeText={setMaxPrice}
               keyboardType="decimal-pad"
               placeholder="Até (R$)"
-              placeholderTextColor={PEDIU_TOKENS.subtle}
+              placeholderTextColor={PEDIU.placeholder}
               style={[s.input, { flex: 1 }]}
             />
           </View>
@@ -239,9 +260,11 @@ export default function SearchScreen() {
                   setQuery(item);
                   applyFilters(item);
                 }}
-                style={styles.quickChip}
+                style={styles.chipTarget}
               >
-                <Text style={styles.quickText}>{item}</Text>
+                <View style={styles.quickChip}>
+                  <Text style={styles.quickText}>{item}</Text>
+                </View>
               </Pressable>
             ))}
           </View>
@@ -274,7 +297,11 @@ export default function SearchScreen() {
       {!productsQuery.isLoading && !products.length && hasQuery ? (
         <EmptyState
           icon="search-off"
-          title="Não encontramos esse pedido"
+          title={
+            filters.query
+              ? `Nenhum produto ou loja para "${filters.query}"`
+              : "Nenhum produto com esses filtros"
+          }
           body="Tente outro nome, escolha uma categoria ou limpe o filtro de preço."
           actionLabel="Limpar busca"
           onAction={clearSearch}
@@ -369,7 +396,7 @@ const makeStyles = (PEDIU_TOKENS: ThemedTokens) => ({
   },
   searchBox: {
     flex: 1,
-    height: 48,
+    height: 50,
     borderRadius: 999,
     backgroundColor: PEDIU_TOKENS.surface,
     borderWidth: 1,
@@ -381,6 +408,8 @@ const makeStyles = (PEDIU_TOKENS: ThemedTokens) => ({
   },
   searchInput: {
     flex: 1,
+    alignSelf: "stretch" as const,
+    minHeight: 46,
     color: PEDIU_TOKENS.text,
     fontSize: 14,
     paddingVertical: 0,
@@ -393,7 +422,9 @@ const makeStyles = (PEDIU_TOKENS: ThemedTokens) => ({
     alignItems: "center" as const,
     justifyContent: "center" as const,
   },
-  chipRow: { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: 8 },
+  chipRow: { flexDirection: "row" as const, flexWrap: "wrap" as const, columnGap: 8, rowGap: 0 },
+  // 48dp touch target around the 36dp chip.
+  chipTarget: { minHeight: 48, justifyContent: "center" as const },
   chip: {
     height: 36,
     paddingHorizontal: 12,

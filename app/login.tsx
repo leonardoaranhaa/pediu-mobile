@@ -43,14 +43,14 @@ export default function LoginScreen() {
         <Text style={s.sectionTitle}>Entrar</Text>
         <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
         <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
-        {login.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{userFacingError(login.error)}</Text> : null}
+        {login.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{userFacingError(login.error)}</Text> : null}
         <PrimaryButton
           title={login.isPending ? "Entrando..." : "Entrar"}
           disabled={login.isPending || email.trim().length < 3 || password.length < 1}
           onPress={() => login.mutate({ email: email.trim(), password })}
         />
         <OutlineButton title="Criar uma conta" onPress={() => router.push("/register")} />
-        <Text onPress={() => router.push("/forgot-password")} style={{ color: PEDIU.coral, fontWeight: "800", textAlign: "center", paddingVertical: 8 }}>
+        <Text accessibilityRole="button" onPress={() => router.push("/forgot-password")} style={{ color: PEDIU.coral, fontWeight: "800", textAlign: "center", paddingVertical: 15, lineHeight: 18 }}>
           Esqueci a senha
         </Text>
       </Card>

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { missingCourierDocuments, missingDocumentsHint } from "../lib/courier-documents";
+import {
+  cnhInput,
+  isValidPlate,
+  missingCourierDocuments,
+  missingDocumentsHint,
+  plateInput,
+} from "../lib/courier-documents";
+import { photoFileProblem } from "../lib/photo-size";
 
 const complete = {
   vehicleType: "moto" as const,
@@ -38,5 +45,38 @@ describe("courier documents hint", () => {
 
   it("is empty when everything is filled", () => {
     expect(missingDocumentsHint(missingCourierDocuments(complete))).toBe("");
+  });
+});
+
+describe("courier documents typing (R2-97, R2-99)", () => {
+  it("keeps only the 11 digits of the CNH", () => {
+    expect(cnhInput("1234abc5678")).toBe("12345678");
+    expect(cnhInput("123.456.789-01 99")).toBe("12345678901");
+  });
+
+  it("asks for the whole CNH number", () => {
+    const missing = missingCourierDocuments({ ...complete, documentNumber: "12345678" });
+    expect(missing).toEqual(["a CNH com 11 números"]);
+  });
+
+  it("writes the plate in capitals and checks the format", () => {
+    expect(plateInput("abc-1d23")).toBe("ABC1D23");
+    expect(isValidPlate("abc1d23")).toBe(true);
+    expect(isValidPlate("ABC1234")).toBe(true);
+    expect(isValidPlate("AB12345")).toBe(false);
+    expect(missingCourierDocuments({ ...complete, vehiclePlate: "AB1" })).toEqual(["a placa no formato ABC1D23"]);
+  });
+
+  it("agrees the verb with a plural item", () => {
+    expect(missingDocumentsHint(["as fotos"])).toBe("Faltam as fotos.");
+    expect(missingDocumentsHint(["a placa"])).toBe("Falta a placa.");
+  });
+});
+
+describe("picked file that is not a photo (R2-98)", () => {
+  it("explains instead of failing", () => {
+    expect(photoFileProblem("image/png")).toBeNull();
+    expect(photoFileProblem("text/plain")).toMatch(/não é uma foto/);
+    expect(photoFileProblem("")).toMatch(/JPG ou PNG/);
   });
 });

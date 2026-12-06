@@ -5,7 +5,9 @@ import {
   PediuPulse,
   PediuReveal,
 } from "@/components/pediu-motion";
-import { assetForCategory, PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { assetForCategory } from "@/lib/pediu-tokens";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 export type ProductCardItem = {
   id: number;
@@ -54,7 +56,7 @@ export function ProductCard({
                   <MaterialIcons
                     name="bolt"
                     size={14}
-                    color={PEDIU_TOKENS.accentFg}
+                    color={THEMED_TOKENS.accentFg}
                   />
                   <Text style={styles.flashText}>Flash</Text>
                 </View>
@@ -88,21 +90,21 @@ export function ProductCard({
   );
 }
 
-const styles = StyleSheet.create({
-  pressable: { borderRadius: PEDIU_TOKENS.radius.xxl, overflow: "hidden" },
+const styles = themedStyleSheet(() => ({
+  pressable: { borderRadius: THEMED_TOKENS.radius.xxl, overflow: "hidden" },
   card: {
-    backgroundColor: PEDIU_TOKENS.surface,
-    borderRadius: PEDIU_TOKENS.radius.xl,
+    backgroundColor: THEMED_TOKENS.surface,
+    borderRadius: THEMED_TOKENS.radius.xl,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: PEDIU_TOKENS.line,
-    shadowColor: PEDIU_TOKENS.inkDeep,
-    shadowOpacity: PEDIU_TOKENS.shadow.card.shadowOpacity,
-    shadowRadius: PEDIU_TOKENS.shadow.card.shadowRadius,
-    shadowOffset: { width: 0, height: PEDIU_TOKENS.shadow.card.y },
+    borderColor: THEMED_TOKENS.line,
+    shadowColor: THEMED_TOKENS.inkDeep,
+    shadowOpacity: THEMED_TOKENS.shadow.card.shadowOpacity,
+    shadowRadius: THEMED_TOKENS.shadow.card.shadowRadius,
+    shadowOffset: { width: 0, height: THEMED_TOKENS.shadow.card.y },
     elevation: 3,
   },
-  featured: { borderRadius: PEDIU_TOKENS.radius.xxl },
+  featured: { borderRadius: THEMED_TOKENS.radius.xxl },
   imageWrap: { height: 148, position: "relative" },
   imageFeatured: { height: 176 },
   image: { ...StyleSheet.absoluteFillObject, width: "100%", height: "100%" },
@@ -116,13 +118,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: PEDIU_TOKENS.accent,
-    borderRadius: PEDIU_TOKENS.radius.pill,
+    backgroundColor: THEMED_TOKENS.accent,
+    borderRadius: THEMED_TOKENS.radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
   flashText: {
-    color: PEDIU_TOKENS.accentFg,
+    color: THEMED_TOKENS.accentFg,
     fontSize: 11,
     fontWeight: "800",
   },
@@ -142,10 +144,10 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: PEDIU_TOKENS.success,
+    backgroundColor: THEMED_TOKENS.success,
   },
   availableText: {
-    color: PEDIU_TOKENS.success,
+    color: THEMED_TOKENS.success,
     fontSize: 9,
     fontWeight: "800",
   },
@@ -160,7 +162,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   name: {
-    color: PEDIU_TOKENS.white,
+    color: THEMED_TOKENS.white,
     fontSize: 16,
     fontWeight: "800",
     letterSpacing: -0.2,
@@ -174,6 +176,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 13,
   },
-  desc: { flex: 1, color: PEDIU_TOKENS.muted, fontSize: 12 },
-  price: { color: PEDIU_TOKENS.inkDeep, fontSize: 15, fontWeight: "900" },
-});
+  desc: { flex: 1, color: THEMED_TOKENS.muted, fontSize: 12 },
+  price: { color: THEMED_TOKENS.text, fontSize: 15, fontWeight: "900" },
+}));

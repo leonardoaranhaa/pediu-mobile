@@ -1,17 +1,17 @@
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Pressable,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { useRouter } from "expo-router";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Page, PEDIU, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { trpc } from "@/lib/trpc";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 const DEST_LABEL: Record<string, string> = {
   courier: "Entregador",
@@ -112,7 +112,7 @@ export default function AdminTipsPage() {
           </View>
           <View style={[styles.metric, styles.metricAccent]}>
             <Text
-              style={[styles.metricValue, { color: PEDIU_TOKENS.accentFg }]}
+              style={[styles.metricValue, { color: THEMED_TOKENS.accentFg }]}
             >
               R${" "}
               {Number(overview.data.tipsSettledAmount)
@@ -122,7 +122,7 @@ export default function AdminTipsPage() {
             <Text style={styles.metricLabel}>Volume liquidado</Text>
           </View>
           <View style={styles.metric}>
-            <Text style={[styles.metricValue, { color: PEDIU_TOKENS.primary }]}>
+            <Text style={[styles.metricValue, { color: THEMED_TOKENS.primary }]}>
               {overview.data.tipsPending}
             </Text>
             <Text style={styles.metricLabel}>Pendentes</Text>
@@ -222,21 +222,21 @@ export default function AdminTipsPage() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   hero: {
-    backgroundColor: PEDIU_TOKENS.ink,
+    backgroundColor: THEMED_TOKENS.ink,
     borderRadius: 24,
     padding: 18,
     gap: 6,
   },
   heroEyebrow: {
-    color: PEDIU_TOKENS.accent,
+    color: THEMED_TOKENS.accent,
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 1.2,
   },
   heroTitle: {
-    color: PEDIU_TOKENS.white,
+    color: THEMED_TOKENS.white,
     fontSize: 22,
     fontWeight: "900",
     letterSpacing: -0.5,
@@ -252,33 +252,33 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
-    borderColor: PEDIU_TOKENS.line,
-    backgroundColor: PEDIU_TOKENS.surface,
+    borderColor: THEMED_TOKENS.line,
+    backgroundColor: THEMED_TOKENS.surface,
     gap: 4,
   },
   metricAccent: { backgroundColor: "#FFF3C4" },
   metricValue: {
-    color: PEDIU_TOKENS.ink,
+    color: THEMED_TOKENS.text,
     fontSize: 22,
     fontWeight: "900",
     letterSpacing: -0.6,
   },
-  metricLabel: { color: PEDIU_TOKENS.muted, fontSize: 11, fontWeight: "700" },
+  metricLabel: { color: THEMED_TOKENS.muted, fontSize: 11, fontWeight: "700" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     height: 34,
     paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: PEDIU_TOKENS.line,
-    backgroundColor: PEDIU_TOKENS.surface,
+    borderColor: THEMED_TOKENS.line,
+    backgroundColor: THEMED_TOKENS.surface,
     alignItems: "center",
     justifyContent: "center",
   },
   chipOn: {
-    backgroundColor: PEDIU_TOKENS.ink,
-    borderColor: PEDIU_TOKENS.ink,
+    backgroundColor: THEMED_TOKENS.ink,
+    borderColor: THEMED_TOKENS.ink,
   },
-  chipText: { color: PEDIU_TOKENS.muted, fontSize: 12, fontWeight: "700" },
-  chipTextOn: { color: PEDIU_TOKENS.white },
-});
+  chipText: { color: THEMED_TOKENS.muted, fontSize: 12, fontWeight: "700" },
+  chipTextOn: { color: THEMED_TOKENS.white },
+}));

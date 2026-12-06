@@ -15,6 +15,7 @@ import type { AppTheme } from "@/lib/app-preferences";
 import type { HomeContext } from "@/lib/home-context";
 import { FOOD_ASSETS } from "@/lib/pediu-tokens";
 import { uniqueStoreStories } from "@/lib/story-rail";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 type DiscoveryProduct = {
   id: number;
@@ -877,7 +878,7 @@ function FlashRadar({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   root: { gap: 14, marginTop: 18 },
   liveTicker: {
     minHeight: 34,
@@ -1472,4 +1473,4 @@ const styles = StyleSheet.create({
     bottom: 120,
     width: "68%",
   },
-});
+}));

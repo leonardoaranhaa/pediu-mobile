@@ -13,9 +13,11 @@ import {
 } from "@/lib/order-copy";
 import { userFacingError } from "@/lib/user-message";
 import { EmptyState } from "@/components/pediu/empty-state";
-import { s } from "@/components/pediu-page";
+import { s, PEDIU } from "@/components/pediu-page";
 import { SellerDock } from "@/components/seller-dock";
 import { useNewOrderChime } from "@/lib/new-order-chime";
+import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
+import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
 import {
   OpsBadge,
   OpsButton,
@@ -49,7 +51,7 @@ function AcceptCountdown({ createdAt }: { createdAt: Date | string }) {
     left <= 0
       ? "O prazo de aceite acabou"
       : `Aceite em ${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}`;
-  return <Text style={{ color: "#E20D2A", fontWeight: "900" }}>{label}</Text>;
+  return <Text style={{ color: PEDIU.coral, fontWeight: "900" }}>{label}</Text>;
 }
 
 function money(value: unknown) {
@@ -73,6 +75,7 @@ export default function SellerOrdersPage() {
   const updateStatus = trpc.pediu.orders.status.useMutation({
     onSuccess: () => void q.refetch(),
   });
+  const [refusing, setRefusing] = useState<{ id: number; customerName?: string | null } | null>(null);
   const availability = trpc.pediu.products.availability.useMutation({
     onSuccess: () => void q.refetch(),
   });
@@ -93,6 +96,19 @@ export default function SellerOrdersPage() {
       dock={<SellerDock active="orders" />}
     >
       <StoreReviewBanner />
+      <OrdersOfflineNotice query={q} />
+      <RefuseOrderSheet
+        order={refusing}
+        busy={updateStatus.isPending}
+        onClose={() => setRefusing(null)}
+        onConfirm={(reason) => {
+          if (!refusing) return;
+          updateStatus.mutate(
+            { orderId: refusing.id, status: "Cancelado", reason },
+            { onSuccess: () => setRefusing(null) },
+          );
+        }}
+      />
       <View style={{ gap: 5 }}>
         <Text
           style={{
@@ -320,10 +336,7 @@ export default function SellerOrdersPage() {
                             title="Recusar pedido"
                             variant="outline"
                             onPress={() =>
-                              updateStatus.mutate({
-                                orderId: order.id,
-                                status: "Cancelado",
-                              })
+                              setRefusing({ id: order.id, customerName: order.customerName })
                             }
                             disabled={updateStatus.isPending}
                           />

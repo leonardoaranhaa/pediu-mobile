@@ -1,4 +1,5 @@
-import { Pressable, Text, View, type TextStyle } from "react-native";
+import { Text, View, type TextStyle } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { MaterialIcons } from "@expo/vector-icons";
 import { optionGroupHint, optionGroupLimits, type OptionGroupRule, type OptionSelection } from "@/lib/option-selection";
 

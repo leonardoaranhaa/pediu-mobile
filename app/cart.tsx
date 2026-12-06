@@ -1,4 +1,5 @@
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { HomeSkeleton } from "@/components/ui/skeleton";
 import { router } from "expo-router";
 import {
@@ -9,6 +10,7 @@ import {
   PrimaryButton,
   s,
 } from "@/components/pediu-page";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 import { askToJoin } from "@/components/auth-prompt";
 import { useAuth } from "@/hooks/use-auth";
 import { cartLineKey, cartOptionsLabel } from "@/lib/cart";
@@ -65,7 +67,7 @@ export default function CartPage() {
     <Page title="Sua sacola" eyebrow="PEDIDO" back>
       {error ? (
         <Card>
-          <Text style={{ color: PEDIU.coral, fontWeight: "800" }}>{error}</Text>
+          <Text style={{ color: PEDIU.danger, fontWeight: "800" }}>{error}</Text>
         </Card>
       ) : null}
       {!items.length ? (
@@ -94,7 +96,11 @@ export default function CartPage() {
               <Text style={s.sectionTitle}>{items[0].storeName}</Text>
               <Text style={s.muted}>{itemCount === 1 ? "1 item" : `${itemCount} itens`}</Text>
             </View>
-            <Pressable onPress={clear}>
+            <Pressable
+              onPress={clear}
+              accessibilityLabel="Limpar sacola"
+              style={styles.textButton}
+            >
               <Text style={{ color: PEDIU.coral, fontWeight: "900" }}>
                 Limpar
               </Text>
@@ -132,58 +138,33 @@ export default function CartPage() {
                 </Text>
               </View>
               <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 4, marginLeft: -7 }}
               >
                 <Pressable
                   onPress={() => updateQuantity(cartLineKey(item), item.quantity - 1)}
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 11,
-                    borderWidth: 1,
-                    borderColor: PEDIU.line,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
+                  accessibilityLabel={`Diminuir ${item.name}`}
+                  style={styles.stepTarget}
                 >
-                  <Text
-                    style={{
-                      color: PEDIU.ink,
-                      fontSize: 18,
-                      fontWeight: "900",
-                    }}
-                  >
-                    −
-                  </Text>
+                  <View style={styles.stepBox}>
+                    <Text style={styles.stepText}>−</Text>
+                  </View>
                 </Pressable>
                 <Text style={{ color: PEDIU.ink, fontWeight: "900" }}>
                   {item.quantity}
                 </Text>
                 <Pressable
                   onPress={() => updateQuantity(cartLineKey(item), item.quantity + 1)}
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 11,
-                    borderWidth: 1,
-                    borderColor: PEDIU.line,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
+                  accessibilityLabel={`Aumentar ${item.name}`}
+                  style={styles.stepTarget}
                 >
-                  <Text
-                    style={{
-                      color: PEDIU.ink,
-                      fontSize: 18,
-                      fontWeight: "900",
-                    }}
-                  >
-                    +
-                  </Text>
+                  <View style={styles.stepBox}>
+                    <Text style={styles.stepText}>+</Text>
+                  </View>
                 </Pressable>
                 <Pressable
                   onPress={() => removeItem(cartLineKey(item))}
-                  style={{ marginLeft: "auto" }}
+                  accessibilityLabel={`Remover ${item.name}`}
+                  style={[styles.textButton, { marginLeft: "auto" }]}
                 >
                   <Text style={{ color: PEDIU.coral, fontWeight: "800" }}>
                     Remover
@@ -194,12 +175,14 @@ export default function CartPage() {
                 value={item.note ?? ""}
                 onChangeText={(note) => updateNote(cartLineKey(item), note)}
                 placeholder="Observação para este item (opcional)"
-                placeholderTextColor={PEDIU.muted}
+                accessibilityLabel={`Observação para ${item.name} (opcional)`}
+                placeholderTextColor={PEDIU.placeholder}
                 style={{
                   borderWidth: 1,
                   borderColor: PEDIU.line,
                   borderRadius: 12,
                   padding: 10,
+                  minHeight: 48,
                   color: PEDIU.ink,
                   backgroundColor: PEDIU.canvas,
                 }}
@@ -214,11 +197,11 @@ export default function CartPage() {
           <View style={{ gap: 8 }}>
             <View style={row}>
               <Text style={s.muted}>Subtotal</Text>
-              <Text style={value}>{money(subtotal)}</Text>
+              <Text style={styles.value}>{money(subtotal)}</Text>
             </View>
             <View style={row}>
               <Text style={s.muted}>Entrega</Text>
-              <Text style={value}>{money(deliveryFee)}</Text>
+              <Text style={styles.value}>{money(deliveryFee)}</Text>
             </View>
             <View style={[row, { marginTop: 5 }]}>
               <Text style={{ color: PEDIU.ink, fontWeight: "900" }}>
@@ -240,7 +223,9 @@ export default function CartPage() {
           />
           <OutlineButton
             title="Continuar escolhendo"
-            onPress={() => router.replace("/(tabs)" as never)}
+            // Back to the store of the items; dismissTo pops to it when it is
+            // already open below, otherwise it opens it.
+            onPress={() => router.dismissTo(`/store/${items[0].storeId}` as never)}
           />
         </Card>
       ) : null}
@@ -253,4 +238,26 @@ const row = {
   justifyContent: "space-between" as const,
   alignItems: "center" as const,
 };
-const value = { color: PEDIU.ink, fontWeight: "800" as const };
+const styles = themedStyleSheet(() => ({
+  value: { color: PEDIU.ink, fontWeight: "800" as const },
+  // 48dp touch targets around the smaller visible controls.
+  stepTarget: { width: 48, height: 48, alignItems: "center" as const, justifyContent: "center" as const },
+  stepBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: PEDIU.line,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  },
+  stepText: { color: PEDIU.ink, fontSize: 18, fontWeight: "900" as const },
+  textButton: {
+    minWidth: 48,
+    minHeight: 48,
+    marginVertical: -12,
+    paddingHorizontal: 4,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  },
+}));

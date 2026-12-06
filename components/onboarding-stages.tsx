@@ -1,19 +1,21 @@
-import { Image, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { Image, Text, View, type ViewStyle } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { PediuMascot } from "@/components/pediu-mascot";
 import { Pop } from "@/components/pediu-motion";
 import { APP_THEMES, type AppCustomization, type AppTheme } from "@/lib/app-preferences";
 import type { MascotReaction } from "@/lib/mascot-scenes";
-import { FOOD_THUMBS, PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { FOOD_THUMBS } from "@/lib/pediu-tokens";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 export type StageId = "peca" | "acompanhe" | "venda" | "seu-pediu";
 
 /** Background and text colours of each story, so the screen can match status bar and copy. */
 export const STAGE_PALETTE: Record<StageId, { background: string; onStage: "light" | "dark"; accent: string }> = {
-  peca: { background: PEDIU_TOKENS.primary, onStage: "light", accent: PEDIU_TOKENS.primary },
-  acompanhe: { background: PEDIU_TOKENS.ink, onStage: "light", accent: PEDIU_TOKENS.ink },
-  venda: { background: PEDIU_TOKENS.accent, onStage: "dark", accent: "#B26B00" },
-  "seu-pediu": { background: PEDIU_TOKENS.canvasDeep, onStage: "dark", accent: PEDIU_TOKENS.primary },
+  peca: { background: THEMED_TOKENS.primary, onStage: "light", accent: THEMED_TOKENS.primary },
+  acompanhe: { background: THEMED_TOKENS.ink, onStage: "light", accent: THEMED_TOKENS.ink },
+  venda: { background: THEMED_TOKENS.accent, onStage: "dark", accent: "#B26B00" },
+  "seu-pediu": { background: THEMED_TOKENS.canvasDeep, onStage: "dark", accent: THEMED_TOKENS.primary },
 };
 
 
@@ -126,11 +128,11 @@ function OrderStage({ width, height, speech, reaction, theme, customization }: S
         <Photo source={FOOD_THUMBS.acai} size={main * 0.4} />
       </Pop>
       <Pop delay={320} from={0.9} style={{ position: "absolute", right: width * 0.05, bottom: height * 0.07 }}>
-        <Chip icon="delivery-dining" label="Perto de você" tint={PEDIU_TOKENS.primary} />
+        <Chip icon="delivery-dining" label="Perto de você" tint={THEMED_TOKENS.primary} />
       </Pop>
       <Pop delay={340} from={0.5} style={{ position: "absolute", left: -width * 0.08, bottom: -height * 0.1 }}>
         {/* Cream spotlight so the red mascot reads on the red stage. */}
-        <View style={{ width: width * 0.5, height: width * 0.5, borderRadius: width, backgroundColor: PEDIU_TOKENS.canvas, opacity: 0.95 }} />
+        <View style={{ width: width * 0.5, height: width * 0.5, borderRadius: width, backgroundColor: THEMED_TOKENS.canvas, opacity: 0.95 }} />
       </Pop>
       <Pop delay={380} from={0.8} style={{ position: "absolute", left: width * 0.04, bottom: 6 }}>
         <Mascot theme={theme} customization={customization} reaction={reaction} size={Math.min(132, height * 0.33)} />
@@ -175,11 +177,11 @@ function TrackStage({ width, height, speech, reaction, theme, customization }: S
       })}
       <Pop delay={80} style={{ position: "absolute", left: end.x - 20, top: end.y - 20 }}>
         <View style={[styles.pin, { backgroundColor: "#FFFFFF" }]}>
-          <MaterialIcons name="home" size={20} color={PEDIU_TOKENS.ink} />
+          <MaterialIcons name="home" size={20} color={THEMED_TOKENS.ink} />
         </View>
       </Pop>
       <Pop delay={160} style={{ position: "absolute", left: moto.x - 22, top: moto.y - 22 }}>
-        <View style={[styles.pin, { width: 44, height: 44, borderRadius: 22, backgroundColor: PEDIU_TOKENS.primary }]}>
+        <View style={[styles.pin, { width: 44, height: 44, borderRadius: 22, backgroundColor: THEMED_TOKENS.primary }]}>
           <MaterialIcons name="delivery-dining" size={24} color="#FFFFFF" />
         </View>
       </Pop>
@@ -191,10 +193,10 @@ function TrackStage({ width, height, speech, reaction, theme, customization }: S
               <MaterialIcons
                 name={step.state === "done" ? "check-circle" : step.state === "now" ? "radio-button-checked" : "radio-button-unchecked"}
                 size={18}
-                color={step.state === "done" ? PEDIU_TOKENS.success : step.state === "now" ? PEDIU_TOKENS.primary : "#C9BFB5"}
+                color={step.state === "done" ? THEMED_TOKENS.success : step.state === "now" ? THEMED_TOKENS.primary : "#C9BFB5"}
               />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[styles.stepLabel, step.state === "next" && { color: "#9A8E84" }, step.state === "now" && { color: PEDIU_TOKENS.primary }]}>
+                <Text style={[styles.stepLabel, step.state === "next" && { color: "#9A8E84" }, step.state === "now" && { color: THEMED_TOKENS.primary }]}>
                   {step.label}
                 </Text>
                 {step.note ? <Text style={styles.stepNote}>{step.note}</Text> : null}
@@ -222,7 +224,7 @@ function SellStage({ width, height, speech, reaction, theme, customization }: St
     <>
       <Pop delay={60} from={0.9} style={{ position: "absolute", left: width * 0.06, right: width * 0.06, top: height * 0.13 }}>
         <View style={[styles.card, styles.notice]}>
-          <View style={[styles.pin, { width: 40, height: 40, borderRadius: 20, backgroundColor: PEDIU_TOKENS.primary }]}>
+          <View style={[styles.pin, { width: 40, height: 40, borderRadius: 20, backgroundColor: THEMED_TOKENS.primary }]}>
             <MaterialIcons name="notifications-active" size={20} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -303,7 +305,7 @@ function YoursStage({ width, height, speech, reaction, theme, customization }: S
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   stage: {
     overflow: "hidden",
     borderBottomLeftRadius: 36,
@@ -335,11 +337,11 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   bubbleText: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 12,
     lineHeight: 16,
     fontWeight: "800",
-    color: PEDIU_TOKENS.text,
+    color: THEMED_TOKENS.text,
   },
   bubbleTail: {
     position: "absolute",
@@ -372,10 +374,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   chipText: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 13,
     fontWeight: "800",
-    color: PEDIU_TOKENS.text,
+    color: THEMED_TOKENS.text,
   },
   street: {
     position: "absolute",
@@ -415,45 +417,45 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   cardKicker: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 1.2,
-    color: PEDIU_TOKENS.muted,
+    color: THEMED_TOKENS.muted,
   },
   stepRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   stepLabel: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 14,
     fontWeight: "800",
-    color: PEDIU_TOKENS.text,
+    color: THEMED_TOKENS.text,
   },
   stepNote: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 12,
-    color: PEDIU_TOKENS.muted,
+    color: THEMED_TOKENS.muted,
   },
   notice: { flexDirection: "row", alignItems: "center", gap: 10 },
   noticeTitle: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 17,
     fontWeight: "600",
-    color: PEDIU_TOKENS.text,
+    color: THEMED_TOKENS.text,
   },
   acceptPill: {
-    backgroundColor: PEDIU_TOKENS.success,
+    backgroundColor: THEMED_TOKENS.success,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  acceptText: { color: "#FFFFFF", fontWeight: "900", fontSize: 12, fontFamily: PEDIU_TOKENS.fontBody },
+  acceptText: { color: THEMED_TOKENS.primaryFg, fontWeight: "900", fontSize: 12, fontFamily: THEMED_TOKENS.fontBody },
   menuRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   menuThumb: { width: 40, height: 40, borderRadius: 10 },
   toggle: {
     width: 34,
     height: 20,
     borderRadius: 10,
-    backgroundColor: PEDIU_TOKENS.success,
+    backgroundColor: THEMED_TOKENS.success,
     justifyContent: "center",
     alignItems: "flex-end",
     paddingHorizontal: 2,
@@ -473,4 +475,4 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 4,
   },
-});
+}));

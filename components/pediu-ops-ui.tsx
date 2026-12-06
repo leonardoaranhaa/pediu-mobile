@@ -1,12 +1,14 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
-import { Keyboard, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
-import { scrollPaddingForFloatingBar, bottomSafeInset } from "@/lib/screen-space";
+import { Keyboard, Platform, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { DOCK_LABEL_MAX_SCALE, bottomSafeInset, dockLayout, scrollPaddingForFloatingBar } from "@/lib/screen-space";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppPreferences } from "@/lib/app-preferences";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { PediuPressable, PediuReveal } from "@/components/pediu-motion";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
+import { PEDIU } from "@/components/pediu-page";
 
 const INK = "#111111";
 const WHITE = "#FFFDF9";
@@ -15,7 +17,7 @@ const LINE = "#E9DED3";
 const CANVAS = "#FFF4E8";
 const GREEN = "#0B8A5C";
 const YELLOW = "#FFC400";
-const RED = "#E20D2A";
+const RED = PEDIU.coral;
 
 type IconName = ComponentProps<typeof MaterialIcons>["name"];
 
@@ -45,22 +47,24 @@ export function OpsShell({
   }, []);
   return (
     <View style={[styles.root, { backgroundColor: theme.canvas, paddingTop: insets.top, overflow: "hidden" }]}>
-      <View
-        pointerEvents="none"
-        style={[
-          styles.orb,
-          styles.orbOne,
-          { backgroundColor: theme.primarySoft },
-        ]}
-      />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.orb,
-          styles.orbTwo,
-          { backgroundColor: `${theme.highlight}42` },
-        ]}
-      />
+      {/* Clipped in their own layer: orbs hanging past the edge made the screen
+          wider than the window, so focusing a control could shift it sideways. */}
+      <View pointerEvents="none" style={styles.orbLayer}>
+        <View
+          style={[
+            styles.orb,
+            styles.orbOne,
+            { backgroundColor: theme.primarySoft },
+          ]}
+        />
+        <View
+          style={[
+            styles.orb,
+            styles.orbTwo,
+            { backgroundColor: `${theme.highlight}42` },
+          ]}
+        />
+      </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -99,9 +103,13 @@ export function OpsHeader({
   statusIcon?: IconName;
 }) {
   const { theme } = useAppPreferences();
+  const { width, fontScale } = useWindowDimensions();
+  // Narrow screen or large text: the status pill goes under the title instead
+  // of squeezing it into a column that breaks words letter by letter.
+  const stacked = Boolean(status) && (width - 40) * Math.min(1, 1.15 / fontScale) < 300;
   return (
-    <View style={styles.header}>
-      <PediuReveal style={styles.headerCopy}>
+    <View style={[styles.header, stacked ? styles.headerStacked : null]}>
+      <PediuReveal style={[styles.headerCopy, stacked ? { flex: 0 } : null]}>
         <Text style={[styles.eyebrow, { color: theme.primary }]}>
           {eyebrow}
         </Text>
@@ -114,24 +122,26 @@ export function OpsHeader({
         <PediuPressable
           onPress={onStatusPress}
           disabled={!onStatusPress}
+          accessibilityLabel={status}
           style={[
             styles.statusButton,
+            stacked ? styles.statusButtonStacked : null,
             statusTone === "success"
-              ? styles.statusSuccess
+              ? { backgroundColor: theme.success }
               : statusTone === "accent"
                 ? { backgroundColor: theme.highlight }
-                : styles.statusNeutral,
+                : { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line },
           ]}
         >
           <MaterialIcons
             name={statusIcon}
             size={20}
-            color={statusTone === "neutral" ? theme.ink : INK}
+            color={statusTone === "neutral" ? theme.ink : statusTone === "success" ? theme.onPrimary : theme.highlightText}
           />
           <Text
             style={[
               styles.statusText,
-              { color: statusTone === "neutral" ? theme.ink : INK },
+              { color: statusTone === "neutral" ? theme.ink : statusTone === "success" ? theme.onPrimary : theme.highlightText },
             ]}
           >
             {status}
@@ -159,7 +169,14 @@ export function OpsMetric({
         dark ? { backgroundColor: INK, borderColor: INK } : null,
       ]}
     >
-      <Text style={[styles.metricValue, { color: dark ? WHITE : theme.ink }]}>
+      <Text
+        style={[
+          styles.metricValue,
+          // Money values are long: a smaller size keeps "R$ 1.234,56" on one line.
+          String(value).length > 6 ? { fontSize: 22 } : null,
+          { color: dark ? WHITE : theme.ink },
+        ]}
+      >
         {value}
       </Text>
       <Text
@@ -229,12 +246,16 @@ export function OpsBadge({
     tone === "accent"
       ? theme.highlight
       : tone === "success"
-        ? "#DDF5E9"
+        ? theme.success
         : tone === "muted"
-          ? "#F0E7DE"
+          ? theme.iconBackground
           : theme.primary;
   const color =
-    tone === "primary" ? "#FFF7F5" : tone === "success" ? GREEN : INK;
+    tone === "primary" || tone === "success"
+      ? theme.onPrimary
+      : tone === "accent"
+        ? theme.highlightText
+        : theme.text;
   return (
     <View style={[styles.badge, { backgroundColor }]}>
       <Text style={[styles.badgeText, { color }]}>{children}</Text>
@@ -264,7 +285,8 @@ export function OpsButton({
         : variant === "outline"
           ? theme.card
           : "transparent";
-  const color = variant === "primary" ? "#FFF7F5" : theme.ink;
+  const color =
+    variant === "primary" ? theme.onPrimary : variant === "accent" ? theme.highlightText : theme.ink;
   return (
     <PediuPressable
       onPress={onPress}
@@ -291,21 +313,38 @@ export type OpsDockItem = {
   onPress?: () => void;
 };
 
-export function OpsDock({ items }: { items: OpsDockItem[] }) {
+/** `compact`: a slimmer bar with icon and label side by side, for a phone held sideways. */
+export function OpsDock({ items, compact = false }: { items: OpsDockItem[]; compact?: boolean }) {
   const { theme } = useAppPreferences();
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  // Large text / display zoom: labels shrink, then the bar goes icon-only
+  // (each tab keeps its spoken name) instead of cutting "Ajustes".
+  const { edge, labelSize } = dockLayout({
+    width,
+    fontScale,
+    labels: items.map((item) => item.label),
+    sideSpace: compact ? 40 : 56,
+    itemPadding: 4,
+    charWidth: 0.58,
+  });
   return (
     <View
       pointerEvents="box-none"
       style={[
         styles.dockWrap,
         { bottom: bottomSafeInset(insets.bottom, Platform.OS) },
+        compact ? styles.dockWrapCompact : null,
+        edge ? styles.dockWrapEdge : null,
       ]}
     >
-      <View style={styles.dock}>
+      <View style={[styles.dock, compact ? styles.dockCompact : null, edge ? styles.dockEdge : null]}>
         {items.map((item) => (
           <PediuPressable
             key={item.label}
+            accessibilityRole="tab"
+            accessibilityLabel={item.label}
+            accessibilityState={{ selected: !!item.active }}
             onPress={() => {
               if (item.onPress) {
                 item.onPress();
@@ -315,22 +354,27 @@ export function OpsDock({ items }: { items: OpsDockItem[] }) {
             }}
             style={[
               styles.dockItem,
+              compact ? styles.dockItemCompact : null,
               item.active ? { backgroundColor: theme.highlight } : null,
             ]}
           >
             <MaterialIcons
               name={item.icon}
               size={24}
-              color={item.active ? INK : "#B7ADA5"}
+              color={item.active ? theme.highlightText : "#B7ADA5"}
             />
-            <Text
-              style={[
-                styles.dockLabel,
-                { color: item.active ? INK : "#B7ADA5" },
-              ]}
-            >
-              {item.label}
-            </Text>
+            {labelSize ? (
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={DOCK_LABEL_MAX_SCALE}
+                style={[
+                  styles.dockLabel,
+                  { fontSize: labelSize, color: item.active ? theme.highlightText : "#B7ADA5" },
+                ]}
+              >
+                {item.label}
+              </Text>
+            ) : null}
           </PediuPressable>
         ))}
       </View>
@@ -362,7 +406,7 @@ export const OPS_COLORS = {
   RED,
 } as const;
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   root: { flex: 1, overflow: "hidden" },
   content: {
     paddingHorizontal: 28,
@@ -370,6 +414,7 @@ const styles = StyleSheet.create({
     paddingBottom: 126,
     gap: 18,
   },
+  orbLayer: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden" },
   orb: { position: "absolute", borderRadius: 999, opacity: 0.48 },
   orbOne: { width: 220, height: 220, right: -118, top: -104 },
   orbTwo: { width: 190, height: 190, left: -128, bottom: 82 },
@@ -380,26 +425,28 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   headerCopy: { flex: 1, minWidth: 0 },
+  headerStacked: { flexDirection: "column", alignItems: "stretch", gap: 12 },
+  statusButtonStacked: { marginTop: 0, alignSelf: "flex-start" },
   eyebrow: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 12,
     fontWeight: "900",
     letterSpacing: 1.25,
     marginBottom: 6,
   },
   title: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 33,
     fontWeight: "900",
     letterSpacing: -1.1,
   },
   subtitle: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontWeight: "400",
     fontSize: 16,
     marginTop: 5,
     lineHeight: 22,
-    color: "#5F6368",
+    color: PEDIU.muted,
   },
   statusButton: {
     marginTop: 31,
@@ -415,19 +462,20 @@ const styles = StyleSheet.create({
   statusSuccess: { backgroundColor: GREEN },
   statusNeutral: { backgroundColor: "#F0E7DE" },
   statusText: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 15,
     fontWeight: "900",
   },
   metricRow: { flexDirection: "row", gap: 12 },
   metric: {
     flex: 1,
-    minWidth: 0,
+    // Rows of metrics wrap (flexWrap) instead of squeezing values with large text.
+    minWidth: 92,
     minHeight: 108,
     borderRadius: 26,
     borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: WHITE,
+    borderColor: PEDIU.line,
+    backgroundColor: PEDIU.card,
     paddingHorizontal: 20,
     paddingVertical: 18,
     justifyContent: "center",
@@ -438,19 +486,19 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   metricValue: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 28,
     fontWeight: "900",
     letterSpacing: -0.6,
   },
   metricLabel: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 13,
     fontWeight: "400",
     marginTop: 4,
     textTransform: "uppercase",
     letterSpacing: 0.2,
-    color: "#5F6368",
+    color: PEDIU.muted,
   },
   card: {
     borderRadius: 28,
@@ -471,7 +519,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   sectionTitle: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 22,
     fontWeight: "900",
     letterSpacing: -0.45,
@@ -483,7 +531,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   badgeText: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.5,
@@ -497,17 +545,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   buttonText: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 15,
     fontWeight: "900",
   },
   lines: { gap: 4 },
   orderLine: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontWeight: "400",
     fontSize: 15,
     lineHeight: 22,
-    color: "#5F6368",
+    color: PEDIU.muted,
   },
   dockWrap: { position: "absolute", left: 20, right: 20, bottom: 18 },
   dock: {
@@ -534,11 +582,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 2,
-    paddingHorizontal: 10,
+    paddingHorizontal: 2,
   },
+  dockWrapCompact: { left: 12, right: 12 },
+  // Edge to edge when the side margins would make a tab narrower than 48dp.
+  dockWrapEdge: { left: 0, right: 0 },
+  dockEdge: { borderRadius: 0, paddingHorizontal: 0 },
+  dockCompact: { minHeight: 56, paddingVertical: 4, borderRadius: 28 },
+  dockItemCompact: { minHeight: 48, flexDirection: "row", gap: 6, borderRadius: 24 },
   dockLabel: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 12,
     fontWeight: "900",
   },
-});
+}));

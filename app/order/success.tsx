@@ -1,4 +1,5 @@
-import { Image, Linking, Pressable, Text, View } from "react-native";
+import { Image, Linking, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   Card,
@@ -41,6 +42,11 @@ export default function OrderSuccessPage() {
   const pixPending =
     paymentQuery.data?.method === "pix" &&
     paymentQuery.data.status === "pending";
+  const pixHasCharge = Boolean(
+    paymentQuery.data?.pixQrCode ||
+      paymentQuery.data?.pixQrCodeBase64 ||
+      paymentQuery.data?.pixTicketUrl,
+  );
   const pixFailed =
     paymentQuery.data?.method === "pix" &&
     (paymentQuery.data.status === "failed" ||
@@ -113,7 +119,9 @@ export default function OrderSuccessPage() {
         </Text>
         <Text style={s.body}>
           {pixPending
-            ? "A loja só recebe o pedido depois que o PIX for aprovado. Pague no QR Code abaixo."
+            ? pixHasCharge
+              ? "A loja só recebe o pedido depois que o PIX for aprovado. Pague com o QR Code ou o código abaixo."
+              : "A loja só recebe o pedido depois que o PIX for aprovado. Os dados para pagar aparecem abaixo assim que ficarem prontos."
             : pixFailed
               ? "A cobrança não foi concluída. O pedido não segue para a loja."
               : "O estabelecimento recebeu a solicitação e poderá atualizar o status a qualquer momento."}
@@ -203,12 +211,13 @@ export default function OrderSuccessPage() {
               !paymentQuery.data.pixQrCodeBase64 &&
               !paymentQuery.data.pixTicketUrl ? (
                 <Text style={s.muted}>
-                  A cobrança está pendente; os dados de pagamento ainda não
-                  chegaram. Esta tela atualizará o status automaticamente.
+                  Ainda não há QR Code nem código para pagar este PIX. Esta
+                  tela se atualiza sozinha; se nada aparecer em alguns
+                  minutos, fale com a loja antes de pagar de outro jeito.
                 </Text>
               ) : null}
               <Text style={s.muted}>
-                Aguardando confirmação do Mercado Pago.
+                Assim que o pagamento for confirmado, o pedido segue para a loja.
               </Text>
             </>
           ) : paymentQuery.data.status === "failed" ? (

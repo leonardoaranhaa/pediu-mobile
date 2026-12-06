@@ -11,12 +11,45 @@ export type CourierDocumentsDraft = {
   workHours: string;
 };
 
+/** The CNH registration number has 11 digits. */
+export const CNH_DIGITS = 11;
+
+/** What the CNH field keeps while typing: digits only, at most 11. */
+export function cnhInput(value: string): string {
+  return value.replace(/\D/g, "").slice(0, CNH_DIGITS);
+}
+
+/** What the plate field keeps while typing: capital letters and digits, at most 7 ("abc-1d23" → "ABC1D23"). */
+export function plateInput(value: string): string {
+  return value
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 7);
+}
+
+/** Old (ABC1234) and Mercosul (ABC1D23) Brazilian plates. */
+export function isValidPlate(value: string): boolean {
+  return /^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(plateInput(value));
+}
+
+function cnhGap(documentNumber: string): string | false {
+  const digits = documentNumber.replace(/\D/g, "");
+  if (!digits) return "a CNH";
+  return digits.length !== CNH_DIGITS && `a CNH com ${CNH_DIGITS} números`;
+}
+
+function plateGap(vehicleType: CourierDocumentsDraft["vehicleType"], plate: string): string | false {
+  if (vehicleType === "bike") return false;
+  if (!plate.trim()) return "a placa";
+  return !isValidPlate(plate) && "a placa no formato ABC1D23";
+}
+
 /** What is still missing before a courier can send the profile, in the order of the form. */
 export function missingCourierDocuments(draft: CourierDocumentsDraft): string[] {
   return [
     !draft.phone.trim() && "o telefone",
-    !draft.documentNumber.trim() && "a CNH",
-    draft.vehicleType !== "bike" && !draft.vehiclePlate.trim() && "a placa",
+    cnhGap(draft.documentNumber),
+    plateGap(draft.vehicleType, draft.vehiclePlate),
     !draft.pixKey.trim() && "a chave PIX",
     !draft.workArea.trim() && "a área",
     !draft.workHours.trim() && "o horário",
@@ -24,9 +57,11 @@ export function missingCourierDocuments(draft: CourierDocumentsDraft): string[] 
   ].filter((item): item is string => Boolean(item));
 }
 
-/** "Falta a placa." / "Faltam a CNH, as fotos e o horário." — empty when nothing is missing. */
+/** "Falta a placa." / "Faltam as fotos." / "Faltam a CNH, as fotos e o horário." — empty when nothing is missing. */
 export function missingDocumentsHint(missing: string[]): string {
   if (!missing.length) return "";
   const list = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(", ")} e ${missing[missing.length - 1]}`;
-  return `${missing.length === 1 ? "Falta" : "Faltam"} ${list}.`;
+  // The verb agrees with a plural item too: "Faltam as fotos", not "Falta as fotos".
+  const plural = missing.length > 1 || /^(as|os) /.test(missing[0]);
+  return `${plural ? "Faltam" : "Falta"} ${list}.`;
 }

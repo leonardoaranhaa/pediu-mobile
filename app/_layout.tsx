@@ -27,6 +27,7 @@ import {
 } from "@/lib/_core/manus-runtime";
 import { AuthPromptHost } from "@/components/auth-prompt";
 import { StoreOrderAlarm } from "@/components/store-order-alarm";
+import { CartAddedToast } from "@/components/cart-added-toast";
 import { BootSplash } from "@/components/boot-splash";
 import { AuthProvider } from "@/providers/auth-provider";
 import { CartProvider } from "@/providers/cart-provider";
@@ -55,12 +56,13 @@ export const unstable_settings = {
 };
 
 function SystemChrome() {
-  const { theme } = useAppPreferences();
+  const { theme, colorScheme } = useAppPreferences();
   useEffect(() => {
     if (Platform.OS === "web") return;
     void SystemUI.setBackgroundColorAsync(theme.canvas);
   }, [theme.canvas]);
-  return <StatusBar style="dark" translucent backgroundColor="transparent" />;
+  // Light status bar icons on the dark canvas, dark icons on the light one.
+  return <StatusBar style={colorScheme === "dark" ? "light" : "dark"} translucent backgroundColor="transparent" />;
 }
 
 function MascotNavigationBridge() {
@@ -76,6 +78,7 @@ function MascotNavigationBridge() {
 
 function OnboardingGate({ onSettled }: { onSettled: (returning: boolean) => void }) {
   const pathname = usePathname();
+  const { theme } = useAppPreferences();
   const [hydrated, setHydrated] = useState(false);
   const [completed, setCompleted] = useState(false);
 
@@ -135,7 +138,7 @@ function OnboardingGate({ onSettled }: { onSettled: (returning: boolean) => void
         right: 0,
         bottom: 0,
         left: 0,
-        backgroundColor: "#FFF4E8",
+        backgroundColor: theme.canvas,
         zIndex: 80,
       }}
     />
@@ -231,6 +234,7 @@ export default function RootLayout() {
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="oauth/callback" />
               </Stack>
+              <CartAddedToast />
             </CartProvider>
             <OnboardingGate onSettled={settleBoot} />
             <BootSplashHost ready={bootSettled} quick={bootQuick} />

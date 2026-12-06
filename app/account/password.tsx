@@ -4,6 +4,7 @@ import { Text } from "react-native";
 import { Card, Field, OutlineButton, Page, PEDIU, PrimaryButton, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import * as Auth from "@/lib/_core/auth";
+import { newPasswordError } from "@/lib/signup-validation";
 import { userFacingError } from "@/lib/user-message";
 import { trpc } from "@/lib/trpc";
 
@@ -15,28 +16,58 @@ export default function ChangePasswordScreen() {
   const { refresh } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
   const [nextPassword, setNextPassword] = useState("");
+  // Field messages show once a field was left or the button was tapped.
+  const [touched, setTouched] = useState<{ current?: boolean; next?: boolean }>({});
+  const [tried, setTried] = useState(false);
+  const [changed, setChanged] = useState(false);
   const change = trpc.auth.changePassword.useMutation({
     onSuccess: async (result) => {
       await Auth.clearUserInfo();
       await Auth.setSessionToken(result.token);
       await refresh();
-      router.back();
+      // Says the change happened before leaving: going back in silence looked like nothing changed.
+      setChanged(true);
     },
   });
+  const errors = {
+    current: currentPassword ? undefined : "Informe a senha atual.",
+    next: newPasswordError(nextPassword, currentPassword),
+  };
+  const shown = (field: keyof typeof errors) => (tried || touched[field] ? errors[field] : undefined);
+  const leave = (field: keyof typeof errors) => () => setTouched((value) => ({ ...value, [field]: true }));
+
+  if (changed) {
+    return (
+      <Page title="Trocar senha" eyebrow="CONTA" back>
+        <Card>
+          <Text style={s.sectionTitle}>Senha alterada</Text>
+          <Text accessibilityLiveRegion="polite" style={s.muted}>
+            Pronto. Use a senha nova na próxima vez que entrar. As outras sessões foram encerradas e este aparelho continua conectado.
+          </Text>
+          <PrimaryButton title="Voltar ao perfil" onPress={() => router.back()} />
+        </Card>
+      </Page>
+    );
+  }
 
   return (
     <Page title="Trocar senha" eyebrow="CONTA" back>
       <Card>
         <Text style={s.sectionTitle}>Senha desta conta</Text>
         <Text style={s.muted}>Ao trocar, as outras sessões deixam de valer. Este aparelho continua conectado.</Text>
-        <Field label="Senha atual" value={currentPassword} onChangeText={setCurrentPassword} secureTextEntry autoCapitalize="none" />
-        <Field label="Nova senha" value={nextPassword} onChangeText={setNextPassword} secureTextEntry autoCapitalize="none" />
-        <Text style={s.muted}>A senha precisa ter pelo menos 8 caracteres.</Text>
-        {change.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{messageOf(change.error)}</Text> : null}
+        <Field label="Senha atual" value={currentPassword} onChangeText={setCurrentPassword} onBlur={leave("current")} error={shown("current")} secureTextEntry autoCapitalize="none" />
+        <Field label="Nova senha" value={nextPassword} onChangeText={setNextPassword} onBlur={leave("next")} error={shown("next")} secureTextEntry autoCapitalize="none" />
+        {shown("next") ? null : <Text style={s.muted}>A senha precisa ter pelo menos 8 caracteres e ser diferente da atual.</Text>}
+        {change.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{messageOf(change.error)}</Text> : null}
         <PrimaryButton
           title={change.isPending ? "Salvando..." : "Salvar nova senha"}
-          disabled={change.isPending || nextPassword.length < 8}
-          onPress={() => change.mutate({ currentPassword, nextPassword })}
+          disabled={change.isPending}
+          onPress={() => {
+            // The button stays tappable: a tap with something missing says what.
+            setTried(true);
+            if (errors.current || errors.next) return;
+            change.mutate({ currentPassword, nextPassword });
+          }}
         />
         <OutlineButton title="Voltar" onPress={() => router.back()} />
       </Card>

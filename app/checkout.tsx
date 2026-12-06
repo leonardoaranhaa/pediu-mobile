@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
-import { BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
+import { BackHandler, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   Card,
   Field,
+  OutlineButton,
   Page,
   PrimaryButton,
   PEDIU,
@@ -15,9 +17,10 @@ import { useAuth } from "@/hooks/use-auth";
 import { cartFlashEligible, cartNoteForOrder } from "@/lib/cart";
 import { cancellationPolicyCopy, deliverySummaryCopy } from "@/lib/checkout-copy";
 import { confirmAction } from "@/lib/confirm";
-import { friendlyUserMessage } from "@/lib/user-message";
+import { friendlyUserMessage, isNetworkError, userFacingError } from "@/lib/user-message";
 import { useCart } from "@/providers/cart-provider";
 import { trpc } from "@/lib/trpc";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 type PaymentMethod = "pix" | "cash" | "card_credit" | "card_debit";
 type Fulfillment = "standard" | "flash";
@@ -116,7 +119,13 @@ export default function CheckoutScreen() {
     enabled: isAuthenticated && hydrated && items.length > 0,
     retry: false,
     refetchOnWindowFocus: false,
+    // Offline on a phone (no online detection there): keep trying so the
+    // screen recovers by itself when the connection is back.
+    refetchInterval: (query) => (isNetworkError(query.state.error) ? 5000 : false),
   });
+  // On the web the query pauses while offline; on a phone the fetch fails.
+  const quoteOffline =
+    quote.fetchStatus === "paused" || (quote.isError && isNetworkError(quote.error));
   const createPix = trpc.pediu.payments.createPix.useMutation();
   const createOrder = trpc.pediu.orders.create.useMutation({
     onSuccess: async (result) => {
@@ -315,10 +324,21 @@ export default function CheckoutScreen() {
             Conferindo preços, disponibilidade e cupom...
           </Text>
         ) : null}
-        {quote.isError ? (
+        {quoteOffline ? (
           <>
-            <Text style={{ color: PEDIU.coral, fontSize: 12 }}>
-              {quote.error.message}
+            <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.danger, fontWeight: "800" }}>
+              Sem conexão com a internet.
+            </Text>
+            <Text style={s.muted}>
+              Sua sacola continua salva. Quando a conexão voltar, os valores aparecem aqui sozinhos.
+            </Text>
+            <OutlineButton title="Tentar de novo" onPress={() => void quote.refetch()} />
+          </>
+        ) : null}
+        {quote.isError && !quoteOffline ? (
+          <>
+            <Text style={{ color: PEDIU.danger, fontSize: 13, fontWeight: "700" }}>
+              {userFacingError(quote.error)}
             </Text>
             <PrimaryButton
               title="Atualizar cotação"
@@ -332,10 +352,10 @@ export default function CheckoutScreen() {
             <View style={{ gap: 6, marginTop: 10 }}>
               {quote.data.items.map((item) => (
                 <View key={item.productId} style={row}>
-                  <Text style={s.muted}>
+                  <Text style={[s.muted, { flex: 1 }]}>
                     {item.quantity} × {item.name}
                   </Text>
-                  <Text style={value}>{money(item.lineTotal)}</Text>
+                  <Text style={valueStyles.value}>{money(item.lineTotal)}</Text>
                 </View>
               ))}
             </View>
@@ -350,7 +370,7 @@ export default function CheckoutScreen() {
             >
               <View style={row}>
                 <Text style={s.muted}>Subtotal</Text>
-                <Text style={value}>{money(quote.data.subtotal)}</Text>
+                <Text style={valueStyles.value}>{money(quote.data.subtotal)}</Text>
               </View>
               <View style={row}>
                 <Text style={s.muted}>
@@ -358,7 +378,7 @@ export default function CheckoutScreen() {
                     ? "Retirada"
                     : "Entrega"}
                 </Text>
-                <Text style={value}>{money(quote.data.deliveryFee)}</Text>
+                <Text style={valueStyles.value}>{money(quote.data.deliveryFee)}</Text>
               </View>
               {Number(quote.data.discount) > 0 ? (
                 <View style={row}>
@@ -389,14 +409,18 @@ export default function CheckoutScreen() {
           </>
         ) : (
           <Text style={s.muted}>
-            Total estimado: {money(estimatedTotal)}. O valor final aparece quando o endereço estiver escolhido.
+            Total estimado: {money(estimatedTotal)}.
+            {!quoteOffline && effectiveFulfillmentMode === "delivery" && !addressId
+              ? " O valor final aparece quando o endereço estiver escolhido."
+              : ""}
           </Text>
         )}
       </Card>
       <Card>
         <Text style={s.sectionTitle}>Cupom de desconto</Text>
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-          <View style={{ flex: 1 }}>
+        {/* Large text / narrow screen: the button wraps under the field instead of squeezing it. */}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 8 }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 170 }}>
             <Field
               label="CÓDIGO"
               value={couponCode}
@@ -465,7 +489,7 @@ export default function CheckoutScreen() {
                 borderColor:
                   fulfillmentMode === mode ? PEDIU.coral : PEDIU.line,
                 backgroundColor:
-                  fulfillmentMode === mode ? PEDIU.coralSoft : PEDIU.white,
+                  fulfillmentMode === mode ? PEDIU.coralSoft : PEDIU.card,
                 borderRadius: 14,
                 paddingHorizontal: 8,
               }}
@@ -494,7 +518,7 @@ export default function CheckoutScreen() {
             { backgroundColor: PEDIU.peach, borderColor: PEDIU.line },
           ]}
         >
-          <View style={[checkoutStyles.infoIcon, { backgroundColor: PEDIU.white }]}>
+          <View style={[checkoutStyles.infoIcon, { backgroundColor: PEDIU.card }]}>
             <MaterialIcons name={deliverySummary.icon} size={21} color={PEDIU.coral} />
           </View>
           <View style={checkoutStyles.infoBody}>
@@ -510,10 +534,10 @@ export default function CheckoutScreen() {
         <View
           style={[
             checkoutStyles.infoPanel,
-            { backgroundColor: PEDIU.coralSoft, borderColor: "#F6C5C5" },
+            { backgroundColor: PEDIU.coralSoft, borderColor: PEDIU.line },
           ]}
         >
-          <View style={[checkoutStyles.infoIcon, { backgroundColor: PEDIU.white }]}>
+          <View style={[checkoutStyles.infoIcon, { backgroundColor: PEDIU.card }]}>
             <MaterialIcons name="event-busy" size={21} color={PEDIU.coral} />
           </View>
           <View style={checkoutStyles.infoBody}>
@@ -556,7 +580,7 @@ export default function CheckoutScreen() {
                     justifyContent: "center",
                     borderWidth: 1,
                     borderColor: selected ? PEDIU.coral : PEDIU.line,
-                    backgroundColor: selected ? PEDIU.coralSoft : PEDIU.white,
+                    backgroundColor: selected ? PEDIU.coralSoft : PEDIU.card,
                     borderRadius: 14,
                     opacity: disabled ? 0.45 : 1,
                   }}
@@ -602,7 +626,7 @@ export default function CheckoutScreen() {
                   borderWidth: 1,
                   borderColor: tipAmount === value ? PEDIU.coral : PEDIU.line,
                   backgroundColor:
-                    tipAmount === value ? PEDIU.coralSoft : PEDIU.white,
+                    tipAmount === value ? PEDIU.coralSoft : PEDIU.card,
                   borderRadius: 12,
                 }}
               >
@@ -645,7 +669,7 @@ export default function CheckoutScreen() {
                       borderColor:
                         addressId === saved.id ? PEDIU.coral : PEDIU.line,
                       backgroundColor:
-                        addressId === saved.id ? PEDIU.coralSoft : PEDIU.white,
+                        addressId === saved.id ? PEDIU.coralSoft : PEDIU.card,
                       borderRadius: 14,
                       padding: 12,
                       gap: 3,
@@ -669,14 +693,18 @@ export default function CheckoutScreen() {
             multiline
             editable={false}
           />
-          <PrimaryButton
-            title={
-              addresses.data?.length
-                ? "Cadastrar ou corrigir endereço"
-                : "Cadastrar endereço"
-            }
-            onPress={() => router.push("/account/addresses")}
-          />
+          {/* Secondary once there is an address: "Confirmar pedido" stays the main action. */}
+          {addresses.data?.length ? (
+            <OutlineButton
+              title="Adicionar ou corrigir endereço"
+              onPress={() => router.push("/account/addresses")}
+            />
+          ) : (
+            <PrimaryButton
+              title="Cadastrar endereço"
+              onPress={() => router.push("/account/addresses")}
+            />
+          )}
           <Text style={s.muted}>
             A entrega usa um endereço salvo, com um ponto no mapa. Se o ponto
             faltar, abra o endereço e marque a porta no mapa.
@@ -725,7 +753,7 @@ export default function CheckoutScreen() {
                 borderColor:
                   paymentMethod === method ? PEDIU.coral : PEDIU.line,
                 backgroundColor:
-                  paymentMethod === method ? PEDIU.coralSoft : PEDIU.white,
+                  paymentMethod === method ? PEDIU.coralSoft : PEDIU.card,
                 borderRadius: 14,
                 paddingHorizontal: 8,
               }}
@@ -760,7 +788,7 @@ export default function CheckoutScreen() {
             keyboardType="decimal-pad"
           />
         ) : null}
-        {changeError ? <Text style={{ color: PEDIU.coral, fontSize: 12 }}>{changeError}</Text> : null}
+        {changeError ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>{changeError}</Text> : null}
       </Card>
       <Card>
         <Text style={s.sectionTitle}>Confirmação</Text>
@@ -802,9 +830,11 @@ export default function CheckoutScreen() {
 const row = {
   flexDirection: "row" as const,
   justifyContent: "space-between" as const,
+  gap: 12,
 };
-const value = { color: PEDIU.ink, fontWeight: "800" as const };
-const checkoutStyles = StyleSheet.create({
+// Prices never wrap: the label next to them takes the remaining width.
+const valueStyles = themedStyleSheet(() => ({ value: { color: PEDIU.ink, fontWeight: "800" as const, flexShrink: 0 } }));
+const checkoutStyles = themedStyleSheet(() => ({
   infoPanel: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -825,4 +855,4 @@ const checkoutStyles = StyleSheet.create({
   policyRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   policyDot: { width: 7, height: 7, borderRadius: 4, marginTop: 6 },
   policyTitle: { color: PEDIU.ink, fontSize: 12, fontWeight: "900" },
-});
+}));

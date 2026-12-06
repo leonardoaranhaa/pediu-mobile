@@ -12,17 +12,18 @@ import { useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useDismissOnBack } from "@/hooks/use-dismiss-on-back";
 import { bottomSafeInset } from "@/lib/screen-space";
 import { cartLineKey, type CartProduct } from "@/lib/cart";
 import { useAppPreferences } from "@/lib/app-preferences";
+import { placeholderColor } from "@/lib/app-preferences-core";
 import { useCart } from "@/providers/cart-provider";
 import { trpc } from "@/lib/trpc";
 import type {
@@ -33,6 +34,7 @@ import type {
   AssistantTurn,
 } from "@/shared/assistant";
 import { ASSISTANT_UNAVAILABLE } from "@/shared/assistant";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 type Audience = "guest" | "customer" | "merchant" | "courier";
 
@@ -68,6 +70,8 @@ export function AssistantChat({
   const { theme } = useAppPreferences();
   const cart = useCart();
   const insets = useSafeAreaInsets();
+  // Back (Android button, browser back, Escape) closes only this sheet.
+  useDismissOnBack(onClose);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder);
   const chat = trpc.pediu.assistant.chat.useMutation();
@@ -285,7 +289,7 @@ export function AssistantChat({
                   : { backgroundColor: theme.canvas, alignSelf: "flex-start", borderColor: theme.line, borderWidth: 1 },
               ]}
             >
-              <Text style={{ color: bubble.role === "user" ? "#FFFFFF" : theme.ink, fontSize: 16, lineHeight: 22 }}>
+              <Text style={{ color: bubble.role === "user" ? theme.onPrimary : theme.ink, fontSize: 16, lineHeight: 22 }}>
                 {bubble.text}
               </Text>
               {bubble.cards?.map((card, index) => (
@@ -306,7 +310,7 @@ export function AssistantChat({
                     disabled={busy}
                     onPress={() => void onConfirm(bubble.pending!)}
                   >
-                    <Text style={styles.confirmText}>Confirmar</Text>
+                    <Text style={[styles.confirmText, { color: theme.onPrimary }]}>Confirmar</Text>
                   </Pressable>
                   <Pressable
                     accessibilityLabel="Cancelar"
@@ -339,17 +343,17 @@ export function AssistantChat({
             onChangeText={setDraft}
             accessibilityLabel="Mensagem para o assistente"
             placeholder="Escreva aqui"
-            placeholderTextColor={theme.muted}
+            placeholderTextColor={placeholderColor(theme)}
             style={[styles.input, { color: theme.ink }]}
             editable={!busy}
             onSubmitEditing={() => void send(draft)}
             returnKeyType="send"
           />
           <Pressable accessibilityLabel={recorderState.isRecording ? "Parar gravação" : "Falar com o assistente"} style={[styles.send, { backgroundColor: recorderState.isRecording ? theme.ink : theme.primary }]} onPress={() => void toggleMic()} disabled={busy && !recorderState.isRecording}>
-            <MaterialIcons name={recorderState.isRecording ? "stop" : "mic"} size={18} color="#FFFFFF" />
+            <MaterialIcons name={recorderState.isRecording ? "stop" : "mic"} size={18} color={recorderState.isRecording ? theme.canvas : theme.onPrimary} />
           </Pressable>
           <Pressable accessibilityLabel="Enviar" style={[styles.send, { backgroundColor: theme.primary }]} onPress={() => void send(draft)} disabled={busy || !draft.trim()}>
-            <MaterialIcons name="send" size={18} color="#FFFFFF" />
+            <MaterialIcons name="send" size={18} color={theme.onPrimary} />
           </Pressable>
         </View>
       </View>
@@ -357,7 +361,7 @@ export function AssistantChat({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   backdrop: { flex: 1, backgroundColor: "rgba(17,17,17,0.35)", justifyContent: "flex-end" },
   sheet: { maxHeight: "92%", minHeight: "72%", borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 16, paddingTop: 16, gap: 10 },
   header: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -380,4 +384,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, fontSize: 16, paddingHorizontal: 8, minHeight: 40 },
   close: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   send: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", flexShrink: 0 },
-});
+}));

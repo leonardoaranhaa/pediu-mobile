@@ -1,6 +1,7 @@
 import { usePathname } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { useReducedMotion } from "react-native-reanimated";
 
 import {
@@ -20,6 +21,7 @@ import {
   type MascotReaction,
   type MascotScene,
 } from "@/lib/mascot-scenes";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 export { sceneForReaction } from "@/lib/mascot-scenes";
 export type { MascotReaction } from "@/lib/mascot-scenes";
@@ -255,7 +257,7 @@ export function MascotStatus({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   wrap: { alignItems: "center", flexShrink: 0, maxWidth: 280 },
   slot: {
     alignItems: "center",
@@ -281,4 +283,4 @@ const styles = StyleSheet.create({
   },
   statusKicker: { fontSize: 9, fontWeight: "900", letterSpacing: 1.2 },
   statusText: { fontSize: 12, lineHeight: 16, fontWeight: "800" },
-});
+}));

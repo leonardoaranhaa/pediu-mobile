@@ -9,8 +9,11 @@ import {
   changeAccountPassword,
   LOGIN_ERROR,
   loginAccount,
+  normalizePhone,
   PASSWORD_ERROR,
+  PHONE_ERROR,
   RESET_ERROR,
+  SAME_PASSWORD_ERROR,
   requestPasswordReset,
   resetAccountPassword,
   SIGNUP_ERROR,
@@ -27,6 +30,7 @@ import {
   runAssistantChat,
 } from "./assistant";
 import { localModerationNote } from "../shared/ad-moderation";
+import { LAST_PAYMENT_METHOD_MESSAGE } from "../shared/account-rules";
 import { openAiFlagged } from "./_core/openai";
 import { createPixCharge, mercadoPagoConfigured } from "./payments";
 import {
@@ -36,8 +40,19 @@ import {
 import {
   cardOnDeliveryRejection,
   sellingBlockReason,
+  storeInputProblems,
   storePauseView,
 } from "./domain/store-ops";
+
+/** Reports CNPJ/CPF and opening-hours problems as input errors. */
+function checkStoreInput(
+  input: Parameters<typeof storeInputProblems>[0],
+  ctx: { addIssue: (issue: { code: "custom"; path: string[]; message: string }) => void },
+) {
+  for (const problem of storeInputProblems(input)) {
+    ctx.addIssue({ code: "custom", path: [problem.path], message: problem.message });
+  }
+}
 import { closeAccount } from "./account-closure";
 import { roleProfileRefusal } from "../shared/account-roles";
 import { isAdminEmail } from "./_core/env";
@@ -65,8 +80,18 @@ import {
 } from "./domain/serviceability";
 import { withConcurrencyLimit, withTimeout } from "./_core/security";
 import crypto from "node:crypto";
-import { hashEmailToken, sendEmailVerification } from "./email-verification";
+import {
+  emailVerificationConfigured,
+  hashEmailToken,
+  passwordResetEmailConfigured,
+  sendEmailVerification,
+} from "./email-verification";
 import { generateAdCreative } from "./ad-generation";
+import {
+  CUSTOMER_CANCELLED_REASON,
+  STORE_REFUSAL_REASON_MAX,
+  storeRefusalReason,
+} from "../shared/order-cancel";
 
 const orderStatusSchema = z.enum([
   "Pendente",
@@ -268,10 +293,15 @@ export const appRouter = router({
     }),
     changePassword: protectedProcedure
       .input(
-        z.object({
-          currentPassword: z.string().min(1).max(72),
-          nextPassword: z.string().min(8).max(72),
-        }),
+        z
+          .object({
+            currentPassword: z.string().min(1).max(72),
+            nextPassword: z.string().min(8).max(72),
+          })
+          .refine((input) => input.nextPassword !== input.currentPassword, {
+            message: SAME_PASSWORD_ERROR,
+            path: ["nextPassword"],
+          }),
       )
       .mutation(async ({ ctx, input }) => {
         try {
@@ -289,6 +319,11 @@ export const appRouter = router({
           });
         }
       }),
+    // Whether the server can send e-mail, so screens say so instead of pretending.
+    emailChannels: publicProcedure.query(() => ({
+      passwordReset: passwordResetEmailConfigured(),
+      emailChange: emailVerificationConfigured(),
+    })),
     requestPasswordReset: publicProcedure
       .input(z.object({ email: z.string().trim().email().max(320) }))
       .mutation(async ({ ctx, input }) => {
@@ -409,11 +444,27 @@ export const appRouter = router({
         }),
         update: protectedProcedure
           .input(
-            z.object({ name: z.string().trim().min(2).max(160).optional() }),
+            z.object({
+              name: z.string().trim().min(2).max(160).optional(),
+              // Empty clears the phone; anything else needs DDD + number.
+              phone: z.string().trim().max(32).optional(),
+            }),
           )
-          .mutation(async ({ ctx, input }) =>
-            toPublicAccount(await db.updateUserProfile(ctx.user.id, input)),
-          ),
+          .mutation(async ({ ctx, input }) => {
+            const changes: { name?: string; phone?: string | null } = {};
+            if (input.name !== undefined) changes.name = input.name;
+            if (input.phone !== undefined) {
+              try {
+                changes.phone = normalizePhone(input.phone);
+              } catch (error) {
+                throw new TRPCError({
+                  code: "BAD_REQUEST",
+                  message: error instanceof Error ? error.message : PHONE_ERROR,
+                });
+              }
+            }
+            return toPublicAccount(await db.updateUserProfile(ctx.user.id, changes));
+          }),
         requestEmailChange: protectedProcedure
           .input(z.object({ email: z.string().trim().email().max(320) }))
           .mutation(async ({ ctx, input }) => {
@@ -470,17 +521,18 @@ export const appRouter = router({
               cashEnabled: z.boolean().optional(),
             }),
           )
-          .mutation(({ ctx, input }) =>
-            db.updateCustomerPaymentPreferences(
-              ctx.user.id,
-              Object.fromEntries(
-                Object.entries(input).map(([key, value]) => [
-                  key,
-                  value ? 1 : 0,
-                ]),
-              ),
-            ),
-          ),
+          .mutation(async ({ ctx, input }) => {
+            const changes = Object.fromEntries(
+              Object.entries(input).map(([key, value]) => [key, value ? 1 : 0]),
+            ) as { pixEnabled?: number; cardEnabled?: number; cashEnabled?: number };
+            // Turning every method off would leave the checkout with no way to pay.
+            const current = await db.getCustomerPaymentPreferences(ctx.user.id);
+            const next = { ...current, ...changes };
+            if (!next.pixEnabled && !next.cardEnabled && !next.cashEnabled) {
+              throw new TRPCError({ code: "BAD_REQUEST", message: LAST_PAYMENT_METHOD_MESSAGE });
+            }
+            return db.updateCustomerPaymentPreferences(ctx.user.id, changes);
+          }),
       }),
     }),
     marketplace: router({
@@ -902,7 +954,7 @@ export const appRouter = router({
             cityRegistration: z.string().trim().max(32).optional(),
             taxRegime: z.string().trim().max(40).optional(),
             cnae: z.string().trim().max(16).optional(),
-          }),
+          }).superRefine(checkStoreInput),
         )
         .mutation(async ({ ctx, input }) => {
           const roles = await db.listAccountRoles(ctx.user.id, ctx.user.role);
@@ -998,6 +1050,7 @@ export const appRouter = router({
               taxRegime: z.string().trim().max(40).optional(),
               cnae: z.string().trim().max(16).optional(),
             })
+            .superRefine(checkStoreInput)
             .refine(
               (input) =>
                 Object.values(input).some((value) => value !== undefined),
@@ -1133,6 +1186,27 @@ export const appRouter = router({
             }
             return db.upsertCourierProfile({ ...input, userId: ctx.user.id });
           }),
+        // Editing after the sign-up. PIX, area, hours and phone save at once;
+        // a new vehicle or plate needs a new photo and goes back to review.
+        update: protectedProcedure
+          .input(
+            z
+              .object({
+                vehicleType: z.enum(["bike", "moto", "car"]).optional(),
+                vehiclePlate: z.string().trim().max(16).nullable().optional(),
+                vehiclePhoto: z
+                  .string()
+                  .max(350_000)
+                  .refine((value) => value.startsWith("data:image/"), "Envie uma foto.")
+                  .optional(),
+                phone: z.string().trim().min(8).max(32).optional(),
+                pixKey: z.string().trim().min(3).max(255).optional(),
+                workArea: z.string().trim().min(2).max(160).optional(),
+                workHours: z.string().trim().min(2).max(160).optional(),
+              })
+              .strict(),
+          )
+          .mutation(({ ctx, input }) => db.updateCourierProfileDetails(ctx.user.id, input)),
         locationConsent: protectedProcedure
           .input(z.object({ accepted: z.boolean() }))
           .mutation(({ ctx, input }) =>
@@ -2009,6 +2083,8 @@ export const appRouter = router({
           z.object({
             orderId: z.number().int().positive(),
             status: orderStatusSchema,
+            /** Why the store refuses or cancels the order; the customer reads it. */
+            reason: z.string().trim().max(STORE_REFUSAL_REASON_MAX).optional(),
           }),
         )
         .mutation(async ({ ctx, input }) => {
@@ -2045,6 +2121,7 @@ export const appRouter = router({
               input.orderId,
               input.status,
               order.status,
+              CUSTOMER_CANCELLED_REASON,
             );
             if (!updated.changed && updated.status !== input.status)
               throw new Error("O pedido mudou durante o cancelamento");
@@ -2083,11 +2160,19 @@ export const appRouter = router({
             throw new Error(
               `Transição de pedido inválida: ${order.status} → ${input.status}`,
             );
-          const updated = await db.transitionOrderStatus(
-            input.orderId,
-            input.status,
-            order.status,
-          );
+          const updated =
+            input.status === "Cancelado"
+              ? await db.transitionOrderStatus(
+                  input.orderId,
+                  input.status,
+                  order.status,
+                  storeRefusalReason(input.reason),
+                )
+              : await db.transitionOrderStatus(
+                  input.orderId,
+                  input.status,
+                  order.status,
+                );
           if (!updated.changed) {
             if (updated.status !== input.status)
               throw new Error("O pedido mudou durante a atualização");
@@ -2123,7 +2208,9 @@ export const appRouter = router({
             await sendPushToUser(
               order.customerId,
               "Atualização do pedido",
-              `Seu pedido #${order.id} agora está: ${input.status}.`,
+              input.status === "Cancelado"
+                ? `Pedido #${order.id}: ${storeRefusalReason(input.reason)}`
+                : `Seu pedido #${order.id} agora está: ${input.status}.`,
               { type: "order", orderId: order.id, status: input.status },
             );
           } catch (error) {

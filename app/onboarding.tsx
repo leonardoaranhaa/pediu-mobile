@@ -8,13 +8,12 @@ import {
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
-  Pressable,
-  StyleSheet,
   Text,
   View,
   useWindowDimensions,
   type ListRenderItemInfo,
 } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { MaterialIcons } from "@expo/vector-icons";
 import Animated, {
   useAnimatedStyle,
@@ -34,7 +33,8 @@ import {
   rememberOnboardingComplete,
 } from "@/lib/onboarding-gate";
 import { ONBOARDING_SLIDES, type OnboardingSlide } from "@/lib/onboarding-content";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 const SLIDES = ONBOARDING_SLIDES;
 
@@ -43,25 +43,28 @@ function Segment({
   onStage,
   onPress,
   label,
+  interactive,
 }: {
   state: "done" | "active" | "next";
   onStage: "light" | "dark";
   onPress: () => void;
   label: string;
+  /** False when the bar is too narrow for a 48dp target: it is then only a progress mark. */
+  interactive: boolean;
 }) {
   const reduced = useReducedMotion();
   const fill = useAnimatedStyle(() => ({
     width: withTiming(state === "next" ? "0%" : "100%", { duration: reduced ? 0 : 320 }),
   }));
+  const bar = (
+    <View style={[styles.segment, { backgroundColor: onStage === "light" ? "rgba(255,255,255,0.35)" : "rgba(26,18,12,0.16)" }]}>
+      <Animated.View style={[styles.segmentFill, { backgroundColor: onStage === "light" ? "#FFFFFF" : THEMED_TOKENS.text }, fill]} />
+    </View>
+  );
+  if (!interactive) return <View style={styles.segmentTarget}>{bar}</View>;
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={{ top: 14, bottom: 14 }}
-      style={[styles.segment, { backgroundColor: onStage === "light" ? "rgba(255,255,255,0.35)" : "rgba(26,18,12,0.16)" }]}
-    >
-      <Animated.View style={[styles.segmentFill, { backgroundColor: onStage === "light" ? "#FFFFFF" : PEDIU_TOKENS.text }, fill]} />
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.segmentTarget}>
+      {bar}
     </Pressable>
   );
 }
@@ -72,6 +75,8 @@ export default function OnboardingScreen() {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   // Fallbacks cover the first static web paint, before the window is measured.
   const width = windowWidth || 375;
+  // Top bar: 36dp of margins, about 76dp for "Pular" and its gap, 6dp between bars.
+  const segmentWidth = (width - 36 - 76 - 6 * (SLIDES.length - 1)) / SLIDES.length;
   const height = windowHeight || 812;
   // The illustration takes what the copy and buttons leave, between 280 and 470 dp,
   // so small phones keep the text and buttons on screen.
@@ -181,7 +186,7 @@ export default function OnboardingScreen() {
                 <View key={`v${f}`} style={[styles.whereStreet, { backgroundColor: theme.card, left: `${f * 100}%`, top: 0, bottom: 0, width: 8 }]} />
               ))}
               <View style={styles.whereHalo} />
-              <MaterialIcons name="location-on" size={72} color={PEDIU_TOKENS.primary} />
+              <MaterialIcons name="location-on" size={72} color={THEMED_TOKENS.primary} />
             </View>
           </Pop>
           <Pop delay={220} from={0.8} style={styles.whereMascot}>
@@ -252,12 +257,13 @@ export default function OnboardingScreen() {
               onStage={palette.onStage}
               onPress={() => goTo(i)}
               label={`Ir para etapa ${i + 1}`}
+              interactive={segmentWidth >= 48}
             />
           ))}
         </View>
         {!isLast ? (
-          <Pressable onPress={() => void finish()} accessibilityRole="button" hitSlop={10} style={styles.skip}>
-            <Text style={[styles.skipText, { color: palette.onStage === "light" ? "#FFFFFF" : PEDIU_TOKENS.text }]}>Pular</Text>
+          <Pressable onPress={() => void finish()} accessibilityRole="button" accessibilityLabel="Pular apresentação" style={styles.skip}>
+            <Text style={[styles.skipText, { color: palette.onStage === "light" ? "#FFFFFF" : THEMED_TOKENS.text }]}>Pular</Text>
           </Pressable>
         ) : null}
       </View>
@@ -276,7 +282,7 @@ export default function OnboardingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   root: { flex: 1, overflow: "hidden" },
   topBar: {
     position: "absolute",
@@ -287,35 +293,37 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   segments: { flex: 1, flexDirection: "row", gap: 6 },
-  segment: { flex: 1, height: 4, borderRadius: 2, overflow: "hidden" },
+  // A 48dp-tall target around each 4dp progress bar.
+  segmentTarget: { flex: 1, height: 48, marginVertical: -22, justifyContent: "center" },
+  segment: { height: 4, borderRadius: 2, overflow: "hidden" },
   segmentFill: { height: 4, borderRadius: 2 },
-  skip: { minHeight: 32, justifyContent: "center", paddingHorizontal: 4 },
-  skipText: { fontFamily: PEDIU_TOKENS.fontBody, fontSize: 15, fontWeight: "800" },
+  skip: { minHeight: 48, minWidth: 48, marginVertical: -8, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  skipText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "800" },
   copy: { paddingHorizontal: 24, paddingTop: 24, gap: 10 },
   eyebrow: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 12,
     fontWeight: "900",
     letterSpacing: 1.6,
   },
   title: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 30,
     lineHeight: 35,
     fontWeight: "600",
     letterSpacing: -0.4,
-    color: PEDIU_TOKENS.text,
+    color: THEMED_TOKENS.text,
   },
   body: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 16,
     lineHeight: 24,
-    color: PEDIU_TOKENS.muted,
+    color: THEMED_TOKENS.muted,
   },
   footer: { marginTop: "auto", paddingHorizontal: 24, gap: 4 },
   secondary: { minHeight: 44, alignItems: "center", justifyContent: "center" },
-  secondaryText: { fontFamily: PEDIU_TOKENS.fontBody, fontSize: 15, fontWeight: "800", color: PEDIU_TOKENS.muted },
-  where: { paddingHorizontal: 24, justifyContent: "space-between", backgroundColor: PEDIU_TOKENS.canvas },
+  secondaryText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "800", color: THEMED_TOKENS.muted },
+  where: { paddingHorizontal: 24, justifyContent: "space-between", backgroundColor: THEMED_TOKENS.canvas },
   back: {
     width: 44,
     height: 44,
@@ -324,14 +332,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: PEDIU_TOKENS.line,
+    borderColor: THEMED_TOKENS.line,
   },
   whereArt: { alignItems: "center", justifyContent: "center", marginTop: 8 },
   whereCircle: {
     width: 220,
     height: 220,
     borderRadius: 110,
-    backgroundColor: PEDIU_TOKENS.canvasDeep,
+    backgroundColor: THEMED_TOKENS.canvasDeep,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
@@ -343,8 +351,8 @@ const styles = StyleSheet.create({
     width: 92,
     height: 92,
     borderRadius: 46,
-    backgroundColor: PEDIU_TOKENS.primary,
+    backgroundColor: THEMED_TOKENS.primary,
     opacity: 0.14,
     top: 52,
   },
-});
+}));

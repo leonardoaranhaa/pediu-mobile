@@ -21,7 +21,6 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   Share,
@@ -30,8 +29,9 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
-
+import { Pressable } from "@/components/pressable";
 import { OpeningHoursEditor } from "@/components/opening-hours-editor";
 import { PinMap } from "@/components/pin-map";
 import { ProductExtrasFields, type ProductExtras } from "@/components/product-extras-fields";
@@ -46,10 +46,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenContainer } from "@/components/screen-container";
 import { edgeModalProps } from "@/components/edge-modal";
 import type { AccountAction, SignupRole } from "@/lib/guest-access";
-import { placeAddressOnMap } from "@/lib/address-lookup";
+import { MAP_OFFLINE_MESSAGE, placeAddressOnMap } from "@/lib/address-lookup";
 import { StoreReviewBanner } from "@/components/store-review-banner";
 import {
+  DOCK_LABEL_MAX_SCALE,
   bottomSafeInset,
+  dockLayout,
   scrollPaddingForFloatingBar,
   scrollPaddingForScreenEnd,
 } from "@/lib/screen-space";
@@ -66,6 +68,7 @@ import { confirmAction, confirmSignOut, showMessage } from "@/lib/confirm";
 import {
   CANCEL_ORDER_CONFIRMATION,
   courierIsAssigned,
+  orderStatusCopy,
   storeCourierLine,
 } from "@/lib/order-copy";
 import { useNewOrderChime } from "@/lib/new-order-chime";
@@ -103,20 +106,19 @@ import { DiscoverFeed } from "@/components/home/discover-feed";
 import { HomeTour } from "@/components/home-tour";
 import { CustomerDock } from "@/components/customer-dock";
 import { useCoachTarget } from "@/lib/coach-marks";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
+import { PEDIU } from "@/components/pediu-page";
+import { openingHoursProblem } from "@/shared/pilot-ops";
+import { storeCancelLine } from "@/shared/order-cancel";
+import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
+import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
+import { useDismissOnBack } from "@/hooks/use-dismiss-on-back";
+import { sellerStoreStatus } from "@/lib/store-status";
 
-const COLORS = {
-  coral: "#E20D2A",
-  coralSoft: "#FFE7E7",
-  orange: "#FF8A3D",
-  ink: "#111111",
-  text: "#1A120C",
-  muted: "#6E635A",
-  canvas: "#FFF4E8",
-  white: "#FFFDF9",
-  line: "#E9DED3",
-  green: "#0B8A5C",
-  yellow: "#FFC400",
-};
+// The app colors of the active theme (accent, neutrals, surfaces).
+const COLORS = PEDIU;
+/** The merchant panel is used on counter tablets: wider than the customer's phone column. */
+const SELLER_MAX_WIDTH = 760;
 
 type Product = {
   id: number;
@@ -219,7 +221,9 @@ export default function HomeScreen() {
   const [role, setRole] = useState<"customer" | "seller">("customer");
   const [customerTab, setCustomerTab] = useState<
     "discover" | "orders" | "profile"
-  >("discover");
+  >(() =>
+    params.tab === "orders" || params.tab === "profile" ? params.tab : "discover",
+  );
   useEffect(() => {
     if (params.tab === "orders" || params.tab === "profile" || params.tab === "discover") {
       setCustomerTab(params.tab);
@@ -335,6 +339,9 @@ export default function HomeScreen() {
   };
   const changeCustomerTab = (nextTab: "discover" | "orders" | "profile") => {
     setCustomerTab(nextTab);
+    // Keep the tab in the address (?tab=) so coming back from a screen opened
+    // here (Endereços, Aparência...) lands on the same tab, not on Início.
+    router.setParams({ tab: nextTab === "discover" ? undefined : nextTab } as never);
     setMascotMoment(
       nextTab === "profile"
         ? "avoid"
@@ -362,6 +369,15 @@ export default function HomeScreen() {
   const salesQuery = trpc.pediu.sales.mine.useQuery(undefined, {
     enabled: isAuthenticated && role === "seller",
   });
+  // A delivered order becomes a sale: refresh the panel total when one completes.
+  const deliveredOrders = (storeOrdersQuery.data ?? []).filter(
+    (order) => order.status === "Entregue",
+  ).length;
+  const refetchSales = salesQuery.refetch;
+  const salesEnabled = isAuthenticated && role === "seller";
+  useEffect(() => {
+    if (salesEnabled && deliveredOrders > 0) void refetchSales();
+  }, [deliveredOrders, refetchSales, salesEnabled]);
   const notificationsQuery = trpc.pediu.notifications.mine.useQuery(undefined, {
     enabled: isAuthenticated,
   });
@@ -507,6 +523,47 @@ export default function HomeScreen() {
     },
     onError: (error) => notify(friendlyUserMessage(error.message)),
   });
+  // Opening or closing the store takes effect on the tap, not on "Salvar configurações".
+  const storeOpenMutation = trpc.pediu.stores.update.useMutation({
+    onSuccess: (_result, input) => {
+      void storeQuery.refetch();
+      notify(
+        input.isOpen
+          ? "Loja aberta. Os clientes já podem pedir."
+          : "Loja fechada. Ninguém consegue pedir até você abrir.",
+      );
+    },
+    onError: (error) => notify(friendlyUserMessage(error.message)),
+  });
+  const setStoreOpen = (isOpen: boolean) => {
+    if (storeOpenMutation.isPending) return;
+    storeOpenMutation.mutate({ isOpen });
+  };
+  const resumeStoreMutation = trpc.pediu.stores.resume.useMutation({
+    onSuccess: () => {
+      void storeQuery.refetch();
+      notify("Loja reaberta. Os clientes já podem pedir.");
+    },
+    onError: (error) => notify(friendlyUserMessage(error.message)),
+  });
+  // The store refuses an order only after saying why (R2-05).
+  const [refusingOrder, setRefusingOrder] = useState<{
+    id: number;
+    customerName?: string | null;
+  } | null>(null);
+  const refuseOrder = (reason: string) => {
+    const order = refusingOrder;
+    if (!order) return;
+    updateOrderStatusMutation.mutate(
+      { orderId: order.id, status: "Cancelado", reason },
+      {
+        onSuccess: () => {
+          setRefusingOrder(null);
+          notify(`Pedido #${order.id} recusado. O cliente foi avisado.`);
+        },
+      },
+    );
+  };
   const cart = useMemo<Product[]>(
     () =>
       globalCartItems.flatMap((item) =>
@@ -944,6 +1001,7 @@ export default function HomeScreen() {
         distance: "sua loja",
         category: product.category,
         description: product.description,
+        imageUrl: product.imageData,
         emoji:
           product.category === "Lanches"
             ? "🍔"
@@ -1190,6 +1248,8 @@ export default function HomeScreen() {
         style={[
           styles.appShell,
           { opacity: screenOpacity, backgroundColor: theme.canvas },
+          // The store runs on a counter tablet: use the room instead of a phone-wide column.
+          role === "seller" ? { maxWidth: SELLER_MAX_WIDTH } : null,
         ]}
       >
         {role !== "customer" ? <FloatingDecorations /> : null}
@@ -1211,7 +1271,10 @@ export default function HomeScreen() {
                 styles.scrollContent,
                 {
                   width: "100%",
-                  paddingBottom: scrollPaddingForFloatingBar(insets.bottom, Platform.OS),
+                  // Room for the bag bar too, so it never covers the last card.
+                  paddingBottom:
+                    scrollPaddingForFloatingBar(insets.bottom, Platform.OS) +
+                    (customerTab === "discover" && globalCartCount > 0 ? 84 : 0),
                 },
               ]}
               showsVerticalScrollIndicator={false}
@@ -1324,12 +1387,16 @@ export default function HomeScreen() {
                 styles.scrollContent,
                 {
                   width: "100%",
+                  maxWidth: SELLER_MAX_WIDTH,
                   paddingBottom: scrollPaddingForFloatingBar(insets.bottom, Platform.OS),
                 },
               ]}
               showsVerticalScrollIndicator={false}
             >
               <StoreReviewBanner />
+              {sellerTab === "home" || sellerTab === "orders" ? (
+                <OrdersOfflineNotice query={storeOrdersQuery} />
+              ) : null}
               {/* A merchant who closed the app mid sign-up lands here without a store. */}
               {storeQuery.isSuccess && !storeQuery.data ? (
                 <StoreSignupResumeCard
@@ -1371,6 +1438,10 @@ export default function HomeScreen() {
                         : undefined
                     }
                     onVoice={() => openVoiceAssistant("seller")}
+                    onSales={() => router.push("/seller/sales")}
+                    onSetOpen={setStoreOpen}
+                    onResume={() => resumeStoreMutation.mutate()}
+                    openBusy={storeOpenMutation.isPending || resumeStoreMutation.isPending}
                   />
                   <SellerVoiceLauncher
                     onPress={() => openVoiceAssistant("seller")}
@@ -1383,6 +1454,7 @@ export default function HomeScreen() {
                   onUpdateStatus={(orderId, status) =>
                     updateOrderStatusMutation.mutate({ orderId, status })
                   }
+                  onRefuse={setRefusingOrder}
                   onCallCourier={(orderId) =>
                     router.push({
                       pathname: "/seller/delivery",
@@ -1396,6 +1468,12 @@ export default function HomeScreen() {
                   products={sellerProducts}
                   loading={storeProductsQuery.isLoading}
                   onAdd={() => setShowAddProduct(true)}
+                  onEdit={(productId) =>
+                    router.push({
+                      pathname: "/seller/catalog",
+                      params: { edit: String(productId) },
+                    } as never)
+                  }
                   onToggle={(id, available) =>
                     updateProductAvailabilityMutation.mutate({
                       productId: id,
@@ -1424,6 +1502,12 @@ export default function HomeScreen() {
                   salesCount={salesQuery.data?.length ?? 0}
                   onSave={updateStore}
                   saving={updateStoreMutation.isPending}
+                  onSetOpen={setStoreOpen}
+                  pendingOpen={
+                    storeOpenMutation.isPending
+                      ? storeOpenMutation.variables?.isOpen
+                      : undefined
+                  }
                   onAssistant={() => openVoiceAssistant("seller")}
                   onRefresh={() => void storeQuery.refetch()}
                 />
@@ -1612,6 +1696,8 @@ export default function HomeScreen() {
           onRequestClose={() => setShowAddProduct(false)}
           {...edgeModalProps}
         >
+          {/* Back closes only the sheet; what was typed stays for the next open. */}
+          {showAddProduct ? <CloseOnBack onClose={() => setShowAddProduct(false)} /> : null}
           <View style={styles.modalBackdrop}>
             <View style={[styles.sheet, styles.sheetTall, { paddingBottom: bottomSafeInset(insets.bottom, Platform.OS) }]}>
               <ScrollView
@@ -1624,35 +1710,39 @@ export default function HomeScreen() {
                 <Text style={styles.sheetTitle}>Novo produto</Text>
                 <Text style={styles.fieldLabel}>NOME DO PRODUTO</Text>
                 <TextInput
+                  accessibilityLabel="Nome do produto"
                   value={newProductName}
                   onChangeText={setNewProductName}
                   placeholder="Ex.: Torta de morango"
-                  placeholderTextColor={COLORS.muted}
+                  placeholderTextColor={COLORS.placeholder}
                   style={styles.input}
                 />
                 <Text style={styles.fieldLabel}>CATEGORIA</Text>
                 <TextInput
+                  accessibilityLabel="Categoria"
                   value={newProductCategory}
                   onChangeText={setNewProductCategory}
                   placeholder="Ex.: Doces"
-                  placeholderTextColor={COLORS.muted}
+                  placeholderTextColor={COLORS.placeholder}
                   style={styles.input}
                 />
                 <Text style={styles.fieldLabel}>PREÇO</Text>
                 <TextInput
+                  accessibilityLabel="Preço"
                   value={newProductPrice}
                   onChangeText={setNewProductPrice}
                   placeholder="Ex.: 18,00"
-                  placeholderTextColor={COLORS.muted}
+                  placeholderTextColor={COLORS.placeholder}
                   style={styles.input}
                   keyboardType="decimal-pad"
                 />
                 <Text style={styles.fieldLabel}>DESCRIÇÃO (OPCIONAL)</Text>
                 <TextInput
+                  accessibilityLabel="Descrição (opcional)"
                   value={newProductDescription}
                   onChangeText={setNewProductDescription}
                   placeholder="Ex.: Serve duas pessoas"
-                  placeholderTextColor={COLORS.muted}
+                  placeholderTextColor={COLORS.placeholder}
                   style={styles.input}
                   multiline
                 />
@@ -1712,6 +1802,7 @@ export default function HomeScreen() {
           onRequestClose={() => setShowSaleModal(false)}
           {...edgeModalProps}
         >
+          {showSaleModal ? <CloseOnBack onClose={() => setShowSaleModal(false)} /> : null}
           <SaleModal
             customers={clientsQuery.data ?? []}
             total={saleTotal}
@@ -1733,6 +1824,13 @@ export default function HomeScreen() {
           />
         </Modal>
 
+        <RefuseOrderSheet
+          order={refusingOrder}
+          busy={updateOrderStatusMutation.isPending}
+          onConfirm={refuseOrder}
+          onClose={() => setRefusingOrder(null)}
+        />
+
         <Modal
           visible={showSellerOnboarding}
           transparent
@@ -1751,7 +1849,7 @@ export default function HomeScreen() {
                   onClose={() => setShowSellerOnboarding(false)}
                 />
               ) : (
-                <View style={{ backgroundColor: "#fff", borderRadius: 20, padding: 16, gap: 8 }}>
+                <View style={{ backgroundColor: PEDIU.card, borderRadius: 20, padding: 16, gap: 8 }}>
                   <Text style={styles.cardTitle}>Entre para cadastrar a loja</Text>
                   <Pressable onPress={() => requestLogin("seller", "merchant")}>
                     <Text style={styles.link}>Criar conta da loja</Text>
@@ -1767,6 +1865,12 @@ export default function HomeScreen() {
       </Animated.View>
     </ScreenContainer>
   );
+}
+
+/** While mounted, back (Android button, browser back, Escape) closes the sheet instead of the screen. */
+function CloseOnBack({ onClose }: { onClose: () => void }) {
+  useDismissOnBack(onClose);
+  return null;
 }
 
 function BrandMark({ small = false }: { small?: boolean }) {
@@ -2216,11 +2320,9 @@ function CustomerOrders({
                   styles.statusPill,
                   {
                     backgroundColor:
-                      order.status === "Entregue"
-                        ? "#E5F6EE"
-                        : order.status === "Cancelado"
-                          ? "#F4F1EE"
-                          : "#FFE8EB",
+                      order.status === "Entregue" || order.status === "Cancelado"
+                        ? PEDIU.canvas
+                        : PEDIU.coralSoft,
                   },
                 ]}
               >
@@ -2230,14 +2332,16 @@ function CustomerOrders({
                     {
                       color:
                         order.status === "Entregue"
-                          ? "#0B8A5C"
+                          ? PEDIU.green
                           : order.status === "Cancelado"
-                            ? "#6E635A"
-                            : "#E20D2A",
+                            ? PEDIU.muted
+                            : PEDIU.coral,
                     },
                   ]}
                 >
-                  {order.status}
+                  {order.status === "Pendente" && (order as { pixPending?: boolean }).pixPending
+                    ? "Aguardando PIX"
+                    : orderStatusCopy(order.status).label}
                 </Text>
               </View>
             </View>
@@ -2334,9 +2438,19 @@ function SellerHome({
   onAds,
   onPreview,
   onVoice,
+  onSales,
+  onSetOpen,
+  onResume,
+  openBusy = false,
 }: {
   theme: AppTheme;
-  store?: { name?: string | null };
+  store?: {
+    name?: string | null;
+    isOpen?: number | boolean | null;
+    paused?: boolean | null;
+    pauseMessage?: string | null;
+    approvalStatus?: "pending" | "approved" | "rejected" | null;
+  };
   ownerName?: string | null;
   orders: { status: string }[];
   productCount: number;
@@ -2350,11 +2464,33 @@ function SellerHome({
   onAds: () => void;
   onPreview?: () => void;
   onVoice: () => void;
+  onSales: () => void;
+  onSetOpen: (open: boolean) => void;
+  onResume: () => void;
+  openBusy?: boolean;
 }) {
   const pendingOrders = orders.filter(
     (order) => order.status === "Pendente",
   ).length;
   const firstName = ownerName?.trim().split(/\s+/)[0];
+  const status = store ? sellerStoreStatus({ ...store, isOpen: store.isOpen ?? 0 }) : null;
+  // Closed or paused (and already approved): say it on the panel, with the way back.
+  const closedNotice =
+    store && status?.canToggle && (store.paused || !store.isOpen)
+      ? store.paused
+        ? {
+            title: "Loja pausada",
+            body: `${store.pauseMessage ?? "Fechada no momento"}. Os clientes veem a loja, mas não conseguem pedir.`,
+            action: "Reabrir agora",
+            onPress: onResume,
+          }
+        : {
+            title: "Loja fechada",
+            body: "Os clientes não conseguem pedir. Abra quando estiver pronto para receber pedidos.",
+            action: "Abrir a loja agora",
+            onPress: () => onSetOpen(true),
+          }
+      : null;
   return (
     <>
       <View style={[styles.sellerHeader, { backgroundColor: theme.deep }]}>
@@ -2363,6 +2499,34 @@ function SellerHome({
             PAINEL DA LOJA
           </Text>
           <Text style={styles.sellerTitle}>{store?.name ?? "Sua loja"}</Text>
+          {status ? (
+            <View
+              accessibilityLabel={`Situação da loja: ${status.label}`}
+              style={[
+                styles.storeStatePill,
+                {
+                  backgroundColor:
+                    status.tone === "success" ? theme.success : theme.danger,
+                },
+              ]}
+            >
+              <MaterialIcons
+                name={status.tone === "success" ? "storefront" : "block"}
+                size={14}
+                color={theme.card}
+              />
+              {/* Card color on success/danger reads in light (white) and dark (deep) mode. */}
+              <Text style={[styles.storeStateText, { color: theme.card }]}>
+                {status.tone === "success"
+                  ? "LOJA ABERTA"
+                  : status.label === "Pausada"
+                    ? "LOJA PAUSADA"
+                    : status.label === "Fechada"
+                      ? "LOJA FECHADA"
+                      : status.label.toUpperCase()}
+              </Text>
+            </View>
+          ) : null}
           <Text style={styles.sellerSubtitle}>
             {firstName
               ? `${getHomeContext().greeting}, ${firstName}. Tudo pronto?`
@@ -2371,6 +2535,32 @@ function SellerHome({
         </View>
         <BrandMark />
       </View>
+      {closedNotice ? (
+        <View
+          accessibilityRole="alert"
+          style={[styles.closedCard, { backgroundColor: theme.card, borderColor: theme.danger }]}
+        >
+          <MaterialIcons name="storefront" size={26} color={theme.danger} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={[styles.closedTitle, { color: theme.ink }]}>{closedNotice.title}</Text>
+            <Text style={[styles.closedBody, { color: theme.muted }]}>{closedNotice.body}</Text>
+            <Pressable
+              accessibilityRole="button"
+              disabled={openBusy}
+              onPress={closedNotice.onPress}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                { marginTop: 6, minHeight: 48, height: undefined },
+                (pressed || openBusy) && styles.pressed,
+              ]}
+            >
+              <Text style={styles.primaryButtonText}>
+                {openBusy ? "Abrindo..." : closedNotice.action}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
       <View style={styles.statGrid}>
         <View
           style={[
@@ -2384,21 +2574,26 @@ function SellerHome({
           <Text style={styles.statLabel}>pedidos pendentes</Text>
           <MaterialIcons name="receipt-long" size={22} color={theme.primary} />
         </View>
-        <View
-          style={[
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Vendas registradas: R$ ${salesTotal.toFixed(2).replace(".", ",")}. Abrir a lista de vendas`}
+          onPress={onSales}
+          style={({ pressed }) => [
             styles.statCard,
             { backgroundColor: theme.card, borderColor: theme.line },
+            pressed && styles.cardPressed,
           ]}
         >
+          {/* Web cannot shrink text to fit: let the value wrap there instead of "R$ 0,...". */}
           <Text
-            numberOfLines={1}
+            numberOfLines={Platform.OS === "web" ? 2 : 1}
             adjustsFontSizeToFit
             minimumFontScale={0.6}
             style={[styles.statNumber, { color: theme.ink, width: "100%" }]}
           >{`R$ ${salesTotal.toFixed(2).replace(".", ",")}`}</Text>
-          <Text style={styles.statLabel}>vendas registradas</Text>
+          <Text style={styles.statLabel}>vendas registradas · ver lista</Text>
           <MaterialIcons name="trending-up" size={22} color={COLORS.green} />
-        </View>
+        </Pressable>
       </View>
       <View
         style={[
@@ -2413,7 +2608,7 @@ function SellerHome({
           <Text style={[styles.aiTitle, { color: theme.ink }]}>
             Crie um anúncio que chama atenção
           </Text>
-          <Text style={[styles.aiText, { color: "#3A2A22" }]}>
+          <Text style={[styles.aiText, { color: PEDIU.ink }]}>
             Imagem e texto prontos para você revisar e publicar.
           </Text>
         </View>
@@ -2543,6 +2738,7 @@ function SellerHome({
 function SellerOrders({
   orders,
   onUpdateStatus,
+  onRefuse,
   onCallCourier,
 }: {
   orders: {
@@ -2565,6 +2761,7 @@ function SellerOrders({
     courierStage?: string;
     courierName?: string | null;
     courierArrivedAt?: Date | string | null;
+    cancelReason?: string | null;
   }[];
   onUpdateStatus: (
     orderId: number,
@@ -2575,8 +2772,15 @@ function SellerOrders({
       | "Entregue"
       | "Cancelado",
   ) => void;
+  /** Opens the refusal question; the order is cancelled only after it is answered. */
+  onRefuse: (order: { id: number; customerName?: string | null }) => void;
   onCallCourier: (orderId: number) => void;
 }) {
+  const [view, setView] = useState<"active" | "closed">("active");
+  const closedStatuses = ["Entregue", "Cancelado"];
+  const activeOrders = orders.filter((order) => !closedStatuses.includes(order.status));
+  const closedOrders = orders.filter((order) => closedStatuses.includes(order.status));
+  const shown = view === "active" ? activeOrders : closedOrders;
   const nextStatus: Record<
     string,
     "Aceito" | "Preparando" | "Pronto" | "Entregue" | "Cancelado" | undefined
@@ -2594,19 +2798,59 @@ function SellerOrders({
           <Text style={styles.pageTitle}>Pedidos</Text>
         </View>
         <View style={styles.statusPill}>
-          <Text style={styles.statusPillText}>{orders.length} HOJE</Text>
+          <Text style={styles.statusPillText}>
+            {activeOrders.length} {activeOrders.length === 1 ? "ATIVO" : "ATIVOS"}
+          </Text>
         </View>
       </View>
+      <View accessibilityRole="tablist" style={styles.filterRow}>
+        {(
+          [
+            ["active", `Em andamento (${activeOrders.length})`],
+            ["closed", `Encerrados (${closedOrders.length})`],
+          ] as const
+        ).map(([key, label]) => (
+          <Pressable
+            key={key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: view === key }}
+            onPress={() => setView(key)}
+            style={[
+              styles.filterChip,
+              styles.orderFilterChip,
+              view === key && styles.filterChipActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.filterText,
+                styles.orderFilterText,
+                view === key && styles.filterTextActive,
+              ]}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
 
-      {orders.length === 0 ? (
+      {shown.length === 0 ? (
         <View style={styles.sellerOrderCard}>
-          <Text style={styles.orderStore}>Nenhum pedido recebido</Text>
+          <Text style={styles.orderStore}>
+            {orders.length === 0
+              ? "Nenhum pedido recebido"
+              : view === "active"
+                ? "Nenhum pedido em andamento"
+                : "Nenhum pedido encerrado"}
+          </Text>
           <Text style={styles.muted}>
-            Quando um cliente fizer um pedido, ele aparecerá aqui.
+            {view === "active"
+              ? "Quando um cliente fizer um pedido, ele aparecerá aqui."
+              : "Pedidos entregues e cancelados ficam aqui."}
           </Text>
         </View>
       ) : (
-        orders.map((order) => {
+        shown.map((order) => {
           const delivery = order.fulfillmentMode !== "pickup";
           const next =
             order.status === "Pronto" && !delivery
@@ -2625,7 +2869,11 @@ function SellerOrders({
 
           return (
             <View style={styles.sellerOrderCard} key={order.id}>
-              <Pressable style={styles.orderTop} onPress={() => router.push("/seller/orders")}>
+              <Pressable
+                accessibilityLabel={`Pedido #${order.id} de ${order.customerName?.trim() || "Cliente"}: abrir na cozinha`}
+                style={[styles.orderTop, { minHeight: 48 }]}
+                onPress={() => router.push("/seller/orders")}
+              >
                 <View>
                   <Text style={styles.eyebrow}>
                     {order.status.toUpperCase()} · #{order.id}
@@ -2673,8 +2921,12 @@ function SellerOrders({
                   </Pressable>
                   {order.status === "Pendente" && (
                     <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Recusar o pedido #${order.id}`}
                       style={styles.rejectButton}
-                      onPress={() => onUpdateStatus(order.id, "Cancelado")}
+                      onPress={() =>
+                        onRefuse({ id: order.id, customerName: order.customerName })
+                      }
                     >
                       <Text style={styles.rejectText}>Recusar</Text>
                     </Pressable>
@@ -2707,8 +2959,10 @@ function SellerOrders({
                   line={storeCourierLine("to_customer") ?? "Saiu para entrega"}
                   detail="A entrega é concluída na central do motoboy."
                 />
+              ) : order.status === "Cancelado" ? (
+                <Text style={styles.cancelLine}>{storeCancelLine(order.cancelReason)}</Text>
               ) : (
-                <Text style={styles.muted}>Pedido encerrado.</Text>
+                <Text style={styles.muted}>Pedido entregue.</Text>
               )}
             </View>
           );
@@ -2722,12 +2976,15 @@ function SellerCatalog({
   products,
   loading,
   onAdd,
+  onEdit,
   onToggle,
   onShare,
 }: {
   products: Product[];
   loading: boolean;
   onAdd: () => void;
+  /** Opens the full product editor (name, price, photo, options). */
+  onEdit: (id: number) => void;
   onToggle: (id: number, available: boolean) => void;
   onShare: () => void;
 }) {
@@ -2758,13 +3015,18 @@ function SellerCatalog({
           <Text style={styles.eyebrow}>SUA VITRINE</Text>
           <Text style={styles.pageTitle}>Catálogo</Text>
         </View>
-        <Pressable style={styles.addCircle} onPress={onAdd}>
-          <MaterialIcons name="add" size={24} color={COLORS.white} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Novo produto"
+          style={styles.addCircle}
+          onPress={onAdd}
+        >
+          <MaterialIcons name="add" size={24} color={COLORS.onPrimary} />
         </Pressable>
       </View>
       <Text style={styles.muted}>
-        Produtos persistidos da sua loja. Alterações ficam disponíveis para os
-        clientes.
+        Os produtos da sua loja. Toque num produto para mudar o preço, a foto
+        ou a descrição. O que você muda aqui aparece para os clientes.
       </Text>
       {loading ? (
         <View style={styles.emptyState}>
@@ -2773,8 +3035,24 @@ function SellerCatalog({
       ) : products.length ? (
         products.map((product) => (
           <View style={styles.catalogRow} key={product.id}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Editar ${product.name}, ${product.price}`}
+              accessibilityHint="Abre a edição de preço, foto e descrição"
+              onPress={() => onEdit(product.id)}
+              style={({ pressed }) => [styles.catalogEdit, pressed && styles.cardPressed]}
+            >
             <View style={styles.catalogEmoji}>
-              <Text>{product.emoji}</Text>
+              {product.imageUrl ? (
+                <Image
+                  source={{ uri: product.imageUrl }}
+                  style={{ width: 44, height: 44, borderRadius: 14 }}
+                  resizeMode="cover"
+                  accessibilityLabel={`Foto de ${product.name}`}
+                />
+              ) : (
+                <Text>{product.emoji}</Text>
+              )}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>{product.name}</Text>
@@ -2786,30 +3064,45 @@ function SellerCatalog({
                   {product.description}
                 </Text>
               ) : null}
+              <View style={styles.catalogEditHint}>
+                <MaterialIcons name="edit" size={14} color={PEDIU.coral} />
+                <Text style={{ color: PEDIU.coral, fontSize: 12, fontWeight: "800" }}>
+                  Editar preço e detalhes
+                </Text>
+              </View>
+            </View>
+            </Pressable>
+            <View style={styles.catalogActions}>
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityLabel={`${product.name} disponível`}
+                accessibilityState={{ checked: product.available }}
+                style={styles.catalogAction}
+                onPress={() => onToggle(product.id, !product.available)}
+              >
+                <View
+                  style={[
+                    styles.stockSwitch,
+                    product.available && styles.stockSwitchOn,
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.stockKnob,
+                      product.available && styles.stockKnobOn,
+                    ]}
+                  />
+                </View>
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Arquivar ${product.name}`}
                 onPress={() => confirmArchive(product)}
-                style={{ alignSelf: "flex-start", paddingVertical: 6 }}
+                style={styles.catalogAction}
               >
-                <Text style={{ color: "#E20D2A", fontSize: 12, fontWeight: "800" }}>Arquivar</Text>
+                <Text style={{ color: PEDIU.coral, fontSize: 12, fontWeight: "800" }}>Arquivar</Text>
               </Pressable>
             </View>
-            <Pressable
-              accessibilityLabel={`${product.available ? "Desativar" : "Ativar"} ${product.name}`}
-              style={[
-                styles.stockSwitch,
-                product.available && styles.stockSwitchOn,
-              ]}
-              onPress={() => onToggle(product.id, !product.available)}
-            >
-              <View
-                style={[
-                  styles.stockKnob,
-                  product.available && styles.stockKnobOn,
-                ]}
-              />
-            </Pressable>
           </View>
         ))
       ) : (
@@ -2841,6 +3134,8 @@ function SellerSettings({
   saving,
   onAssistant,
   onRefresh,
+  onSetOpen,
+  pendingOpen,
 }: {
   store?: {
     id: number;
@@ -2862,6 +3157,7 @@ function SellerSettings({
     cardDebitEnabled?: boolean;
     feeMode?: "fixed" | "distance";
     feePerKm?: string;
+    approvalStatus?: "pending" | "approved" | "rejected";
   };
   salesCount: number;
   onSave: (input: {
@@ -2881,6 +3177,10 @@ function SellerSettings({
   saving: boolean;
   onAssistant: () => void;
   onRefresh?: () => void;
+  /** Opens or closes the store right away (saved on the tap). */
+  onSetOpen: (open: boolean) => void;
+  /** The value being saved while the switch's request is on its way. */
+  pendingOpen?: boolean;
 }) {
   const [name, setName] = useState(store?.name ?? "");
   const [phone, setPhone] = useState(maskBrazilPhone(store?.phone ?? ""));
@@ -2911,7 +3211,7 @@ function SellerSettings({
   const [locating, setLocating] = useState(false);
   const [hoursJson, setHoursJson] = useState<string | null>(null);
   const [validationMessage, setValidationMessage] = useState("");
-  const [isOpen, setIsOpen] = useState(Boolean(store?.isOpen));
+  const isOpen = pendingOpen ?? Boolean(store?.isOpen);
   const [feeMode, setFeeMode] = useState<"fixed" | "distance">(store?.feeMode === "distance" ? "distance" : "fixed");
   const [feePerKm, setFeePerKm] = useState(decimalToBrlInput(store?.feePerKm ?? "0"));
   const [cardCredit, setCardCredit] = useState(Boolean(store?.cardCreditEnabled));
@@ -2934,7 +3234,6 @@ function SellerSettings({
         ? { latitude: Number(store.latitude), longitude: Number(store.longitude) }
         : null,
     );
-    setIsOpen(Boolean(store?.isOpen));
     setFeeMode(store?.feeMode === "distance" ? "distance" : "fixed");
     setFeePerKm(decimalToBrlInput(store?.feePerKm ?? "0"));
     setCardCredit(Boolean(store?.cardCreditEnabled));
@@ -2951,7 +3250,6 @@ function SellerSettings({
     store?.deliveryRadiusKm,
     store?.latitude,
     store?.longitude,
-    store?.isOpen,
     store?.feeMode,
     store?.feePerKm,
     store?.cardCreditEnabled,
@@ -2971,8 +3269,9 @@ function SellerSettings({
       setPin(placed.placed.pin);
       setPinKey((value) => value + 1);
       setShowMap(true);
+      if (placed.placed.notice) setValidationMessage(placed.placed.notice);
     } catch {
-      setValidationMessage("Não foi possível consultar o mapa agora.");
+      setValidationMessage(MAP_OFFLINE_MESSAGE);
     } finally {
       setLocating(false);
     }
@@ -3010,6 +3309,11 @@ function SellerSettings({
       );
       return;
     }
+    const hoursProblem = openingHoursProblem(hoursJson);
+    if (hoursProblem) {
+      setValidationMessage(hoursProblem);
+      return;
+    }
     setValidationMessage("");
     onSave({
       name: name.trim(),
@@ -3022,7 +3326,6 @@ function SellerSettings({
       deliveryRadiusKm: normalizedRadius,
       latitude: parsedLatitude,
       longitude: parsedLongitude,
-      isOpen,
       ...(hoursJson ? { openingHours: hoursJson } : {}),
     });
     const perKm = brlInputToDecimal(feePerKm);
@@ -3054,7 +3357,7 @@ function SellerSettings({
           value={name}
           onChangeText={setName}
           placeholder="Ex.: Delícia de Avaí"
-          placeholderTextColor={COLORS.muted}
+          placeholderTextColor={COLORS.placeholder}
           style={styles.input}
           accessibilityLabel="Nome da loja"
         />
@@ -3063,8 +3366,8 @@ function SellerSettings({
         <TextInput
           value={phone}
           onChangeText={(value) => setPhone(maskBrazilPhone(value))}
-          placeholder="(14) 98110-4964"
-          placeholderTextColor={COLORS.muted}
+          placeholder="Ex.: (11) 91234-5678"
+          placeholderTextColor={COLORS.placeholder}
           style={styles.input}
           keyboardType="phone-pad"
           accessibilityLabel="WhatsApp da loja"
@@ -3074,8 +3377,8 @@ function SellerSettings({
         <TextInput
           value={cep}
           onChangeText={setCep}
-          placeholder="17000000"
-          placeholderTextColor={COLORS.muted}
+          placeholder="Ex.: 01310-100"
+          placeholderTextColor={COLORS.placeholder}
           style={styles.input}
           keyboardType="number-pad"
           accessibilityLabel="CEP da loja"
@@ -3084,8 +3387,8 @@ function SellerSettings({
         <TextInput
           value={doorNumber}
           onChangeText={setDoorNumber}
-          placeholder="123"
-          placeholderTextColor={COLORS.muted}
+          placeholder="Ex.: 123"
+          placeholderTextColor={COLORS.placeholder}
           style={styles.input}
           accessibilityLabel="Número da loja"
         />
@@ -3093,8 +3396,8 @@ function SellerSettings({
         <TextInput
           value={cityName}
           onChangeText={setCityName}
-          placeholder="Bauru"
-          placeholderTextColor={COLORS.muted}
+          placeholder="Preenche com o CEP"
+          placeholderTextColor={COLORS.placeholder}
           style={styles.input}
           accessibilityLabel="Cidade da loja"
         />
@@ -3104,7 +3407,7 @@ function SellerSettings({
           value={address}
           onChangeText={setAddress}
           placeholder="Rua, número, bairro e cidade"
-          placeholderTextColor={COLORS.muted}
+          placeholderTextColor={COLORS.placeholder}
           style={[styles.input, { minHeight: 72, height: undefined, textAlignVertical: "top", paddingTop: 12 }]}
           multiline
           accessibilityLabel="Endereço da loja"
@@ -3128,7 +3431,7 @@ function SellerSettings({
           value={pixKey}
           onChangeText={setPixKey}
           placeholder="CPF, celular, e-mail ou chave aleatória"
-          placeholderTextColor={COLORS.muted}
+          placeholderTextColor={COLORS.placeholder}
           style={styles.input}
           accessibilityLabel="Chave PIX da loja"
         />
@@ -3140,14 +3443,21 @@ function SellerSettings({
             value={deliveryFee}
             onChangeText={(value) => setDeliveryFee(maskBrlTyping(value))}
             placeholder="0,00"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.placeholder}
             style={[styles.input, styles.moneyInput]}
             keyboardType="decimal-pad"
             accessibilityLabel="Taxa de entrega em reais"
           />
         </View>
         <View style={{ gap: 8, marginTop: 6 }}>
-          <View style={styles.settingsRow}>
+          {/* The whole row is the switch: a 48dp target instead of the 40×20 thumb. */}
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Delivery"
+            accessibilityState={{ checked: deliveryEnabled }}
+            onPress={() => setDeliveryEnabled((value) => !value)}
+            style={styles.settingsRow}
+          >
             <View style={styles.settingsIcon}>
               <MaterialIcons
                 name="delivery-dining"
@@ -3161,14 +3471,21 @@ function SellerSettings({
                 Só aceita pedidos dentro do raio configurado
               </Text>
             </View>
-            <Switch
-              value={deliveryEnabled}
-              onValueChange={setDeliveryEnabled}
-              trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
-              thumbColor={deliveryEnabled ? COLORS.coral : COLORS.muted}
-            />
-          </View>
-          <View style={styles.settingsRow}>
+            <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+              <Switch
+                value={deliveryEnabled}
+                trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
+                thumbColor={deliveryEnabled ? COLORS.coral : COLORS.muted}
+              />
+            </View>
+          </Pressable>
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Retirada na loja"
+            accessibilityState={{ checked: pickupEnabled }}
+            onPress={() => setPickupEnabled((value) => !value)}
+            style={styles.settingsRow}
+          >
             <View style={styles.settingsIcon}>
               <MaterialIcons name="store" size={20} color={COLORS.ink} />
             </View>
@@ -3176,13 +3493,14 @@ function SellerSettings({
               <Text style={styles.cardTitle}>Retirada na loja</Text>
               <Text style={styles.muted}>Pedido sem taxa e sem entregador</Text>
             </View>
-            <Switch
-              value={pickupEnabled}
-              onValueChange={setPickupEnabled}
-              trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
-              thumbColor={pickupEnabled ? COLORS.coral : COLORS.muted}
-            />
-          </View>
+            <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+              <Switch
+                value={pickupEnabled}
+                trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
+                thumbColor={pickupEnabled ? COLORS.coral : COLORS.muted}
+              />
+            </View>
+          </Pressable>
         </View>
         <Text style={styles.fieldLabel}>RAIO DO DELIVERY</Text>
         <Text style={styles.fieldHelp}>Distância máxima, em quilômetros. Ex.: 10</Text>
@@ -3193,7 +3511,7 @@ function SellerSettings({
               setDeliveryRadiusKm(value.replace(/[^\d,]/g, "").replace(/(,.*),/g, "$1"))
             }
             placeholder="10"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.placeholder}
             style={[styles.input, styles.moneyInput]}
             keyboardType="decimal-pad"
             accessibilityLabel="Raio de entrega em quilômetros"
@@ -3240,8 +3558,12 @@ function SellerSettings({
           </Text>
         ) : null}
         <Pressable
+          accessibilityRole="switch"
+          accessibilityLabel="Loja aberta"
+          accessibilityState={{ checked: isOpen, busy: pendingOpen !== undefined }}
           style={styles.settingsRow}
-          onPress={() => setIsOpen((value) => !value)}
+          disabled={pendingOpen !== undefined}
+          onPress={() => onSetOpen(!isOpen)}
         >
           <View style={styles.settingsIcon}>
             <MaterialIcons
@@ -3252,10 +3574,20 @@ function SellerSettings({
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.cardTitle}>
-              {isOpen ? "Loja aberta" : "Loja fechada"}
+              {pendingOpen !== undefined
+                ? pendingOpen
+                  ? "Abrindo a loja..."
+                  : "Fechando a loja..."
+                : isOpen
+                  ? "Loja aberta"
+                  : "Loja fechada"}
             </Text>
             <Text style={styles.muted}>
-              Define se a loja aparece para quem pede
+              {store?.approvalStatus === "pending"
+                ? "Sua loja está em análise. Ela só aparece para quem pede depois da aprovação."
+                : isOpen
+                  ? "Os clientes podem pedir agora. Toque para fechar: vale na hora."
+                  : "Ninguém consegue pedir agora. Toque para abrir: vale na hora."}
             </Text>
           </View>
           <View style={[styles.stockSwitch, isOpen && styles.stockSwitchOn]}>
@@ -3281,7 +3613,7 @@ function SellerSettings({
                 value={feePerKm}
                 onChangeText={(value) => setFeePerKm(maskBrlTyping(value))}
                 placeholder="2,00"
-                placeholderTextColor={COLORS.muted}
+                placeholderTextColor={COLORS.placeholder}
                 style={[styles.input, styles.moneyInput]}
                 keyboardType="decimal-pad"
                 accessibilityLabel="Valor por quilômetro"
@@ -3333,7 +3665,7 @@ function SellerSettings({
           <Text style={styles.primaryButtonText}>
             {saving ? "Salvando..." : "Salvar configurações"}
           </Text>
-          <MaterialIcons name="check" size={18} color={COLORS.white} />
+          <MaterialIcons name="check" size={18} color={COLORS.onPrimary} />
         </Pressable>
       </View>
       <View style={styles.fieldCard}>
@@ -3448,6 +3780,16 @@ function SellerNav({
   bottomInset: number;
   theme: AppTheme;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const { edge, labelSize } = dockLayout({
+    width,
+    fontScale,
+    labels: ["Início", "Pedidos", "Cardápio", "Anúncios", "Ajustes"],
+    sideSpace: 52,
+    itemPadding: 2,
+    baseSize: 10,
+    charWidth: 0.58,
+  });
   return (
     <View
       style={[
@@ -3457,6 +3799,8 @@ function SellerNav({
           backgroundColor: theme.deep,
           bottom: bottomSafeInset(bottomInset, Platform.OS),
         },
+        // Edge to edge when the side margins would make a tab narrower than 48dp.
+        edge ? { left: 0, right: 0, borderRadius: 0, paddingHorizontal: 0 } : null,
       ]}
     >
       {[
@@ -3471,6 +3815,7 @@ function SellerNav({
             key={key}
             accessibilityRole="button"
             accessibilityLabel={`Abrir ${label}`}
+            accessibilityState={{ selected: active === key }}
             style={[
               styles.navItem,
               active === key && { backgroundColor: theme.primary },
@@ -3488,13 +3833,18 @@ function SellerNav({
             <MaterialIcons
               name={icon as any}
               size={22}
-              color={active === key ? COLORS.white : theme.muted}
+              color={active === key ? theme.onPrimary : theme.onDeep}
             />
-            <Text
-              style={[styles.navLabel, active === key && styles.navLabelActive]}
-            >
-              {label}
-            </Text>
+            {labelSize ? (
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={DOCK_LABEL_MAX_SCALE}
+                // Inactive tabs sit on the deep bar: its own text color (muted read 2.1:1 in light mode).
+                style={[styles.navLabel, { color: theme.onDeep }, active === key && styles.navLabelActive]}
+              >
+                {label}
+              </Text>
+            ) : null}
           </PediuPressable>
         );
         return item;
@@ -3503,7 +3853,7 @@ function SellerNav({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   appShell: {
     flex: 1,
     width: "100%",
@@ -3521,14 +3871,15 @@ const styles = StyleSheet.create({
   floatingBlobOne: {
     width: 170,
     height: 170,
-    backgroundColor: "#FFE2D5",
+    // Theme tints: the fixed light blobs showed through light dark-mode text.
+    backgroundColor: COLORS.coralSoft,
     top: 28,
     right: -92,
   },
   floatingBlobTwo: {
     width: 150,
     height: 150,
-    backgroundColor: "#DFF3E7",
+    backgroundColor: COLORS.peach,
     top: 420,
     left: -90,
   },
@@ -3548,7 +3899,7 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
     minHeight: 44,
     justifyContent: "center",
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 18,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -3630,7 +3981,7 @@ const styles = StyleSheet.create({
   },
   brandMarkSmall: { width: 30, height: 30, borderRadius: 10 },
   brandMarkText: {
-    color: COLORS.white,
+    color: COLORS.onPrimary,
     fontSize: 37,
     fontWeight: "900",
     fontStyle: "italic",
@@ -3673,7 +4024,7 @@ const styles = StyleSheet.create({
   heroBanner: {
     minHeight: 184,
     borderRadius: 28,
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.deep,
     padding: 19,
     overflow: "hidden",
     flexDirection: "row",
@@ -3725,7 +4076,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 7 },
     elevation: 4,
   },
-  heroOrbEmoji: { color: COLORS.white, fontSize: 46, fontWeight: "900" },
+  heroOrbEmoji: { color: COLORS.onPrimary, fontSize: 46, fontWeight: "900" },
   eyebrow: {
     color: COLORS.coral,
     fontSize: 10,
@@ -3747,7 +4098,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { color: COLORS.ink, fontSize: 16, fontWeight: "800" },
+  avatarText: { color: COLORS.deep, fontSize: 16, fontWeight: "800" },
   voiceCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -3776,7 +4127,7 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 30,
     paddingHorizontal: 14,
     height: 58,
@@ -3825,11 +4176,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 10,
     borderRadius: 16,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.line,
   },
-  categoryChipActive: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  categoryChipActive: { backgroundColor: COLORS.deep, borderColor: COLORS.deep },
   categoryIcon: { fontSize: 16 },
   categoryLabel: {
     color: COLORS.muted,
@@ -3872,7 +4223,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 10,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
   },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.green },
   availableText: { color: COLORS.green, fontSize: 9, fontWeight: "800" },
@@ -3957,7 +4308,7 @@ const styles = StyleSheet.create({
     right: 16,
     height: 78,
     overflow: "hidden",
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.deep,
     borderWidth: 1,
     borderColor: "rgba(240,233,227,0.95)",
     borderRadius: 28,
@@ -3972,10 +4323,11 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   navItem: {
+    flex: 1,
+    minWidth: 0,
     alignItems: "center",
     justifyContent: "center",
     gap: 3,
-    minWidth: 52,
     height: 48,
     borderRadius: 20,
   },
@@ -3986,9 +4338,10 @@ const styles = StyleSheet.create({
   assistantNavItem: {
     minWidth: 62,
   },
-  navItemActive: { backgroundColor: COLORS.ink },
+  navItemActive: { backgroundColor: COLORS.deep },
   navLabel: { color: COLORS.muted, fontSize: 10, fontWeight: "800" },
-  navLabelActive: { color: COLORS.white },
+  // On the accent pill: the theme's on-accent color (white on the dark-mode cyan read 1.8:1).
+  navLabelActive: { color: COLORS.onPrimary },
   fabNav: {
     width: 54,
     height: 54,
@@ -4011,7 +4364,8 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheet: {
-    backgroundColor: "rgba(255,255,255,0.98)",
+    // The theme surface: a fixed white sheet left dark-mode titles and labels unreadable.
+    backgroundColor: COLORS.card,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
     padding: 22,
@@ -4076,7 +4430,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   primaryButtonText: {
-    color: COLORS.white,
+    color: COLORS.onPrimary,
     fontSize: 14,
     fontWeight: "800",
     flexShrink: 1,
@@ -4281,7 +4635,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   p3PrimaryButtonText: {
-    color: COLORS.white,
+    color: COLORS.onPrimary,
     fontFamily: "Fredoka",
     fontSize: 16,
     fontWeight: "800",
@@ -4307,7 +4661,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   orderCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 22,
     padding: 16,
     borderWidth: 1,
@@ -4327,13 +4681,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   statusPill: {
-    backgroundColor: "#FFF0D7",
+    backgroundColor: COLORS.peach,
     borderRadius: 10,
     paddingHorizontal: 9,
     paddingVertical: 6,
   },
   statusPillText: {
-    color: COLORS.orange,
+    color: COLORS.ink,
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 0.6,
@@ -4353,7 +4707,7 @@ const styles = StyleSheet.create({
   },
   progressLabelsText: { color: COLORS.muted, fontSize: 9 },
   emptyState: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 24,
     padding: 25,
     alignItems: "center",
@@ -4372,7 +4726,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
@@ -4387,7 +4741,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   profileCard: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.deep,
     borderRadius: 24,
     padding: 20,
     alignItems: "center",
@@ -4408,7 +4762,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     padding: 14,
     borderRadius: 17,
     borderWidth: 1,
@@ -4443,7 +4797,7 @@ const styles = StyleSheet.create({
   },
   outlineButtonText: { color: COLORS.coral, fontSize: 12, fontWeight: "800" },
   sellerHeader: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.deep,
     borderRadius: 24,
     padding: 20,
     flexDirection: "row",
@@ -4466,7 +4820,7 @@ const styles = StyleSheet.create({
   statGrid: { flexDirection: "row", gap: 12 },
   statCard: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
@@ -4474,6 +4828,27 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   statNumber: { color: COLORS.ink, fontSize: 22, fontWeight: "900" },
+  storeStatePill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginTop: 6,
+  },
+  storeStateText: { fontSize: 11, fontWeight: "900", letterSpacing: 0.8 },
+  closedCard: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    borderWidth: 2,
+    borderRadius: 20,
+    padding: 16,
+  },
+  closedTitle: { fontSize: 19, fontWeight: "900" },
+  closedBody: { fontSize: 14, lineHeight: 20 },
   statLabel: { color: COLORS.muted, fontSize: 11, flex: 1 },
   aiSellerCard: {
     flexDirection: "row",
@@ -4494,10 +4869,13 @@ const styles = StyleSheet.create({
   aiTitle: { color: COLORS.white, fontSize: 14, fontWeight: "800" },
   aiText: { color: "#FFE1DA", fontSize: 11, lineHeight: 16, marginTop: 3 },
   smallLightButton: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 9,
+    minHeight: 48,
+    minWidth: 48,
+    alignItems: "center",
+    justifyContent: "center",
   },
   smallLightButtonText: {
     color: COLORS.coral,
@@ -4506,7 +4884,7 @@ const styles = StyleSheet.create({
   },
   shortcutGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   shortcut: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: 18,
@@ -4521,7 +4899,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
   },
   shortcutTitle: { color: COLORS.ink, fontSize: 14, fontWeight: "800" },
-  shortcutSub: { color: "#5F6368", fontSize: 13, fontWeight: "400", fontFamily: "Fredoka" },
+  shortcutSub: { color: PEDIU.muted, fontSize: 13, fontWeight: "400", fontFamily: "Fredoka" },
   tipCard: {
     flexDirection: "row",
     gap: 11,
@@ -4534,18 +4912,18 @@ const styles = StyleSheet.create({
   tipText: { color: COLORS.muted, fontSize: 11, lineHeight: 16, marginTop: 3 },
   filterRow: { flexDirection: "row", gap: 8, marginBottom: 2 },
   filterChip: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.line,
     paddingHorizontal: 10,
     paddingVertical: 9,
     borderRadius: 12,
   },
-  filterChipActive: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  filterChipActive: { backgroundColor: COLORS.coral, borderColor: COLORS.coral },
   filterText: { color: COLORS.muted, fontSize: 10, fontWeight: "700" },
-  filterTextActive: { color: COLORS.white },
+  filterTextActive: { color: COLORS.onPrimary },
   sellerOrderCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 20,
     padding: 15,
     borderWidth: 1,
@@ -4566,24 +4944,27 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 40,
+    paddingHorizontal: 16,
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
   },
-  rejectText: { color: COLORS.muted, fontSize: 12, fontWeight: "800" },
+  rejectText: { color: COLORS.ink, fontSize: 13, fontWeight: "800" },
+  cancelLine: { color: COLORS.ink, fontSize: 13, fontWeight: "700", marginTop: 3 },
+  orderFilterChip: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14 },
+  orderFilterText: { fontSize: 13 },
   primaryButtonSmall: {
     backgroundColor: COLORS.coral,
     borderRadius: 12,
     paddingHorizontal: 14,
-    height: 40,
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
   },
   addCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: COLORS.coral,
     alignItems: "center",
     justifyContent: "center",
@@ -4592,17 +4973,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 11,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     padding: 13,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: COLORS.line,
   },
+  catalogEdit: { flex: 1, flexDirection: "row", alignItems: "center", gap: 11, minHeight: 48 },
+  catalogEditHint: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 6 },
+  catalogActions: { alignItems: "center", gap: 2 },
+  // 48dp around the small switch and the "Arquivar" link.
+  catalogAction: { minWidth: 56, minHeight: 48, alignItems: "center", justifyContent: "center" },
   catalogEmoji: {
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: "#FFF0D7",
+    backgroundColor: COLORS.peach,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -4619,7 +5005,7 @@ const styles = StyleSheet.create({
     width: 19,
     height: 19,
     borderRadius: 10,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
   },
   stockKnobOn: { alignSelf: "flex-end" },
   publishCard: {
@@ -4631,7 +5017,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
   },
   fieldCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 20,
     padding: 17,
     borderWidth: 1,
@@ -4694,7 +5080,7 @@ const styles = StyleSheet.create({
     left: 18,
     right: 18,
     bottom: 88,
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.deep,
     borderRadius: 15,
     padding: 13,
     flexDirection: "row",
@@ -4712,9 +5098,9 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     flexShrink: 1,
   },
-});
+}));
 
-const paymentStyles = StyleSheet.create({
+const paymentStyles = themedStyleSheet(() => ({
   pixButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -4742,7 +5128,7 @@ const paymentStyles = StyleSheet.create({
     fontWeight: "800",
     lineHeight: 16,
   },
-});
+}));
 function VoiceWaveform({
   active,
   processing,
@@ -5037,6 +5423,7 @@ function VoiceAssistantModal({
             ]}
           >
             <TextInput
+              accessibilityLabel="Comando para o assistente"
               value={command}
               onChangeText={setCommand}
               onSubmitEditing={() => onCommand(command)}
@@ -5045,7 +5432,7 @@ function VoiceAssistantModal({
                   ? "Ex.: quero pedir doces"
                   : "Ex.: quem me deve?"
               }
-              placeholderTextColor={theme.muted}
+              placeholderTextColor={PEDIU.placeholder}
               style={[voiceStyles.commandInput, { color: theme.ink }]}
               returnKeyType="done"
             />
@@ -5225,16 +5612,23 @@ function SellerClients({
           <Text style={styles.pageTitle}>Meus clientes</Text>
         </View>
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={showForm ? "Fechar cadastro de cliente" : "Adicionar cliente"}
+          accessibilityState={{ expanded: showForm }}
           style={styles.addCircle}
           onPress={() => setShowForm((value) => !value)}
         >
           <MaterialIcons
             name={showForm ? "close" : "person-add"}
             size={21}
-            color={COLORS.white}
+            color={COLORS.onPrimary}
           />
         </Pressable>
       </View>
+      <Text style={styles.muted}>
+        Aqui ficam os clientes do fiado, que você cadastra. Quem pede pelo app
+        aparece em Pedidos.
+      </Text>
       <View style={clientStyles.summary}>
         <View>
           <Text style={clientStyles.summaryNumber}>
@@ -5256,7 +5650,7 @@ function SellerClients({
             value={name}
             onChangeText={setName}
             placeholder="Nome completo"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.placeholder}
             style={styles.input}
             accessibilityLabel="Nome do cliente"
           />
@@ -5266,7 +5660,7 @@ function SellerClients({
             value={phone}
             onChangeText={(value) => setPhone(maskBrazilPhone(value))}
             placeholder="(14) 99999-9999"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.placeholder}
             style={styles.input}
             keyboardType="phone-pad"
             accessibilityLabel="Telefone do cliente"
@@ -5279,7 +5673,7 @@ function SellerClients({
               value={creditLimit}
               onChangeText={(value) => setCreditLimit(maskBrlTyping(value))}
               placeholder="0,00"
-              placeholderTextColor={COLORS.muted}
+              placeholderTextColor={COLORS.placeholder}
               style={[styles.input, styles.moneyInput]}
               keyboardType="decimal-pad"
               accessibilityLabel="Limite de fiado"
@@ -5290,7 +5684,7 @@ function SellerClients({
             value={notes}
             onChangeText={setNotes}
             placeholder="Opcional"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.placeholder}
             style={styles.input}
             accessibilityLabel="Observações do cliente"
           />
@@ -5302,7 +5696,7 @@ function SellerClients({
             <Text style={styles.primaryButtonText}>
               {creating ? "Salvando..." : "Salvar cliente"}
             </Text>
-            <MaterialIcons name="check" size={18} color={COLORS.white} />
+            <MaterialIcons name="check" size={18} color={COLORS.onPrimary} />
           </Pressable>
         </View>
       ) : null}
@@ -5343,10 +5737,11 @@ function SellerClients({
                 {selected ? (
                   <View style={clientStyles.inlineActions}>
                     <TextInput
+                      accessibilityLabel="Novo limite de fiado"
                       value={selectedLimit}
                       onChangeText={setSelectedLimit}
                       placeholder="Novo limite"
-                      placeholderTextColor={COLORS.muted}
+                      placeholderTextColor={COLORS.placeholder}
                       style={[styles.input, clientStyles.limitInput]}
                       keyboardType="decimal-pad"
                     />
@@ -5379,6 +5774,9 @@ function SellerClients({
                 ) : null}
               </View>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${selected ? "Fechar ajustes de" : "Ajustar limite e bloqueio de"} ${customer.name}`}
+                accessibilityState={{ expanded: selected }}
                 style={clientStyles.action}
                 onPress={() => {
                   setSelectedId(selected ? undefined : customer.id);
@@ -5407,14 +5805,14 @@ function SellerClients({
   );
 }
 
-const voiceStyles = StyleSheet.create({
+const voiceStyles = themedStyleSheet(() => ({
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(18, 38, 44, 0.42)",
     justifyContent: "flex-end",
   },
   sheet: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
     paddingHorizontal: 16,
@@ -5478,7 +5876,7 @@ const voiceStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  orbActive: { backgroundColor: COLORS.ink },
+  orbActive: { backgroundColor: COLORS.deep },
   kicker: {
     color: COLORS.coral,
     fontSize: 10,
@@ -5602,7 +6000,7 @@ const voiceStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  listeningButton: { backgroundColor: COLORS.ink },
+  listeningButton: { backgroundColor: COLORS.deep },
   reply: {
     color: COLORS.ink,
     fontSize: 11,
@@ -5611,19 +6009,20 @@ const voiceStyles = StyleSheet.create({
     padding: 10,
   },
   closeLink: { alignSelf: "center", paddingHorizontal: 12, paddingVertical: 5 },
-});
+}));
 
-const clientStyles = StyleSheet.create({
+const clientStyles = themedStyleSheet(() => ({
   summary: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#FFF0D7",
+    // The theme's tinted box: the fixed cream left the white dark-mode total at 1.08:1.
+    backgroundColor: COLORS.peach,
     borderRadius: 20,
     padding: 18,
   },
   form: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
@@ -5636,7 +6035,7 @@ const clientStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 11,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     borderRadius: 18,
     padding: 12,
     borderWidth: 1,
@@ -5651,9 +6050,9 @@ const clientStyles = StyleSheet.create({
   },
   clientAvatarText: { color: COLORS.ink, fontSize: 15, fontWeight: "900" },
   action: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: 48,
+    height: 48,
+    borderRadius: 14,
     backgroundColor: COLORS.coralSoft,
     alignItems: "center",
     justifyContent: "center",
@@ -5669,11 +6068,12 @@ const clientStyles = StyleSheet.create({
   smallAction: {
     backgroundColor: COLORS.coral,
     borderRadius: 10,
-    paddingHorizontal: 9,
-    paddingVertical: 9,
+    paddingHorizontal: 12,
+    minHeight: 48,
+    justifyContent: "center",
   },
   unblockAction: { backgroundColor: COLORS.green },
-  smallActionText: { color: COLORS.white, fontSize: 10, fontWeight: "900" },
+  smallActionText: { color: COLORS.onPrimary, fontSize: 12, fontWeight: "900" },
   reminder: {
     flexDirection: "row",
     alignItems: "center",
@@ -5688,8 +6088,8 @@ const clientStyles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 9,
   },
-  reminderButtonText: { color: COLORS.white, fontSize: 11, fontWeight: "800" },
-});
+  reminderButtonText: { color: COLORS.onPrimary, fontSize: 11, fontWeight: "800" },
+}));
 
 function SellerOnboardingModal({
   isAuthenticated,
@@ -5752,7 +6152,7 @@ function SellerOnboardingModal({
                 <MaterialIcons
                   name="arrow-forward"
                   size={18}
-                  color={COLORS.white}
+                  color={COLORS.onPrimary}
                 />
               </Pressable>
             </>
@@ -5760,35 +6160,39 @@ function SellerOnboardingModal({
             <>
               <Text style={styles.fieldLabel}>NOME DA LOJA</Text>
               <TextInput
+                accessibilityLabel="Nome da loja"
                 value={name}
                 onChangeText={onChangeName}
                 placeholder="Ex.: Doce Encanto Bakery"
-                placeholderTextColor={COLORS.muted}
+                placeholderTextColor={COLORS.placeholder}
                 style={styles.input}
               />
               <Text style={styles.fieldLabel}>WHATSAPP / TELEFONE</Text>
               <TextInput
+                accessibilityLabel="WhatsApp ou telefone"
                 value={phone}
                 onChangeText={onChangePhone}
                 placeholder="(11) 99999-9999"
-                placeholderTextColor={COLORS.muted}
+                placeholderTextColor={COLORS.placeholder}
                 style={styles.input}
                 keyboardType="phone-pad"
               />
               <Text style={styles.fieldLabel}>ENDEREÇO</Text>
               <TextInput
+                accessibilityLabel="Endereço da loja"
                 value={address}
                 onChangeText={onChangeAddress}
                 placeholder="Rua, número e bairro"
-                placeholderTextColor={COLORS.muted}
+                placeholderTextColor={COLORS.placeholder}
                 style={styles.input}
               />
               <Text style={styles.fieldLabel}>CHAVE PIX</Text>
               <TextInput
+                accessibilityLabel="Chave PIX"
                 value={pixKey}
                 onChangeText={onChangePixKey}
                 placeholder="CPF, telefone ou e-mail"
-                placeholderTextColor={COLORS.muted}
+                placeholderTextColor={COLORS.placeholder}
                 style={styles.input}
               />
               <Pressable
@@ -5802,7 +6206,7 @@ function SellerOnboardingModal({
                 <MaterialIcons
                   name="arrow-forward"
                   size={18}
-                  color={COLORS.white}
+                  color={COLORS.onPrimary}
                 />
               </Pressable>
             </>
@@ -5816,7 +6220,7 @@ function SellerOnboardingModal({
   );
 }
 
-const onboardingStyles = StyleSheet.create({
+const onboardingStyles = themedStyleSheet(() => ({
   loginBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -5826,7 +6230,7 @@ const onboardingStyles = StyleSheet.create({
     padding: 13,
   },
   loginText: { flex: 1, color: COLORS.ink, fontSize: 12, lineHeight: 17 },
-});
+}));
 
 function SaleModal({
   customers,
@@ -5883,7 +6287,7 @@ function SaleModal({
               value={total}
               onChangeText={(value) => onChangeTotal(maskBrlTyping(value))}
               placeholder="0,00"
-              placeholderTextColor={COLORS.muted}
+              placeholderTextColor={COLORS.placeholder}
               style={[styles.input, styles.moneyInput]}
               keyboardType="decimal-pad"
               accessibilityLabel="Valor da venda"
@@ -5942,7 +6346,7 @@ function SaleModal({
                       value={creditLimit}
                       onChangeText={(value) => onChangeCreditLimit(maskBrlTyping(value))}
                       placeholder="0,00"
-                      placeholderTextColor={COLORS.muted}
+                      placeholderTextColor={COLORS.placeholder}
                       style={[styles.input, styles.moneyInput]}
                       keyboardType="decimal-pad"
                       accessibilityLabel="Limite de fiado"
@@ -5957,6 +6361,8 @@ function SaleModal({
             {(["cash", "pix", "fiado"] as const).map((method) => (
               <Pressable
                 key={method}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: paymentMethod === method }}
                 style={[
                   saleStyles.method,
                   paymentMethod === method && saleStyles.methodActive,
@@ -5986,10 +6392,10 @@ function SaleModal({
             <Text style={styles.primaryButtonText}>
               {busy ? "Salvando..." : "Salvar venda"}
             </Text>
-            <MaterialIcons name="check" size={18} color={COLORS.white} />
+            <MaterialIcons name="check" size={18} color={COLORS.onPrimary} />
           </Pressable>
           {errorMessage ? (
-            <Text style={{ color: "#E20D2A", fontSize: 13, fontWeight: "700" }}>
+            <Text style={{ color: PEDIU.coral, fontSize: 13, fontWeight: "700" }}>
               {errorMessage}
             </Text>
           ) : null}
@@ -6002,23 +6408,24 @@ function SaleModal({
   );
 }
 
-const saleStyles = StyleSheet.create({
+const saleStyles = themedStyleSheet(() => ({
   methods: { flexDirection: "row", gap: 7, flexWrap: "wrap", marginBottom: 5 },
   method: {
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: COLORS.white,
+    paddingHorizontal: 14,
+    minHeight: 48,
+    justifyContent: "center",
+    backgroundColor: COLORS.canvas,
   },
   methodActive: {
     borderColor: COLORS.coral,
     backgroundColor: COLORS.coralSoft,
   },
-  methodText: { color: COLORS.muted, fontSize: 12, fontWeight: "700" },
-  methodTextActive: { color: COLORS.coral },
-});
+  methodText: { color: COLORS.ink, fontSize: 14, fontWeight: "700" },
+  methodTextActive: { color: COLORS.coral, fontWeight: "900" },
+}));
 
 function CheckoutModal({
   addresses,
@@ -6094,10 +6501,11 @@ function CheckoutModal({
           ) : null}
           <Text style={styles.fieldLabel}>ENDEREÇO DE ENTREGA</Text>
           <TextInput
+            accessibilityLabel="Endereço de entrega"
             value={address}
             onChangeText={onChangeAddress}
             placeholder="Rua, número, bairro e complemento"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.placeholder}
             style={[styles.input, checkoutStyles.addressInput]}
             multiline
             returnKeyType="done"
@@ -6149,7 +6557,7 @@ function CheckoutModal({
             <Text style={styles.primaryButtonText}>
               {busy ? "Enviando pedido..." : "Confirmar pedido"}
             </Text>
-            <MaterialIcons name="check" size={18} color={COLORS.white} />
+            <MaterialIcons name="check" size={18} color={COLORS.onPrimary} />
           </Pressable>
           <Pressable style={styles.textButton} onPress={onClose}>
             <Text style={styles.textButtonLabel}>Voltar à sacola</Text>
@@ -6160,7 +6568,7 @@ function CheckoutModal({
   );
 }
 
-const checkoutStyles = StyleSheet.create({
+const checkoutStyles = themedStyleSheet(() => ({
   addressInput: { minHeight: 70, textAlignVertical: "top", paddingTop: 12 },
   savedAddresses: { gap: 8, paddingBottom: 4 },
   savedAddress: {
@@ -6169,7 +6577,7 @@ const checkoutStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: 13,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
     padding: 10,
     gap: 3,
   },
@@ -6189,7 +6597,7 @@ const checkoutStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: 13,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.card,
   },
   methodActive: {
     borderColor: COLORS.coral,
@@ -6205,4 +6613,4 @@ const checkoutStyles = StyleSheet.create({
     borderRadius: 10,
     padding: 9,
   },
-});
+}));

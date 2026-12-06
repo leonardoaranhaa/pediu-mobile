@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { router } from "expo-router";
 import { Page, Card, ToggleRow, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";

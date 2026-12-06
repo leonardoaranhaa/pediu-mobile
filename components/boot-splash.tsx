@@ -11,10 +11,11 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 /** Same red and wordmark as the native splash, so the hand-off is invisible. */
-export const BOOT_SPLASH_COLOR = PEDIU_TOKENS.primary;
+export const BOOT_SPLASH_COLOR = THEMED_TOKENS.primary;
 /** The native splash draws the 1024px canvas at 200dp wide (app.config.ts `imageWidth`). */
 const WORDMARK_BOX = 200;
 const EXIT_MS = 600;
@@ -132,7 +133,7 @@ export function BootSplash({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   root: {
     zIndex: 100,
     elevation: 100,
@@ -143,4 +144,4 @@ const styles = StyleSheet.create({
   circle: {
     position: "absolute",
   },
-});
+}));

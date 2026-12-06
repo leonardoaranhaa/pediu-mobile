@@ -1,6 +1,7 @@
 import { DEFAULT_IMAGE_MODEL, DEFAULT_SPEECH_MODEL, DEFAULT_TEXT_MODEL } from "../shared/ai-models";
 import {
   and,
+  asc,
   desc,
   eq,
   gt,
@@ -142,6 +143,7 @@ import {
   resolveStoreAvailability,
 } from "../shared/pilot-ops";
 import { postgresConnectionOptions } from "./postgres-url";
+import { PIX_NOT_PAID_REASON } from "../shared/order-cancel";
 import {
   DEFAULT_DISPATCH_OFFER_TTL_MS,
   answeredOfferOutcome,
@@ -176,6 +178,7 @@ import {
 import { isTrackingCapturedAtAcceptable } from "./domain/tracking";
 import { isUniqueConstraintError } from "./domain/idempotency";
 import { planOptionSync } from "./domain/option-sync";
+import { planCourierProfileEdit, type CourierProfileEdit } from "./domain/courier-profile";
 import {
   COUPON_ALREADY_USED_REASON,
   couponRedemptionRefusal,
@@ -226,6 +229,7 @@ import {
   planTipSettlement,
   resolveTipRecipientUserId,
 } from "./domain/tips";
+import { DEFAULT_NOTIFICATION_PREFERENCES } from "../shared/account-rules";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 let _client: ReturnType<typeof postgres> | null = null;
@@ -399,7 +403,7 @@ export async function getUserProfile(
 
 export async function updateUserProfile(
   userId: number,
-  input: { name?: string; email?: string | null },
+  input: { name?: string; email?: string | null; phone?: string | null },
 ): Promise<User> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
@@ -528,6 +532,20 @@ export async function updateCustomerPaymentPreferences(
   return updated[0];
 }
 
+/** The personal data a data export carries about the person (LGPD access request). */
+export const EXPORTED_PROFILE_COLUMNS = {
+  id: users.id,
+  openId: users.openId,
+  name: users.name,
+  email: users.email,
+  phone: users.phone,
+  role: users.role,
+  themePreference: users.themePreference,
+  createdAt: users.createdAt,
+  updatedAt: users.updatedAt,
+  lastSignedIn: users.lastSignedIn,
+};
+
 export async function exportUserData(userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
@@ -541,16 +559,7 @@ export async function exportUserData(userId: number) {
     paymentPreferences,
   ] = await Promise.all([
     db
-      .select({
-        id: users.id,
-        openId: users.openId,
-        name: users.name,
-        email: users.email,
-        role: users.role,
-        createdAt: users.createdAt,
-        updatedAt: users.updatedAt,
-        lastSignedIn: users.lastSignedIn,
-      })
+      .select(EXPORTED_PROFILE_COLUMNS)
       .from(users)
       .where(eq(users.id, userId))
       .limit(1),
@@ -1393,6 +1402,45 @@ export async function upsertCourierProfile(
     if (!created[0])
       throw new Error("Perfil de entregador não encontrado após criação");
     return created[0];
+  });
+}
+
+/**
+ * The courier edits their own profile after signing up (vehicle, plate, PIX,
+ * area, hours, phone). A vehicle change goes back to the admin's review; see
+ * planCourierProfileEdit for the rules.
+ */
+export async function updateCourierProfileDetails(
+  userId: number,
+  edit: CourierProfileEdit,
+): Promise<CourierProfile> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.transaction(async (tx) => {
+    const current = (
+      await tx
+        .select()
+        .from(courierProfiles)
+        .where(eq(courierProfiles.userId, userId))
+        .limit(1)
+        .for("update")
+    )[0];
+    if (!current)
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: "Envie o cadastro de entregador antes de editar os dados.",
+      });
+    const plan = planCourierProfileEdit(current, edit);
+    if (!plan.ok) throw new TRPCError({ code: "BAD_REQUEST", message: plan.message });
+    await tx
+      .update(courierProfiles)
+      .set({ ...plan.values, updatedAt: new Date() })
+      .where(eq(courierProfiles.id, current.id));
+    const updated = (
+      await tx.select().from(courierProfiles).where(eq(courierProfiles.id, current.id)).limit(1)
+    )[0];
+    if (!updated) throw new Error("Perfil de entregador não encontrado após atualização");
+    return updated;
   });
 }
 
@@ -2886,6 +2934,22 @@ export async function getOrderItems(orderId: number) {
   return db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
 }
 
+/**
+ * The orders a store sees. A PIX order reaches the store only once a PIX for it
+ * is paid: one still waiting, or one that expired or failed without payment,
+ * never existed for the store (same rule as orderVisibleToStore).
+ */
+export function storeVisibleOrdersWhere(storeId: number): SQL | undefined {
+  const pixFor = (paid: boolean) =>
+    sql`select 1 from ${payments} where ${payments.orderId} = ${orders.id} and ${payments.method} = 'pix'${
+      paid ? sql` and ${payments.status} = 'paid'` : sql``
+    }`;
+  return and(
+    eq(orders.storeId, storeId),
+    or(sql`not exists (${pixFor(false)})`, sql`exists (${pixFor(true)})`),
+  );
+}
+
 export async function listOrdersForStore(
   storeId: number,
   limit = 50,
@@ -2896,23 +2960,7 @@ export async function listOrdersForStore(
   return db
     .select()
     .from(orders)
-    .where(
-      and(
-        eq(orders.storeId, storeId),
-        notExists(
-          db
-            .select({ id: payments.id })
-            .from(payments)
-            .where(
-              and(
-                eq(payments.orderId, orders.id),
-                eq(payments.method, "pix"),
-                eq(payments.status, "pending"),
-              ),
-            ),
-        ),
-      ),
-    )
+    .where(storeVisibleOrdersWhere(storeId))
     .orderBy(desc(orders.updatedAt), desc(orders.id))
     .limit(Math.min(limit, 100))
     .offset(Math.max(offset, 0));
@@ -3153,6 +3201,8 @@ export async function listOrdersForCustomer(
       fulfillmentMode: orders.fulfillmentMode,
       createdAt: orders.createdAt,
       updatedAt: orders.updatedAt,
+      // "Pendente" alone does not say the store is waiting for the PIX.
+      pixPending: sql<boolean>`exists (select 1 from ${payments} where ${payments.orderId} = ${orders.id} and ${payments.method} = 'pix' and ${payments.status} = 'pending')`,
     })
     .from(orders)
     .innerJoin(stores, eq(stores.id, orders.storeId))
@@ -3166,13 +3216,19 @@ export async function transitionOrderStatus(
   orderId: number,
   status: Order["status"],
   expectedStatus: Order["status"],
+  /** Saved with a cancellation: the sentence the customer reads (see shared/order-cancel). */
+  cancelReason?: string,
 ): Promise<{ changed: boolean; status: Order["status"] }> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   return db.transaction(async (tx) => {
     const result = await tx
       .update(orders)
-      .set({ status, updatedAt: new Date() })
+      .set({
+        status,
+        updatedAt: new Date(),
+        ...(status === "Cancelado" && cancelReason ? { cancelReason: cancelReason.slice(0, 255) } : {}),
+      })
       .where(
         sql`${orders.id} = ${orderId} AND ${orders.status} = ${expectedStatus}`,
       );
@@ -3223,31 +3279,39 @@ export async function expireStaleInventoryReservations(
       .where(eq(orders.status, "Pendente"))
       .orderBy(orders.createdAt, orders.id)
       .limit(limit);
-    const staleOrders = pendingRows.filter((row) => {
-      const decision = classifyPendingOrder({
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-        paymentMethod: row.paymentMethod,
-        paymentStatus: row.paymentStatus,
-        now,
-        acceptTtlMs: ttlMs,
-        pixTtlMs: PIX_TTL_MS,
-      });
-      return decision !== "keep";
-    });
+    const staleOrders = pendingRows
+      .map((row) => ({
+        ...row,
+        decision: classifyPendingOrder({
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+          paymentMethod: row.paymentMethod,
+          paymentStatus: row.paymentStatus,
+          now,
+          acceptTtlMs: ttlMs,
+          pixTtlMs: PIX_TTL_MS,
+        }),
+      }))
+      .filter((row) => row.decision !== "keep");
     const expiredOrderIds: number[] = [];
     const notices: Array<{
       orderId: number;
       customerId: number;
-      ownerId: number;
+      /** Null when the store never saw the order (a PIX that was not paid). */
+      ownerId: number | null;
+      reason: string;
     }> = [];
 
     for (const staleOrder of staleOrders) {
+      const reason =
+        staleOrder.decision === "pix_expired"
+          ? PIX_NOT_PAID_REASON
+          : STORE_NEVER_ACCEPTED_REASON;
       const result = await tx
         .update(orders)
         .set({
           status: "Cancelado",
-          cancelReason: STORE_NEVER_ACCEPTED_REASON,
+          cancelReason: reason,
           updatedAt: now,
         })
         .where(
@@ -3282,7 +3346,8 @@ export async function expireStaleInventoryReservations(
         notices.push({
           orderId: staleOrder.id,
           customerId: staleOrder.customerId,
-          ownerId: owner.ownerId,
+          ownerId: staleOrder.decision === "pix_expired" ? null : owner.ownerId,
+          reason,
         });
       }
     }
@@ -3296,9 +3361,10 @@ export async function expireStaleInventoryReservations(
       await sendPushToUser(
         notice.customerId,
         "Pedido cancelado",
-        STORE_NEVER_ACCEPTED_REASON,
+        notice.reason,
         { type: "order", orderId: notice.orderId },
       );
+      if (notice.ownerId === null) continue;
       await sendPushToUser(
         notice.ownerId,
         "Pedido cancelado",
@@ -4799,6 +4865,7 @@ export async function listPendingDeliveryOffers(courierUserId: number) {
       expiresAt: deliveryOffers.expiresAt,
       createdAt: deliveryOffers.createdAt,
       storeName: stores.name,
+      storeAddress: stores.address,
       storeKind: stores.kind,
       storeLatitude: stores.latitude,
       storeLongitude: stores.longitude,
@@ -4824,7 +4891,8 @@ export async function listPendingDeliveryOffers(courierUserId: number) {
         eq(deliveryOffers.status, "pending"),
       ),
     )
-    .orderBy(desc(deliveryOffers.createdAt))
+    // The offer that expires first comes first (the app sorts the same way).
+    .orderBy(asc(deliveryOffers.expiresAt), asc(deliveryOffers.id))
     .limit(50);
 }
 
@@ -6502,9 +6570,10 @@ export async function getNotificationPreferences(
     .where(eq(notificationPreferences.userId, userId))
     .limit(1);
   if (current[0]) return current[0];
+  // First read: promotions start off (opt-in). Rows already saved keep their values.
   await db
     .insert(notificationPreferences)
-    .values({ userId })
+    .values({ userId, ...DEFAULT_NOTIFICATION_PREFERENCES })
     .onConflictDoNothing({ target: notificationPreferences.userId });
   const created = await db
     .select()

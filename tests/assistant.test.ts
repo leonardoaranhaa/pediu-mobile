@@ -10,17 +10,20 @@ import { openAiToolStep } from "../server/_core/openai";
 import { isTrpcMutationAllowed } from "../server/_core/security";
 import * as db from "../server/db";
 import {
+  asksCourierEarnings,
   cancelAssistantTurn,
   confirmAssistantTurn,
   runAssistantChat,
 } from "../server/assistant";
 import { performAssistantTool } from "../server/assistant-actions";
 import { assistantTextForUser } from "../shared/assistant";
+import { COURIER_PAY_RULE, COURIER_PAY_WHERE, asksCourierPayRule } from "../shared/courier-pay";
 import { resetAssistantConfirmationsForTests, saveAssistantConfirmation } from "../server/assistant-confirmations";
 import { toolsForAudience } from "../server/assistant-tools";
 
 const customer = { id: 7, role: "user", email: "cliente@example.com", name: "Cliente" };
 const merchant = { id: 8, role: "merchant", email: "loja@example.com", name: "Loja" };
+const courier = { id: 9, role: "courier", email: "moto@example.com", name: "Motoboy" };
 
 describe("assistant tools by role", () => {
   afterEach(() => {
@@ -510,3 +513,47 @@ describe("guest assistant chat from the native app", () => {
   });
 });
 
+
+describe("courier earnings in the assistant", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("recognizes an earnings question", () => {
+    expect(asksCourierEarnings("Quanto ganhei hoje?")).toBe(true);
+    expect(asksCourierEarnings("meus ganhos da semana")).toBe(true);
+    expect(asksCourierEarnings("Entregas para mim")).toBe(false);
+    expect(asksCourierEarnings("Ficar disponível")).toBe(false);
+  });
+
+  it("answers with today's earnings and points to Ganhos, even without the AI model", async () => {
+    // Found by QA: "Quanto ganhei hoje?" got "indisponível" while Ganhos had the value.
+    vi.spyOn(db, "listAccountRoles").mockResolvedValue(["courier"]);
+    vi.spyOn(db, "listCourierEarnings").mockResolvedValue([
+      { id: 1, orderId: 11, amount: "8.00", createdAt: new Date() },
+      { id: 2, orderId: 12, amount: "7.00", createdAt: new Date() },
+    ] as never);
+    const turn = await runAssistantChat({
+      user: courier,
+      messages: [{ role: "user", content: "Quanto ganhei hoje?" }],
+      cart: [],
+    });
+    expect(turn.reply).toMatch(/Hoje você ganhou R\$\s?15,00/);
+    expect(turn.reply).toMatch(/aba Ganhos/);
+    expect(turn.cards.map((card) => card.title)).toEqual(["Pedido 11", "Pedido 12"]);
+  });
+  it("explains how a delivery is paid, even without the AI model", async () => {
+    // Found by QA (R2-49): "Quanto eu ganho por corrida? O Pediu cobra taxa?" got only today's total.
+    expect(asksCourierPayRule("Quanto eu ganho por corrida? O Pediu cobra taxa?")).toBe(true);
+    expect(asksCourierPayRule("Tem comissão?")).toBe(true);
+    expect(asksCourierPayRule("Onde fica a loja?")).toBe(false);
+    vi.spyOn(db, "listAccountRoles").mockResolvedValue(["courier"]);
+    vi.spyOn(db, "listCourierEarnings").mockResolvedValue([] as never);
+    const turn = await runAssistantChat({
+      user: courier,
+      messages: [{ role: "user", content: "Quanto eu ganho por corrida? O Pediu cobra taxa?" }],
+      cart: [],
+    });
+    expect(turn.reply).toContain(COURIER_PAY_RULE);
+    expect(turn.reply).toContain(COURIER_PAY_WHERE);
+    expect(turn.reply).toMatch(/aba Ganhos/);
+  });
+});

@@ -1,0 +1,78 @@
+import { MaterialIcons } from "@expo/vector-icons";
+import { router, usePathname } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppPreferences } from "@/lib/app-preferences";
+import { subscribeCartAdded } from "@/lib/cart-feedback";
+
+const VISIBLE_MS = 4500;
+
+/** Short confirmation after adding to the bag, with a shortcut to it. */
+export function CartAddedToast() {
+  const { theme } = useAppPreferences();
+  const insets = useSafeAreaInsets();
+  const pathname = usePathname();
+  const [message, setMessage] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const unsubscribe = subscribeCartAdded((next) => {
+      setMessage(next);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setMessage(null), VISIBLE_MS);
+    });
+    return () => {
+      unsubscribe();
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+
+  // The bag itself already says what is in it.
+  if (!message || pathname === "/cart" || pathname === "/checkout") return null;
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={{ position: "absolute", left: 0, right: 0, top: insets.top + 8, alignItems: "center", zIndex: 50 }}
+    >
+      <View
+        accessibilityLiveRegion="polite"
+        style={{
+          marginHorizontal: 16,
+          maxWidth: 520,
+          alignSelf: "stretch",
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          paddingVertical: 10,
+          paddingLeft: 14,
+          paddingRight: 8,
+          borderRadius: 16,
+          // Inverted bar: dark on a light screen, light on a dark one.
+          backgroundColor: theme.ink,
+          shadowColor: "#000",
+          shadowOpacity: 0.2,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 6,
+        }}
+      >
+        <MaterialIcons name="check-circle" size={20} color={theme.canvas} />
+        <Text style={{ flex: 1, color: theme.canvas, fontWeight: "800", fontSize: 14 }}>{message}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Ver sacola"
+          onPress={() => {
+            setMessage(null);
+            router.push("/cart");
+          }}
+          style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 12, borderRadius: 12, backgroundColor: theme.primary }}
+        >
+          <Text style={{ color: theme.onPrimary, fontWeight: "900", fontSize: 14 }}>Ver sacola</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}

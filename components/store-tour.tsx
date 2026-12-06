@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { trpc } from "@/lib/trpc";
 
 const STEPS = [
@@ -64,14 +65,14 @@ export function StoreTour({
       <Text style={{ color: "#FFF8F2", fontSize: 18, fontWeight: "900" }}>{current.title}</Text>
       <Text style={{ color: "#F3E6D8", fontSize: 14 }}>
         {step === 1 && productCount > 0
-          ? "Seus produtos já estão no cardápio. Preço e estoque ficam na aba Cardápio."
+          ? "Seus produtos já estão no cardápio. Preço, foto e disponibilidade ficam na aba Cardápio."
           : current.body}
       </Text>
       <View style={{ flexDirection: "row", gap: 16, marginTop: 4 }}>
-        <Pressable onPress={finish}>
+        <Pressable onPress={finish} accessibilityLabel="Pular apresentação" style={TOUR_BUTTON}>
           <Text style={{ color: "#F3E6D8", fontWeight: "700" }}>Pular</Text>
         </Pressable>
-        <Pressable onPress={() => (step === STEPS.length - 1 ? finish() : setStep(step + 1))}>
+        <Pressable onPress={() => (step === STEPS.length - 1 ? finish() : setStep(step + 1))} style={TOUR_BUTTON}>
           <Text style={{ color: "#F6C445", fontWeight: "800" }}>
             {step === STEPS.length - 1 ? "Concluir" : "Próximo"}
           </Text>
@@ -80,3 +81,6 @@ export function StoreTour({
     </View>
   );
 }
+
+// 48dp targets; the negative margin keeps the card as compact as before.
+const TOUR_BUTTON = { minWidth: 48, minHeight: 48, marginVertical: -12, justifyContent: "center" as const };

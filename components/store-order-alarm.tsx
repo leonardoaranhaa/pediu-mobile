@@ -5,6 +5,13 @@ import * as Haptics from "expo-haptics";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 
+function canPlaySound() {
+  if (Platform.OS !== "web" || typeof navigator === "undefined") return true;
+  const activation = (navigator as { userActivation?: { hasBeenActive?: boolean } }).userActivation;
+  // Browsers without this API: try anyway, as before.
+  return activation?.hasBeenActive !== false;
+}
+
 export function StoreOrderAlarm() {
   const { user } = useAuth();
   const isMerchant = user?.role === "merchant" || Boolean(user?.roles?.includes("merchant"));
@@ -27,8 +34,12 @@ export function StoreOrderAlarm() {
     }
     const ring = () => {
       try {
-        player.seekTo(0);
-        player.play();
+        // On the web the browser blocks sound until the first tap on the page, and
+        // expo-audio leaves that refusal unhandled ("play() failed"): only vibrate then.
+        if (canPlaySound()) {
+          player.seekTo(0);
+          player.play();
+        }
       } catch {
         // The alert still vibrates when the sound cannot start.
       }

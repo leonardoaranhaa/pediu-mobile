@@ -9,7 +9,7 @@ import { getDb, getUserByOpenId, grantAccountRole } from "./db";
 import { isUniqueConstraintError } from "./domain/idempotency";
 import { revokeAuthSessionsForUser } from "./auth-sessions";
 import { SESSION_TTL_MS } from "../shared/const";
-import { LEGAL_CONSENT_KINDS } from "../shared/legal";
+import { LEGAL_CONSENT_KINDS, LEGAL_CONTACT_EMAIL } from "../shared/legal";
 
 const BCRYPT_ROUNDS = 12;
 const RESET_TTL_MS = 30 * 60 * 1000;
@@ -20,16 +20,22 @@ export const SIGNUP_ERROR =
 export const RESET_ERROR =
   "Não foi possível trocar a senha. Confira o código e tente de novo.";
 export const PASSWORD_ERROR = "A senha atual não confere.";
+export const SAME_PASSWORD_ERROR = "A nova senha precisa ser diferente da atual.";
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-export function normalizePhone(phone: string | undefined): string | null {
+export const PHONE_ERROR =
+  "Telefone inválido. Use o DDD e o número, por exemplo (11) 98765-4321.";
+
+/** Optional phone: empty becomes null; otherwise DDD + number (10 or 11 digits, +55 allowed). */
+export function normalizePhone(phone: string | null | undefined): string | null {
   const value = phone?.trim() ?? "";
   if (!value) return null;
-  if (!/^[0-9+()\-.\s]{8,32}$/.test(value)) {
-    throw new Error("Telefone inválido.");
+  const digits = value.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+  if (!/^[0-9+()\-.\s]{8,32}$/.test(value) || digits.length < 10 || digits.length > 11) {
+    throw new Error(PHONE_ERROR);
   }
   return value;
 }
@@ -196,6 +202,7 @@ export async function changeAccountPassword(input: {
   const passwordHash = user?.passwordHash ?? (await dummyPasswordHash());
   const matches = await verifyPassword(input.currentPassword, passwordHash);
   if (!user?.passwordHash || !matches) throw new Error(PASSWORD_ERROR);
+  if (input.nextPassword === input.currentPassword) throw new Error(SAME_PASSWORD_ERROR);
   await db
     .update(users)
     .set({ passwordHash: await hashPassword(input.nextPassword) })
@@ -209,10 +216,10 @@ function hashResetCode(code: string) {
 }
 
 export const RESET_SUPPORT_MESSAGE =
-  "O Pediu não envia e-mail sozinho. Fale com o suporte do Pediu para receber um código de 8 números. Ele vale 30 minutos.";
+  `O envio do código por e-mail ainda não está ligado. Escreva para ${LEGAL_CONTACT_EMAIL} a partir do e-mail da conta: o suporte do Pediu responde com um código de 8 números, que vale 30 minutos.`;
 
 export const RESET_EMAIL_MESSAGE =
-  "Se essa conta existir, tentamos enviar um código de 8 números para o e-mail. Ele vale 30 minutos. Se não chegar, fale com o suporte do Pediu.";
+  `Se essa conta existir, tentamos enviar um código de 8 números para o e-mail. Ele vale 30 minutos. Se não chegar, escreva para ${LEGAL_CONTACT_EMAIL}.`;
 
 async function voidUnusedPasswordResets(userId: number) {
   const db = await getDb();

@@ -1,5 +1,6 @@
 import { router } from "expo-router";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Page, Card, PEDIU, s } from "@/components/pediu-page";
 import { replayHomeTour } from "@/components/home-tour";

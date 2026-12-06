@@ -4,7 +4,7 @@ import { Text, View } from "react-native";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
-import { s } from "@/components/pediu-page";
+import { s, PEDIU } from "@/components/pediu-page";
 import { SellerDock } from "@/components/seller-dock";
 import {
   OpsBadge,
@@ -136,7 +136,7 @@ export default function SellerDeliveryPage() {
           <OpsCard
             style={
               selectedOrder.isFlash
-                ? { borderColor: "#E20D2A", borderWidth: 1.5 }
+                ? { borderColor: PEDIU.coral, borderWidth: 1.5 }
                 : undefined
             }
           >
@@ -150,7 +150,7 @@ export default function SellerDeliveryPage() {
             >
               <Text
                 style={{
-                  color: "#111111",
+                  color: PEDIU.ink,
                   fontFamily: "Fredoka",
                   fontSize: 23,
                   fontWeight: "900",
@@ -202,17 +202,17 @@ export default function SellerDeliveryPage() {
               </Text>
             ) : null}
             {offer.error ? (
-              <Text style={{ color: "#E20D2A", fontFamily: "Nunito" }}>
+              <Text style={{ color: PEDIU.coral, fontFamily: "Nunito" }}>
                 {offer.error.message}
               </Text>
             ) : null}
             {broadcast.error ? (
-              <Text style={{ color: "#E20D2A", fontFamily: "Nunito" }}>
+              <Text style={{ color: PEDIU.coral, fontFamily: "Nunito" }}>
                 {broadcast.error.message}
               </Text>
             ) : null}
             {offer.data?.status === "pending" || (broadcast.data?.courierUserIds.length ?? 0) > 0 ? (
-              <Text style={{ color: "#0E7A45", fontFamily: "Nunito" }}>
+              <Text style={{ color: PEDIU.green, fontFamily: "Nunito" }}>
                 Oferta enviada. Os motoboys perto da loja veem a corrida na central.
               </Text>
             ) : null}
