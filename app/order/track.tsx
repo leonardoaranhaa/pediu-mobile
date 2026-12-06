@@ -2,19 +2,26 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect } from "react";
 import { AppState, Image, Linking, Text, View } from "react-native";
+import { onlineManager } from "@tanstack/react-query";
 import { Pressable } from "@/components/pressable";
 import { Page, Card, OutlineButton, PrimaryButton, PEDIU, s } from "@/components/pediu-page";
+import { OrdersOfflineNotice, useOrdersOffline } from "@/components/orders-offline-notice";
 import { useAppPreferences } from "@/lib/app-preferences";
-import { confirmAction } from "@/lib/confirm";
+import { confirmAction, showMessage } from "@/lib/confirm";
 import {
-  CANCEL_ORDER_CONFIRMATION,
+  brl,
+  CANCEL_ORDER_OFFLINE,
+  cancelOrderConfirmation,
   customerCourierLine,
+  customerOrderStatusLabel,
+  orderDiscountLine,
   orderStatusCopy,
   paymentStatusLabel,
   trackRefreshMs,
 } from "@/lib/order-copy";
 import { trpc } from "@/lib/trpc";
 import { friendlyUserMessage } from "@/lib/user-message";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 const states = [
   "Pendente",
@@ -33,7 +40,6 @@ export default function TrackOrderPage() {
   }>();
   const { theme } = useAppPreferences();
   const orderId = Number(params.orderId);
-  const paymentId = Number(params.paymentId);
   const pixUrl = typeof params.pixUrl === "string" ? params.pixUrl : "";
   const query = trpc.pediu.orders.get.useQuery(
     { orderId },
@@ -57,9 +63,15 @@ export default function TrackOrderPage() {
     });
     return () => subscription.remove();
   }, [refetchOrder]);
+  // Offline the cancel fails at once instead of running later by itself (QA R2-84).
   const cancelOrder = trpc.pediu.orders.status.useMutation({
+    networkMode: "always",
     onSuccess: () => void query.refetch(),
   });
+  // Shows that the status may be old while the connection is gone (QA R2-85).
+  const offline = useOrdersOffline(query);
+  // From the confirmation screen, or the order's own payment (from the list).
+  const paymentId = Number(params.paymentId) || Number(query.data?.paymentId) || 0;
   const paymentQuery = trpc.pediu.payments.get.useQuery(
     { paymentId },
     {
@@ -93,7 +105,8 @@ export default function TrackOrderPage() {
     );
   }
 
-  if (query.isError || !query.data) {
+  // A failed refresh keeps the last status on screen (with the offline notice).
+  if (!query.data) {
     return (
       <Page title="Acompanhar pedido" eyebrow={`PEDIDO #${orderId}`}>
         <Card>
@@ -112,16 +125,53 @@ export default function TrackOrderPage() {
       : states.indexOf(query.data.status as (typeof states)[number]);
   const paymentLink = paymentQuery.data?.pixTicketUrl || pixUrl;
   const currentCopy = orderStatusCopy(query.data.status);
+  // A PIX order waits for the payment: "Aguardando PIX", not "Pedido recebido" (QA R2-56).
+  const pixPending =
+    query.data.status === "Pendente" &&
+    ((paymentQuery.data?.method === "pix" && paymentQuery.data.status === "pending") ||
+      (query.data.paymentMethod === "pix" && query.data.paymentStatus === "pending"));
+  const order = query.data;
+  const itemsSubtotal = (order.lines ?? []).reduce(
+    (sum, line) => sum + Number(line.unitPrice ?? 0) * line.quantity,
+    0,
+  );
+  const discountLine = orderDiscountLine(order);
+  const cancel = () => {
+    if (!onlineManager.isOnline()) {
+      showMessage({ title: "Sem conexão", message: CANCEL_ORDER_OFFLINE });
+      return;
+    }
+    void confirmAction(
+      cancelOrderConfirmation({ id: order.id, storeName: order.storeName }),
+    ).then((confirmed) => {
+      if (confirmed) cancelOrder.mutate({ orderId: order.id, status: "Cancelado" });
+    });
+  };
   // The order stays "Pronto" until pickup; this says where the courier is meanwhile.
   const courierLine =
     query.data.status === "Pronto" ? customerCourierLine(query.data.courierStage) : null;
   return (
     <Page title="Acompanhar pedido" eyebrow={`PEDIDO #${query.data.id}`}>
+      <OrdersOfflineNotice
+        query={query}
+        message="O status abaixo pode estar desatualizado. Ele se atualiza sozinho quando a conexão voltar."
+      />
       <Card>
-        <Text style={{ color: PEDIU.muted, fontWeight: "800", letterSpacing: 0.6 }}>AGORA</Text>
-        <Text style={{ fontSize: 32, fontWeight: "900", color: PEDIU.ink, marginTop: 4 }}>
-          {query.data.status === "Cancelado" ? "Pedido cancelado" : currentCopy.label}
+        <Text style={{ color: PEDIU.muted, fontWeight: "800", letterSpacing: 0.6 }}>
+          {offline ? "ÚLTIMA ATUALIZAÇÃO" : "AGORA"}
         </Text>
+        <Text style={{ fontSize: 32, fontWeight: "900", color: PEDIU.ink, marginTop: 4 }}>
+          {query.data.status === "Cancelado"
+            ? "Pedido cancelado"
+            : customerOrderStatusLabel(query.data.status, pixPending)}
+        </Text>
+        {pixPending ? (
+          <Text style={s.muted}>
+            A loja só recebe o pedido depois que o PIX for aprovado.
+          </Text>
+        ) : (
+          <Text style={s.muted}>{currentCopy.detail}</Text>
+        )}
         {courierLine ? (
           <View
             accessibilityLiveRegion="polite"
@@ -156,7 +206,9 @@ export default function TrackOrderPage() {
                 />
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontWeight: current ? "800" : "600", color: done ? PEDIU.ink : PEDIU.muted }}>
-                      {orderStatusCopy(step).label}
+                      {step === "Pendente"
+                        ? customerOrderStatusLabel(step, pixPending)
+                        : orderStatusCopy(step).label}
                     </Text>
                     {done && step === "Pendente" && query.data.createdAt ? (
                       <Text style={{ color: PEDIU.muted, fontSize: 12 }}>
@@ -203,18 +255,51 @@ export default function TrackOrderPage() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={s.sectionTitle}>Pedido #{query.data.id}</Text>
+            {order.storeName ? <Text style={s.muted}>{order.storeName}</Text> : null}
           </View>
         </View>
-        <Text style={[s.muted, { marginTop: 2 }]}>
-          Total: R$ {Number(query.data.total).toFixed(2).replace(".", ",")}
-        </Text>
         {query.data.lines?.map((line) => (
           <Text key={`${line.productId}-${line.note ?? ""}`} style={s.muted}>
             {line.quantity}× {line.name}
             {line.note ? ` · ${line.note}` : ""}
-            {line.unitPrice != null ? ` · R$ ${Number(line.unitPrice).toFixed(2).replace(".", ",")}` : ""}
+            {line.unitPrice != null ? ` · ${brl(line.unitPrice)}` : ""}
           </Text>
         ))}
+        {/* What was charged, line by line, coupon included (QA R2-65). */}
+        <View style={trackRows.box}>
+          {itemsSubtotal > 0 ? (
+            <View style={trackRows.row}>
+              <Text style={[s.muted, trackRows.label]}>Itens</Text>
+              <Text style={trackRows.value}>{brl(itemsSubtotal)}</Text>
+            </View>
+          ) : null}
+          {order.fulfillmentMode !== "pickup" && order.deliveryFeeSnapshot != null ? (
+            <View style={trackRows.row}>
+              <Text style={[s.muted, trackRows.label]}>Entrega</Text>
+              <Text style={trackRows.value}>{brl(order.deliveryFeeSnapshot)}</Text>
+            </View>
+          ) : null}
+          {Number(order.tipAmount ?? 0) > 0 ? (
+            <View style={trackRows.row}>
+              <Text style={[s.muted, trackRows.label]}>Gorjeta</Text>
+              <Text style={trackRows.value}>{brl(order.tipAmount)}</Text>
+            </View>
+          ) : null}
+          {discountLine ? (
+            <View style={trackRows.row}>
+              <Text style={[s.muted, trackRows.label]}>{discountLine.split(": ")[0]}</Text>
+              <Text style={[trackRows.value, { color: PEDIU.green }]}>
+                − {brl(order.discount)}
+              </Text>
+            </View>
+          ) : null}
+          <View style={trackRows.row}>
+            <Text style={[trackRows.label, { color: PEDIU.ink, fontWeight: "900" }]}>Total</Text>
+            <Text style={[trackRows.value, { color: PEDIU.ink, fontWeight: "900" }]}>
+              {brl(order.total)}
+            </Text>
+          </View>
+        </View>
         {query.data.paymentLabel ? (
           <Text style={s.muted}>Pagamento: {query.data.paymentLabel}</Text>
         ) : null}
@@ -269,7 +354,7 @@ export default function TrackOrderPage() {
                 style={{
                   marginTop: 5,
                   backgroundColor: PEDIU.coral,
-                  minHeight: 44,
+                  minHeight: 48,
                   borderRadius: 13,
                   alignItems: "center",
                   justifyContent: "center",
@@ -304,12 +389,7 @@ export default function TrackOrderPage() {
           <OutlineButton
             title={cancelOrder.isPending ? "Cancelando..." : "Cancelar pedido"}
             disabled={cancelOrder.isPending}
-            onPress={() => {
-              const orderId = query.data.id;
-              void confirmAction(CANCEL_ORDER_CONFIRMATION).then((confirmed) => {
-                if (confirmed) cancelOrder.mutate({ orderId, status: "Cancelado" });
-              });
-            }}
+            onPress={cancel}
           />
         ) : null}
         {cancelOrder.error ? (
@@ -343,3 +423,21 @@ export default function TrackOrderPage() {
     </Page>
   );
 }
+
+const trackRows = themedStyleSheet(() => ({
+  box: {
+    gap: 6,
+    borderTopWidth: 1,
+    borderTopColor: PEDIU.line,
+    paddingTop: 10,
+    marginTop: 4,
+  },
+  row: {
+    flexDirection: "row" as const,
+    justifyContent: "space-between" as const,
+    alignItems: "flex-start" as const,
+    gap: 12,
+  },
+  label: { flexShrink: 1 },
+  value: { color: PEDIU.ink, fontWeight: "800" as const, flexShrink: 0, textAlign: "right" as const },
+}));
