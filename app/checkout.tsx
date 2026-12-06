@@ -133,6 +133,8 @@ export default function CheckoutScreen() {
     // Offline on a phone (no online detection there): keep trying so the
     // screen recovers by itself when the connection is back.
     refetchInterval: (query) => (isNetworkError(query.state.error) ? 5000 : false),
+    // Changing tip, payment or coupon keeps the summary on screen while it updates.
+    placeholderData: (previous) => previous,
   });
   // On the web the query pauses while offline; on a phone the fetch fails.
   const quoteOffline =
@@ -142,6 +144,9 @@ export default function CheckoutScreen() {
   const submittingRef = useRef(false);
   const navigatedRef = useRef(false);
   const [submitNotice, setSubmitNotice] = useState("");
+  useEffect(() => {
+    if (online) setSubmitNotice("");
+  }, [online]);
   // "always": offline the request fails at once and the screen says so,
   // instead of waiting in silence and sending the order later (R2-33).
   const createPix = trpc.pediu.payments.createPix.useMutation({ networkMode: "always" });
