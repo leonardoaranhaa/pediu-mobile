@@ -351,7 +351,7 @@ export function Row({
   /** Overrides the default "button named by the title" (e.g. a switch row). */
   accessibility?: Pick<
     ComponentProps<typeof PediuPressable>,
-    "accessibilityRole" | "accessibilityLabel" | "accessibilityHint" | "accessibilityState"
+    "accessibilityRole" | "accessibilityLabel" | "accessibilityHint" | "accessibilityState" | "aria-checked"
   >;
 }) {
   const { theme } = useAppPreferences();
@@ -411,6 +411,8 @@ export function ToggleRow({
         accessibilityLabel: title,
         accessibilityHint: subtitle,
         accessibilityState: { checked: value },
+        // react-native-web drops accessibilityState: aria-checked is what the web reads.
+        "aria-checked": value,
       }}
       right={
         <View

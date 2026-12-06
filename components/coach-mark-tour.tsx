@@ -276,8 +276,8 @@ const styles = themedStyleSheet(() => ({
   actions: { flexDirection: "row", alignItems: "center", gap: 8 },
   dots: { flex: 1, flexDirection: "row", gap: 5, alignItems: "center" },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: THEMED_TOKENS.line },
-  skip: { minHeight: 44, justifyContent: "center", paddingHorizontal: 10 },
+  skip: { minHeight: 48, minWidth: 48, justifyContent: "center", paddingHorizontal: 10 },
   skipText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "800", color: THEMED_TOKENS.muted },
-  next: { minHeight: 44, borderRadius: 999, paddingHorizontal: 20, justifyContent: "center" },
+  next: { minHeight: 48, borderRadius: 999, paddingHorizontal: 20, justifyContent: "center" },
   nextText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "900", color: "#FFFFFF" },
 }));
