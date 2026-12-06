@@ -17,8 +17,8 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-02 | P1 | Categoria Mercado no Início vazia, mas a Busca mostra um mercado (início) | 05 | Pendente | | Frente D checkout/busca |
 | R2-03 | P1 | Endereço sem destinatário mostra 'Confira a senha e tente de novo' (Meus endereços) | 09 | Pendente | | Frente C conta |
 | R2-04 | P1 | Esqueci a senha sem saída: suporte sem link e exige login (Esqueci a senha / Suporte) | 09 | Pendente | | Frente C conta |
-| R2-05 | P1 | Recusar cancela o pedido na hora, sem confirmação nem desfazer (pedidos) | 11 | Pendente | | Frente A lojista |
-| R2-06 | P1 | Loja aberta/fechada só vale após Salvar configurações no fim da página (ajustes) | 11 | Pendente | | Frente A lojista |
+| R2-05 | P1 | Recusar cancela o pedido na hora, sem confirmação nem desfazer (pedidos) | 11 | Corrigido | 9997a16, ec1562a | "Recusar" abre uma folha que pede o motivo e confirmação; o cliente recebe o motivo no aviso e no pedido. |
+| R2-06 | P1 | Loja aberta/fechada só vale após Salvar configurações no fim da página (ajustes) | 11 | Corrigido | ec1562a | O interruptor salva no toque, com aviso "Loja fechada/aberta"; não depende mais de "Salvar configurações". |
 | R2-07 | P1 | Cadastro em análise prende o motoboy: Voltar ao perfil e seta não fazem nada (central-em-analise) | 12 | Pendente | | Frente B motoboy |
 | R2-08 | P1 | Após aprovado não dá para editar veículo, área, horários nem PIX (conta-motoboy) | 12 | Pendente | | Frente B motoboy |
 | R2-09 | P1 | Fechar o app apaga o cadastro de motoboy em andamento (cadastro-motoboy) | 12 | Pendente | | Frente B motoboy |
@@ -52,15 +52,15 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-37 | P2 | Telefone não pode ser visto nem editado em Dados pessoais (Dados pessoais) | 09 | Pendente | | Frente C conta |
 | R2-38 | P2 | Salvar nome e trocar e-mail sem retorno (e-mail não enviado em silêncio) (Dados pessoais) | 09 | Pendente | | Frente C conta |
 | R2-39 | P2 | Switches e checkbox sem estado para o TalkBack (Pagamentos/Notificações/Criar conta) | 09 | Pendente | | Frente C conta |
-| R2-40 | P2 | Folhas Novo produto e Registrar venda claras e ilegíveis no modo escuro (cardápio / registrar venda) | 11 | Pendente | | Frente A lojista |
-| R2-41 | P2 | Estúdio de anúncios com cartões brancos e nome ilegível no escuro (anúncios) | 11 | Pendente | | Frente A lojista |
-| R2-42 | P2 | Total do fiado ilegível em Meus clientes (clientes) | 11 | Pendente | | Frente A lojista |
-| R2-43 | P2 | Aba Cardápio não edita preço; edição escondida em Minha conta (cardápio) | 11 | Pendente | | Frente A lojista |
-| R2-44 | P2 | Voltar com Novo produto aberto perde o rascunho e sai do Cardápio (cardápio) | 11 | Pendente | | Frente A lojista |
-| R2-45 | P2 | Pedidos sem aviso de sem internet (pedidos) | 11 | Pendente | | Frente A lojista |
-| R2-46 | P2 | Painel não indica loja fechada (painel) | 11 | Pendente | | Frente A lojista |
-| R2-47 | P2 | Cancelamento automático sem motivo para o lojista; PIX não pago aparece como cancelado (pedidos) | 11 | Pendente | | Frente A lojista |
-| R2-48 | P2 | Rótulo da aba ativa com contraste 1,8 (menu inferior) | 11 | Pendente | | Frente A lojista |
+| R2-40 | P2 | Folhas Novo produto e Registrar venda claras e ilegíveis no modo escuro (cardápio / registrar venda) | 11 | Corrigido | ec1562a | As folhas usam a superfície do tema (card) no claro e no escuro. |
+| R2-41 | P2 | Estúdio de anúncios com cartões brancos e nome ilegível no escuro (anúncios) | 11 | Corrigido | ec1562a | Cartões, chips e textos do estúdio seguem o tema; chips com 48 dp. |
+| R2-42 | P2 | Total do fiado ilegível em Meus clientes (clientes) | 11 | Corrigido | ec1562a | Total do fiado sobre o fundo suave do tema, legível no escuro; "+" com rótulo e 48 dp; aviso de que quem pede pelo app fica em Pedidos. |
+| R2-43 | P2 | Aba Cardápio não edita preço; edição escondida em Minha conta (cardápio) | 11 | Corrigido | ec1562a | Tocar no produto da aba Cardápio abre a edição completa (preço, foto, opções); interruptor e Arquivar com 48 dp. |
+| R2-44 | P2 | Voltar com Novo produto aberto perde o rascunho e sai do Cardápio (cardápio) | 11 | Corrigido | ec1562a | Voltar fecha só a folha (Novo produto e Registrar venda) e o rascunho fica guardado. |
+| R2-45 | P2 | Pedidos sem aviso de sem internet (pedidos) | 11 | Corrigido | ec1562a, f4cb93f | Faixa "Sem conexão com a internet" em Início e Pedidos do lojista, como no checkout. |
+| R2-46 | P2 | Painel não indica loja fechada (painel) | 11 | Corrigido | ec1562a | Painel mostra selo "Loja fechada/pausada" e um cartão com "Abrir a loja agora". |
+| R2-47 | P2 | Cancelamento automático sem motivo para o lojista; PIX não pago aparece como cancelado (pedidos) | 11 | Corrigido | 9997a16, ec1562a | Cancelado mostra o motivo ao lojista (prazo, cliente, recusa); PIX não pago não chega mais à loja. |
+| R2-48 | P2 | Rótulo da aba ativa com contraste 1,8 (menu inferior) | 11 | Corrigido | ec1562a, f7dcd42 | Aba ativa usa a cor sobre o destaque do tema; abas inativas e o contador também ficaram legíveis. |
 | R2-49 | P2 | Nenhuma explicação de ganho por corrida ou taxas (cadastro/assistente) | 12 | Pendente | | Frente B motoboy |
 | R2-50 | P2 | Salvar configurações de IA falha calado (400) com valor inválido ou vírgula (/admin/intelligence) | 14 | Pendente | | Frente J admin |
 | R2-51 | P2 | Auditoria não mostra a decisão nem quem fez; códigos em inglês (/admin/audit) | 14 | Pendente | | Frente J admin |
@@ -107,8 +107,8 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-92 | P3 | Dois caminhos de exclusão e nenhuma confirmação final (Perfil/Privacidade) | 09 | Pendente | | Frente C conta |
 | R2-93 | P3 | Permite desligar todos os métodos de pagamento sem aviso (Pagamentos) | 09 | Pendente | | Frente C conta |
 | R2-94 | P3 | Alvos de toque de 44-45 dp (tour, links de termos, Excluir minha conta) (Tour/Cadastro/Perfil) | 09 | Pendente | | Frente C conta |
-| R2-95 | P3 | Vendas do painel demoram a incluir pedido entregue e não abrem relatório (painel) | 11 | Pendente | | Frente A lojista |
-| R2-96 | P3 | Tablet em coluna estreita, alvos <48dp e sem filtro de pedidos ativos (pedidos / cardápio) | 11 | Pendente | | Frente A lojista |
+| R2-95 | P3 | Vendas do painel demoram a incluir pedido entregue e não abrem relatório (painel) | 11 | Corrigido | ec1562a, f4cb93f | O total atualiza quando uma entrega termina e abre a lista de vendas. |
+| R2-96 | P3 | Tablet em coluna estreita, alvos <48dp e sem filtro de pedidos ativos (pedidos / cardápio) | 11 | Corrigido | ec1562a, f7dcd42 | Painel do lojista usa até 760 px no tablet, alvos de 48 dp, "+" com rótulo e filtro Em andamento/Encerrados. |
 | R2-97 | P3 | CNH 'somente números' aceita letras; placa minúscula (cadastro-motoboy) | 12 | Pendente | | Frente B motoboy |
 | R2-98 | P3 | Arquivo não imagem gera erro JS sem mensagem (web) (cadastro-motoboy) | 12 | Pendente | | Frente B motoboy |
 | R2-99 | P3 | 'Falta as fotos' e 'Fique online' quando já online (cadastro/central) | 12 | Pendente | | Frente B motoboy |
