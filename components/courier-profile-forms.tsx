@@ -83,10 +83,6 @@ export function VehicleChoice({
             selected={value === type}
             disabled={disabled}
             onPress={() => onChange(type)}
-            style={{
-              borderColor: value === type ? PEDIU.coral : PEDIU.line,
-              backgroundColor: value === type ? PEDIU.coralSoft : PEDIU.white,
-            }}
           />
         ))}
       </View>

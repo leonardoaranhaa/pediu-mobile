@@ -79,6 +79,7 @@ import {
 } from "@/components/pediu-ops-ui";
 import { readPositionWithFallback } from "@/lib/courier-location";
 import {
+  CNH_DIGITS,
   cnhInput,
   missingCourierDocuments,
   missingDocumentsHint,
@@ -844,9 +845,9 @@ export default function CourierHomePage() {
         onChangeText={(value) => {
           const digits = cnhInput(value);
           setDocumentNumber(digits);
-          setCnhNotice(
-            /[^\d\s.-]/.test(value) ? "A CNH tem só números. Letras e símbolos ficam de fora." : "",
-          );
+          // Stays until the number is whole (or erased), so it is not gone by the next digit.
+          if (/[^\d\s.-]/.test(value)) setCnhNotice("A CNH tem só números. Letras e símbolos ficam de fora.");
+          else if (!digits || digits.length === CNH_DIGITS) setCnhNotice("");
         }}
         placeholder="Somente números (11)"
         keyboardType="number-pad"
@@ -1554,15 +1555,20 @@ export default function CourierHomePage() {
                 {accountNotice}
               </Text>
             ) : null}
-            <OpsOrderLines
-              lines={[
+            {/* All five lines: OpsOrderLines shows only four, which hid the hours. */}
+            <View style={{ gap: 4 }}>
+              {[
                 `Veículo: ${vehicleLabels[approvedProfile.vehicleType]}`,
                 approvedProfile.vehiclePlate ? `Placa: ${approvedProfile.vehiclePlate}` : "Sem placa",
                 `PIX: ${approvedProfile.pixKey || "Ainda não informado"}`,
                 `Área: ${approvedProfile.workArea || "Ainda não informado"}`,
                 `Horário: ${approvedProfile.workHours || "Ainda não informado"}`,
-              ]}
-            />
+              ].map((line) => (
+                <Text key={line} style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 15, color: theme.ink }}>
+                  {line}
+                </Text>
+              ))}
+            </View>
             <OpsButton
               title="Editar dados de entrega"
               onPress={() => {
