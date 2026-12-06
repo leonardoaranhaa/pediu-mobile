@@ -65,6 +65,7 @@ import { adminRouter } from "./admin-router";
 import { experienceRouter } from "./experience-router";
 import { enforceDistributedRateLimit } from "./_core/distributed-rate-limit";
 import { calculateCouponDiscount, couponUsageRejection } from "./domain/coupons";
+import { unavailableItemMessage } from "./domain/checkout";
 import {
   createDeliveryCode,
   minimumOrderShortfall,
@@ -815,10 +816,17 @@ export const appRouter = router({
                 item.productId,
                 input.storeId,
               );
-              if (!product)
-                throw new Error(
-                  "Há produto inválido ou indisponível no carrinho",
+              if (!product) {
+                // Name the item, so the customer knows which one to take out.
+                const known = await db.getProductForStore(
+                  item.productId,
+                  input.storeId,
                 );
+                throw new TRPCError({
+                  code: "BAD_REQUEST",
+                  message: unavailableItemMessage(known?.name),
+                });
+              }
               const selected = priceSelectedOptions(
                 product.price,
                 await db.listProductOptions(product.id),
@@ -847,25 +855,28 @@ export const appRouter = router({
           const deliveryFee = Number(serviceability.deliveryFee);
           let couponCode: string | undefined;
           let discount = "0.00";
+          // A refused coupon does not refuse the quote: the order summary stays
+          // on screen (without the discount) and the reason goes next to the
+          // coupon field (QA R2-20). orders.create still refuses it.
+          let couponError: string | undefined;
           if (input.couponCode) {
             const coupon = await db.getCouponByCode(input.couponCode);
             const calculation = calculateCouponDiscount(coupon, subtotal);
+            const usageRejection =
+              calculation.valid && coupon
+                ? couponUsageRejection(
+                    coupon,
+                    ctx.user.id,
+                    await db.countCouponUsesForUser(coupon.id, ctx.user.id),
+                  )
+                : null;
             if (!calculation.valid)
-              throw new TRPCError({
-                code: "BAD_REQUEST",
-                message: calculation.reason ?? "Cupom inválido",
-              });
-            const usageRejection = coupon
-              ? couponUsageRejection(
-                  coupon,
-                  ctx.user.id,
-                  await db.countCouponUsesForUser(coupon.id, ctx.user.id),
-                )
-              : null;
-            if (usageRejection)
-              throw new TRPCError({ code: "BAD_REQUEST", message: usageRejection });
-            couponCode = calculation.code;
-            discount = calculation.discount;
+              couponError = calculation.reason ?? "Cupom inválido";
+            else if (usageRejection) couponError = usageRejection;
+            else {
+              couponCode = calculation.code;
+              discount = calculation.discount;
+            }
           }
           return {
             storeId: store.id,
@@ -886,6 +897,7 @@ export const appRouter = router({
             cardCredit: ops.cardCreditEnabled,
             cardDebit: ops.cardDebitEnabled,
             couponCode,
+            couponError,
             discount,
             total: (
               subtotal +
@@ -893,6 +905,26 @@ export const appRouter = router({
               Number(discount) +
               Number(tipAmount)
             ).toFixed(2),
+          };
+        }),
+      /**
+       * Which items of the bag can no longer be sold (switched off, sold out or
+       * archived), so the bag marks them before checkout (QA R2-01).
+       */
+      availability: protectedProcedure
+        .input(
+          z.object({
+            storeId: z.number().int().positive(),
+            productIds: z.array(z.number().int().positive()).min(1).max(50),
+          }),
+        )
+        .query(async ({ input }) => {
+          const ids = [...new Set(input.productIds)];
+          const found = await Promise.all(
+            ids.map((id) => db.getAvailableProductForStore(id, input.storeId)),
+          );
+          return {
+            unavailableProductIds: ids.filter((_, index) => !found[index]),
           };
         }),
     }),
@@ -1682,8 +1714,20 @@ export const appRouter = router({
           const order = await db.getOrderForUser(input.orderId, ctx.user.id);
           if (!order)
             throw new Error("Pedido não encontrado ou não autorizado");
-          const [enriched] = await db.enrichOrdersForStore([order]);
-          return hideDeliveryCodeFrom(enriched, ctx.user.id);
+          const [enriched, store, payment] = await Promise.all([
+            db.enrichOrdersForStore([order]).then((rows) => rows[0]),
+            db.getStoreById(order.storeId),
+            // Only the customer's own payment: undefined for the store and courier.
+            db.getPaymentForOrder(order.id, ctx.user.id),
+          ]);
+          return {
+            ...hideDeliveryCodeFrom(enriched, ctx.user.id),
+            storeName: store?.name ?? null,
+            // The tracking screen says "Aguardando PIX" instead of "Pedido
+            // recebido" while the PIX is unpaid (QA R2-56).
+            paymentId: payment?.id ?? null,
+            paymentStatus: payment?.status ?? null,
+          };
         }),
       storeMine: protectedProcedure
         .input(

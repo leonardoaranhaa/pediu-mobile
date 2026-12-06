@@ -3207,7 +3207,9 @@ export async function listOrdersForCustomer(
     .from(orders)
     .innerJoin(stores, eq(stores.id, orders.storeId))
     .where(eq(orders.customerId, customerId))
-    .orderBy(desc(orders.updatedAt), desc(orders.id))
+    // Newest order first, by when it was placed: a status change must not move
+    // a card under the customer's finger (QA R2-35).
+    .orderBy(desc(orders.createdAt), desc(orders.id))
     .limit(Math.min(limit, 100))
     .offset(Math.max(offset, 0));
 }

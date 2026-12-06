@@ -155,12 +155,28 @@ describe("Club coupon at checkout", () => {
       usedCount: 1,
     });
 
+    // The quote keeps the order summary and says why the coupon did not apply.
+    const quote = await appRouter.createCaller({ user: customer } as any).pediu.checkout.quote({
+      storeId: 7,
+      addressId: 900,
+      couponCode: LEGACY_CODE,
+      items: [{ productId: 101, quantity: 1 }],
+    });
+    expect(quote.couponError).toContain("limite de usos");
+    expect(quote).toMatchObject({ couponCode: undefined, discount: "0.00", total: "25.00" });
+    expect(quote.items).toHaveLength(1);
+
+    // Placing the order with it is still refused.
     await expect(
-      appRouter.createCaller({ user: customer } as any).pediu.checkout.quote({
+      appRouter.createCaller({ user: customer } as any).pediu.orders.create({
+        idempotencyKey: "test-order-club-used",
         storeId: 7,
         addressId: 900,
+        total: "20.00",
+        paymentMethod: "cash",
         couponCode: LEGACY_CODE,
-        items: [{ productId: 101, quantity: 1 }],
+        deliveryAddress: "Rua Teste, 10",
+        items: [{ productId: 101, quantity: 1, unitPrice: "20.00" }],
       }),
     ).rejects.toThrow("limite de usos");
   });
