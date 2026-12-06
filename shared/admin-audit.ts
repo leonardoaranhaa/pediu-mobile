@@ -26,6 +26,7 @@ const ENTITY_LABELS: Record<string, string> = {
   payment_reconciliation_run: "Conferência de pagamentos",
   platform_settings: "Configuração de IA",
   generated_ad: "Anúncio",
+  review: "Avaliação",
 };
 
 const TICKET_STATUS: Record<string, string> = {
@@ -114,6 +115,10 @@ function headline(entry: AuditEntryInput, metadata: Record<string, unknown>) {
       return `${who} publicado`;
     case "ad_archive":
       return `${who} tirado do ar`;
+    case "review_removed":
+      return `${who} retirada após denúncia`;
+    case "review_kept":
+      return `${who} mantida após denúncia`;
     default:
       return `${who}: ação registrada`;
   }

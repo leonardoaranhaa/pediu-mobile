@@ -536,6 +536,11 @@ export default function SellerHomePage() {
           onPress={() => router.push("/seller/ads")}
         />
         <OpsButton
+          title="Avaliações dos clientes"
+          variant="ghost"
+          onPress={() => router.push("/seller/reviews" as never)}
+        />
+        <OpsButton
           title="Configurações da loja"
           variant="ghost"
           onPress={() => router.push("/seller/settings")}

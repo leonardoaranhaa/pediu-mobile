@@ -80,6 +80,7 @@ export default function AdminDashboard() {
       <Row icon="payments" title="Pagamentos" subtitle={data ? `${data.pendingPayments} pendentes · ${data.failedPayments} falhos` : "Cobranças e falhas"} onPress={() => router.push("/admin/payments")} />
       <Row icon="account-balance-wallet" title="Crédito / Fiado" subtitle={data ? `${data.creditAccounts} contas de fiado` : "Contas de fiado das lojas"} onPress={() => router.push("/admin/credit")} />
       <Row icon="support-agent" title="Suporte" subtitle={data ? `${data.openSupportTickets} abertos` : "Chamados e respostas"} onPress={() => router.push("/admin/support")} />
+      <Row icon="outlined-flag" title="Denúncias" subtitle="Avaliações denunciadas por clientes e lojas" onPress={() => router.push("/admin/reports" as never)} />
       <Row icon="security" title="Auditoria" subtitle="Quem decidiu o quê, e por quê" onPress={() => router.push("/admin/audit")} />
       <Row icon="auto-awesome" title="Inteligência e créditos" subtitle="Modelos, preço, uso por loja e anúncios" onPress={() => router.push("/admin/intelligence" as never)} />
 

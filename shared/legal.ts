@@ -168,7 +168,7 @@ const TERMS: LegalDocument = {
           "tentar burlar pagamentos, cupons ou a segurança do app.",
         ],
         "Se essas regras forem quebradas, o Pediu pode remover o conteúdo, suspender ou encerrar a conta. Você recebe o motivo e pode responder pelo suporte.",
-        "Viu algo impróprio, como uma avaliação ofensiva? Avise o suporte do app.",
+        "Viu algo impróprio, como uma avaliação ofensiva? Toque em Denunciar na avaliação ou avise o suporte do app.",
       ],
     },
     {
@@ -271,6 +271,7 @@ const PRIVACY: LegalDocument = {
         "Compartilhamos só o necessário para cada finalidade:",
         [
           "Loja do pedido: seu nome, o endereço de entrega, os itens, as observações e a forma de pagamento.",
+          "Outros clientes e a loja: a nota e o comentário que você deixa sobre a loja aparecem na página dela, com o seu primeiro nome.",
           "Entregador do pedido: o endereço e o ponto de entrega, para levar o pedido até você.",
           "Se você for entregador: o cliente e a loja veem seu nome, telefone e veículo e a sua posição no mapa durante a entrega.",
           "Se você for loja: os clientes veem o nome, o endereço, o contato e o cardápio da loja.",

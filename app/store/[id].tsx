@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useLocalSearchParams, router } from "expo-router";
 import { Image, Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/pressable";
+import { StoreReviews } from "@/components/store-reviews";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { storeHeaderCopy } from "@/lib/store-header";
 import { minimumOrderShortfall } from "@/shared/pilot-ops";
@@ -309,6 +310,7 @@ export default function StoreScreen() {
             );
           })}
         </View>
+        <StoreReviews storeId={storeId} style={{ paddingHorizontal: 20, paddingTop: 24 }} />
       </ScrollView>
 
       {cart.itemCount > 0 ? (

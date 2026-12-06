@@ -2718,6 +2718,18 @@ function SellerHome({
           <Text style={styles.shortcutTitle}>Clientes</Text>
           <Text style={styles.shortcutSub}>Quem compra fiado</Text>
         </Pressable>
+        <Pressable
+          style={({ pressed }) => [
+            styles.shortcut,
+            { backgroundColor: theme.card, borderColor: theme.line },
+            pressed && styles.cardPressed,
+          ]}
+          onPress={() => router.push("/seller/reviews" as never)}
+        >
+          <MaterialIcons name="star-outline" size={24} color={theme.ink} />
+          <Text style={styles.shortcutTitle}>Avaliações</Text>
+          <Text style={styles.shortcutSub}>O que os clientes dizem</Text>
+        </Pressable>
       </View>
       <View
         style={[
