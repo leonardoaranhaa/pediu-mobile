@@ -97,6 +97,7 @@ export function LegalLinkRow({
   subtitle,
   route,
   right,
+  status,
   accessibilityLabel,
 }: {
   icon: ComponentProps<typeof MaterialIcons>["name"];
@@ -104,6 +105,8 @@ export function LegalLinkRow({
   subtitle?: string;
   route: LegalRoute;
   right?: ReactNode;
+  /** A short state ("Aceito", "Pendente") under the title, where it never squeezes it. */
+  status?: ReactNode;
   accessibilityLabel?: string;
 }) {
   const { theme } = useAppPreferences();
@@ -117,8 +120,9 @@ export function LegalLinkRow({
       <View style={[s.icon, { backgroundColor: theme.primarySoft }]}>
         <MaterialIcons name={icon} size={20} color={theme.ink} />
       </View>
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={[s.rowTitle, { color: theme.ink }]}>{title}</Text>
+        {status}
         {subtitle ? <Text style={[s.muted, { color: theme.muted }]}>{subtitle}</Text> : null}
       </View>
       {right ?? <MaterialIcons name="chevron-right" size={21} color={theme.muted} />}
