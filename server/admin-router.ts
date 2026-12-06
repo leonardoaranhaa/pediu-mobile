@@ -5,6 +5,8 @@ import * as db from "./db";
 import { issuePasswordReset } from "./password-auth";
 import { mercadoPagoConfigured, requestPixRefund } from "./payments";
 import { openAiConfigured } from "./_core/openai";
+import * as moderation from "./review-moderation";
+import { reviewReportReasonLabel } from "../shared/review-reports";
 
 const pagination = z.object({
   limit: z.number().int().min(1).max(100).default(50),
@@ -385,6 +387,52 @@ export const adminRouter = router({
     }),
 
   adsReview: adminProcedure.query(() => db.listAdsForReview(50)),
+
+  /** Reported reviews (Google Play UGC policy), the open ones first by default. */
+  reviewReports: adminProcedure
+    .input(pagination.extend({ status: z.enum(["open", "all"]).default("open") }))
+    .query(({ input }) => moderation.listReviewReportsForAdmin(input)),
+
+  /** "remove" hides the review for everyone; "keep" leaves it (or puts it back). */
+  reviewReportResolve: adminProcedure
+    .input(
+      z.object({
+        reportId: z.number().int().positive(),
+        decision: z.enum(["remove", "keep"]),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const result = await moderation.resolveReviewReport({
+        reportId: input.reportId,
+        decision: input.decision,
+        adminId: ctx.user.id,
+      });
+      if (!result) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Denúncia não encontrada." });
+      }
+      await db.createAdminAuditLog({
+        actorId: ctx.user.id,
+        action: input.decision === "remove" ? "review_removed" : "review_kept",
+        entityType: "review",
+        entityId: result.reviewId,
+        metadata: JSON.stringify({ reportId: input.reportId, reason: result.reason }),
+      });
+      // The terms promise the author the reason when their content is removed.
+      if (input.decision === "remove" && !result.wasHidden) {
+        try {
+          const { sendPushToUser } = await import("./push");
+          await sendPushToUser(
+            result.authorId,
+            "Sua avaliação foi retirada",
+            `Motivo: ${reviewReportReasonLabel(result.reason)}. Se não concordar, fale com o suporte do Pediu.`,
+            { type: "review_removed", orderId: result.orderId, actionPath: "/support" },
+          );
+        } catch (error) {
+          console.warn("[Reviews] Failed to tell the author about the removal", error);
+        }
+      }
+      return result;
+    }),
 
   adResolve: adminProcedure
     .input(
