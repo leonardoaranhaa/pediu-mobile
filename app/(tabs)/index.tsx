@@ -101,6 +101,7 @@ import {
 } from "@/lib/home-context";
 import { resolveCurrentLocation } from "@/lib/location";
 import { homeAddressLine } from "@/lib/home-address";
+import { homeCategorySearch, matchesHomeCategory } from "@/lib/home-stores";
 import { cardElevation, FOOD_ASSETS } from "@/lib/pediu-tokens";
 import { DiscoverFeed } from "@/components/home/discover-feed";
 import { HomeTour } from "@/components/home-tour";
@@ -290,8 +291,7 @@ export default function HomeScreen() {
   }, []);
   const marketplaceQuery = trpc.pediu.marketplace.search.useQuery(
     {
-      category: category && category !== "__flash__" ? category : undefined,
-      flash: category === "__flash__" ? true : undefined,
+      ...homeCategorySearch(category),
       query: searchQuery.trim() || undefined,
       limit: 50,
       offset: 0,
@@ -868,22 +868,10 @@ export default function HomeScreen() {
     () =>
       customization.smartHomeEnabled
         ? rankHomeProducts(
-            liveProducts.filter(
-              (product) =>
-                !category ||
-                (category === "__flash__"
-                  ? product.flash
-                  : product.category === category),
-            ),
+            liveProducts.filter((product) => matchesHomeCategory(product, category)),
             homeContext,
           )
-        : liveProducts.filter(
-            (product) =>
-              !category ||
-              (category === "__flash__"
-                ? product.flash
-                : product.category === category),
-          ),
+        : liveProducts.filter((product) => matchesHomeCategory(product, category)),
     [category, customization.smartHomeEnabled, homeContext, liveProducts],
   );
   const activeCustomerOrder = useMemo(
