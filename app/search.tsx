@@ -4,11 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { Pressable } from "@/components/pressable";
+import { OrdersOfflineNotice, useOrdersOffline } from "@/components/orders-offline-notice";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Page, PEDIU, s } from "@/components/pediu-page";
 import { CustomerDock } from "@/components/customer-dock";
@@ -32,6 +35,17 @@ function parsePrice(value: string) {
   return parseOptionalPrice(value);
 }
 
+/** Why a typed price band cannot be used, or null when it can. */
+function priceBandError(min: string, max: string) {
+  const from = parsePrice(min);
+  const to = parsePrice(max);
+  if (min.trim() && from === undefined) return 'Confira o valor em "De": use só números, como 10 ou 10,50.';
+  if (max.trim() && to === undefined) return 'Confira o valor em "Até": use só números, como 30 ou 29,90.';
+  if (from !== undefined && to !== undefined && from > to)
+    return `"De" (${min.trim()}) está maior que "Até" (${max.trim()}). Troque os valores para buscar.`;
+  return null;
+}
+
 export default function SearchScreen() {
   const PEDIU_TOKENS = useThemedTokens();
   const styles = useMemo(() => makeStyles(PEDIU_TOKENS), [PEDIU_TOKENS]);
@@ -43,6 +57,8 @@ export default function SearchScreen() {
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [showPrice, setShowPrice] = useState(false);
+  const [priceError, setPriceError] = useState<string | null>(null);
+  const { fontScale } = useWindowDimensions();
   // The home sends the typed term as ?q=, so the first search must already use it.
   const [filters, setFilters] = useState({
     query: initialQuery.trim(),
@@ -85,6 +101,8 @@ export default function SearchScreen() {
   );
 
   const products = productsQuery.data?.items ?? [];
+  const offline = useOrdersOffline(productsQuery);
+  const priceFilterOn = filters.minPrice != null || filters.maxPrice != null;
   const hasQuery =
     filters.query.trim().length > 0 ||
     filters.vertical !== "all" ||
@@ -92,6 +110,13 @@ export default function SearchScreen() {
     filters.maxPrice != null;
 
   const applyFilters = (nextQuery = query, nextVertical = vertical) => {
+    // An inverted or unreadable band would only say "nothing found" (R2-71).
+    const bandError = priceBandError(minPrice, maxPrice);
+    setPriceError(bandError);
+    if (bandError) {
+      setShowPrice(true);
+      return;
+    }
     setPage(0);
     setFilters({
       query: nextQuery.trim(),
@@ -106,6 +131,7 @@ export default function SearchScreen() {
     setVertical("all");
     setMinPrice("");
     setMaxPrice("");
+    setPriceError(null);
     setPage(0);
     setFilters({
       query: "",
@@ -152,17 +178,23 @@ export default function SearchScreen() {
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={() => applyFilters()}
-            placeholder="Busque por prato, produto ou loja"
+            placeholder="Prato, produto ou loja"
+            numberOfLines={1}
             returnKeyType="search"
             autoFocus
             placeholderTextColor={PEDIU.placeholder}
             style={styles.searchInput}
           />
           {query ? (
-            <Pressable onPress={clearSearch} hitSlop={8}>
+            <Pressable
+              onPress={clearSearch}
+              accessibilityRole="button"
+              accessibilityLabel="Limpar busca"
+              style={styles.clearBtn}
+            >
               <MaterialIcons
                 name="close"
-                size={18}
+                size={20}
                 color={PEDIU_TOKENS.muted}
               />
             </Pressable>
@@ -170,6 +202,8 @@ export default function SearchScreen() {
         </View>
         <Pressable
           style={styles.tasteBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Descobrir pelo gosto"
           onPress={() => router.push("/taste")}
         >
           <MaterialIcons
@@ -223,27 +257,40 @@ export default function SearchScreen() {
         <View style={styles.priceCard}>
           <Text style={styles.priceTitle}>Faixa de preço</Text>
           <Text style={s.muted}>Use valores em reais. Deixe um campo vazio para não limitar aquele lado.</Text>
-          <View style={{ flexDirection: "row", gap: 8 }}>
+          {/* Side by side, each may shrink (the web input's own width pushed "Até" off
+              screen); stacked with large text (R2-21). */}
+          <View style={{ flexDirection: fontScale > 1.2 ? "column" : "row", gap: 8 }}>
             <TextInput
               accessibilityLabel="Preço mínimo (R$)"
               value={minPrice}
-              onChangeText={setMinPrice}
+              onChangeText={(value) => {
+                setMinPrice(value);
+                setPriceError(null);
+              }}
               keyboardType="decimal-pad"
               placeholder="De (R$)"
               placeholderTextColor={PEDIU.placeholder}
-              style={[s.input, { flex: 1 }]}
+              style={[s.input, fontScale > 1.2 ? null : styles.priceInput]}
             />
             <TextInput
               accessibilityLabel="Preço máximo (R$)"
               value={maxPrice}
-              onChangeText={setMaxPrice}
+              onChangeText={(value) => {
+                setMaxPrice(value);
+                setPriceError(null);
+              }}
               keyboardType="decimal-pad"
               placeholder="Até (R$)"
               placeholderTextColor={PEDIU.placeholder}
-              style={[s.input, { flex: 1 }]}
+              style={[s.input, fontScale > 1.2 ? null : styles.priceInput]}
             />
           </View>
-          <Pressable style={styles.applyBtn} onPress={() => applyFilters()}>
+          {priceError ? (
+            <Text accessibilityLiveRegion="polite" style={styles.priceError}>
+              {priceError}
+            </Text>
+          ) : null}
+          <Pressable style={styles.applyBtn} accessibilityRole="button" onPress={() => applyFilters()}>
             <Text style={styles.applyText}>Aplicar</Text>
           </Pressable>
         </View>
@@ -280,7 +327,13 @@ export default function SearchScreen() {
         </View>
       ) : null}
 
-      {productsQuery.isError ? (
+      {/* Without internet the last results stay on screen: say they may be old (R2-12). */}
+      <OrdersOfflineNotice
+        query={productsQuery}
+        body="A busca mostra os últimos resultados que carregaram. Ela atualiza sozinha quando a conexão voltar."
+      />
+
+      {productsQuery.isError && !offline ? (
         <EmptyState
           icon="wifi-off"
           title="Não foi possível buscar"
@@ -294,7 +347,7 @@ export default function SearchScreen() {
         <ActivityIndicator color={PEDIU.coral} />
       ) : null}
 
-      {!productsQuery.isLoading && !products.length && hasQuery ? (
+      {!productsQuery.isLoading && !productsQuery.isError && !offline && !products.length && hasQuery ? (
         <EmptyState
           icon="search-off"
           title={
@@ -302,7 +355,11 @@ export default function SearchScreen() {
               ? `Nenhum produto ou loja para "${filters.query}"`
               : "Nenhum produto com esses filtros"
           }
-          body="Tente outro nome, escolha uma categoria ou limpe o filtro de preço."
+          body={
+            priceFilterOn
+              ? "Tente outro nome, outra categoria ou uma faixa de preço maior."
+              : "Tente outro nome ou escolha outra categoria."
+          }
           actionLabel="Limpar busca"
           onAction={clearSearch}
         />
@@ -362,6 +419,7 @@ export default function SearchScreen() {
 
       {productsQuery.data?.hasMore ? (
         <Pressable
+          accessibilityRole="button"
           style={styles.applyBtn}
           onPress={() => setPage((current) => current + 1)}
         >
@@ -370,6 +428,8 @@ export default function SearchScreen() {
       ) : null}
       {page > 0 ? (
         <Pressable
+          accessibilityRole="button"
+          style={{ minHeight: 48, justifyContent: "center" }}
           onPress={() => setPage((current) => Math.max(0, current - 1))}
         >
           <Text
@@ -396,6 +456,7 @@ const makeStyles = (PEDIU_TOKENS: ThemedTokens) => ({
   },
   searchBox: {
     flex: 1,
+    minWidth: 0,
     height: 50,
     borderRadius: 999,
     backgroundColor: PEDIU_TOKENS.surface,
@@ -408,11 +469,22 @@ const makeStyles = (PEDIU_TOKENS: ThemedTokens) => ({
   },
   searchInput: {
     flex: 1,
+    // Lets the field shrink: its own width pushed the hint under the sparkle button.
+    minWidth: 0,
     alignSelf: "stretch" as const,
     minHeight: 46,
     color: PEDIU_TOKENS.text,
     fontSize: 14,
     paddingVertical: 0,
+    // The pill is the field: no second rectangular focus outline inside it on the web.
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null),
+  },
+  clearBtn: {
+    width: 48,
+    height: 48,
+    marginRight: -12,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
   },
   tasteBtn: {
     width: 48,
@@ -459,8 +531,10 @@ const makeStyles = (PEDIU_TOKENS: ThemedTokens) => ({
     fontSize: 14,
     fontWeight: "800" as const,
   },
+  priceInput: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  priceError: { color: PEDIU_TOKENS.error, fontSize: 13, fontWeight: "700" as const },
   applyBtn: {
-    minHeight: 44,
+    minHeight: 48,
     borderRadius: 14,
     backgroundColor: PEDIU_TOKENS.primary,
     alignItems: "center" as const,
