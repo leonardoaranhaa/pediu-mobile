@@ -24,6 +24,10 @@ export function StoreTour({
   const [step, setStep] = useState<number | null>(null);
   const key = `pediu:store-tour:${userId}`;
   const tour = trpc.pediu.account.profile.tour.mine.useQuery();
+  // Same cached query the review banner uses: the tour only makes sense once
+  // the store is approved and really is on the map.
+  const store = trpc.pediu.stores.mine.useQuery();
+  const approved = store.data?.approvalStatus === "approved";
   const complete = trpc.pediu.account.profile.tour.complete.useMutation();
 
   useEffect(() => {
@@ -48,7 +52,7 @@ export function StoreTour({
     complete.mutate();
   };
 
-  if (step === null) return null;
+  if (step === null || !approved) return null;
   const current = STEPS[step];
   return (
     <View

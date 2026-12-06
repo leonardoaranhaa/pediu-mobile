@@ -52,7 +52,8 @@ describe("Pediu user-facing UI copy", () => {
     expect(home).toContain('"/admin/couriers"');
     expect(home).toContain("em análise");
     expect(couriers).toContain("Aprovar");
-    expect(couriers).toContain("Rejeitar");
+    expect(couriers).toContain("Recusar cadastro");
+    expect(couriers).toContain("ReasonPanel");
     expect(couriers).toContain("couriers.refetch()");
     expect(couriers).not.toContain("Approve");
     expect(couriers).not.toContain("Reject");

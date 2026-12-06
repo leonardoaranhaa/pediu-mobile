@@ -426,7 +426,14 @@ export default function SellerHomePage() {
           <Text style={{ color: theme.ink, fontFamily: "Fredoka", fontSize: 20, fontWeight: "900" }}>
             Não foi possível aprovar a loja nesta análise
           </Text>
-          <Text style={s.muted}>Fale com o Pediu se precisar de ajuda.</Text>
+          {store.data.reviewReason ? (
+            <Text style={[s.body, { fontWeight: "800" }]}>Motivo: {store.data.reviewReason}</Text>
+          ) : null}
+          <Text style={s.muted}>
+            {store.data.reviewReason
+              ? "Corrija o que a equipe pediu e fale com o suporte do Pediu para uma nova análise."
+              : "Fale com o Pediu se precisar de ajuda."}
+          </Text>
         </OpsCard>
       ) : null}
       {store.data.paused ? (
