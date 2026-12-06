@@ -6,6 +6,7 @@ import { Pressable } from "@/components/pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { storeHeaderCopy } from "@/lib/store-header";
 import { minimumOrderShortfall } from "@/shared/pilot-ops";
+import { matchesSearch } from "@/shared/search-text";
 import { cardElevation } from "@/lib/pediu-tokens";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
 import { bottomSafeInset } from "@/lib/screen-space";
@@ -82,7 +83,7 @@ export default function StoreScreen() {
   const visibleProducts = (store?.products ?? []).filter(
     (product) =>
       (activeCategory === "Tudo" || product.category === activeCategory) &&
-      product.name.toLowerCase().includes(menuQuery.trim().toLowerCase()),
+      matchesSearch(product.name, menuQuery),
   );
   const cartTotal = cart.items.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
   const bottom = bottomSafeInset(insets.bottom, Platform.OS);
