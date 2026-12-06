@@ -262,11 +262,14 @@ export function PrimaryButton({
   onPress,
   disabled,
   style,
+  icon = "arrow-forward",
 }: {
   title: string;
   onPress?: () => void;
   disabled?: boolean;
   style?: object;
+  /** Trailing icon; null for none (e.g. a state such as "Esgotado" that leads nowhere). */
+  icon?: ComponentProps<typeof MaterialIcons>["name"] | null;
 }) {
   const { theme } = useAppPreferences();
   return (
@@ -289,7 +292,7 @@ export function PrimaryButton({
       ]}
     >
       <Text style={[s.primaryText, { color: theme.onPrimary }]}>{title}</Text>
-      <MaterialIcons name="arrow-forward" size={18} color={theme.onPrimary} />
+      {icon ? <MaterialIcons name={icon} size={18} color={theme.onPrimary} /> : null}
     </PediuPressable>
   );
 }

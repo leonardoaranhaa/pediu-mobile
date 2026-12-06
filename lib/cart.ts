@@ -54,6 +54,8 @@ function matchesLine(item: CartItem, key: number | string) {
 export type CartResult = {
   items: CartItem[];
   error?: string;
+  /** Set when the bag holds another store's items: the screen can offer to swap the bag. */
+  conflict?: { storeName: string };
 };
 
 const VERTICAL_LABEL: Record<StoreKind, string> = {
@@ -83,10 +85,15 @@ export function addProductToCart(items: CartItem[], product: CartProduct, quanti
       return {
         items,
         error: `Sua sacola é de ${storeKindLabel(currentKind)}. Não misture com ${storeKindLabel(nextKind)} no mesmo pedido.`,
+        conflict: { storeName: items[0].storeName },
       };
     }
     if (items[0].storeId !== nextProduct.storeId) {
-      return { items, error: "Seu pedido só pode reunir produtos da mesma loja." };
+      return {
+        items,
+        error: "Seu pedido só pode reunir produtos da mesma loja.",
+        conflict: { storeName: items[0].storeName },
+      };
     }
   }
 

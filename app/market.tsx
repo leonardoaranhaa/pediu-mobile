@@ -20,6 +20,7 @@ import { Card, Page, PEDIU, PrimaryButton } from "@/components/pediu-page";
 import { assetForCategory } from "@/lib/pediu-tokens";
 import { trpc } from "@/lib/trpc";
 import { useCart } from "@/providers/cart-provider";
+import { addOrOfferBagSwap } from "@/lib/cart-swap";
 import { formatCatalogPrice, unitSubtitle } from "@/shared/market-units";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
@@ -63,9 +64,8 @@ export default function MarketScreen() {
   );
   const cartStoreName = cartItems[0]?.storeName;
 
-  const addQuick = (item: (typeof items)[number]) => {
-    const result = addItem(
-      {
+  const addQuick = async (item: (typeof items)[number]) => {
+    const product = {
         id: item.id,
         storeId: item.storeId,
         name: item.name,
@@ -78,13 +78,15 @@ export default function MarketScreen() {
         flashEnabled: Boolean(item.flashEnabled),
         saleUnit: item.saleUnit,
         packSize: item.packSize,
-      },
-      1,
-    );
+    };
+    // Another store's items in the bag: offer to swap the bag (R2-23).
+    const result = await addOrOfferBagSwap((options) => addItem(product, 1, options), item.name);
     setNotice(
-      result.ok
-        ? `${item.name} foi para a sacola.`
-        : (result.error ?? "Não foi possível adicionar o produto."),
+      result.cancelled
+        ? "Sua sacola continua como estava."
+        : result.ok
+          ? `${item.name} foi para a sacola.`
+          : (result.error ?? "Não foi possível adicionar o produto."),
     );
   };
 
@@ -297,7 +299,7 @@ export default function MarketScreen() {
                     </View>
                   </PediuPressable>
                   <PediuPressable
-                    onPress={() => addQuick(item)}
+                    onPress={() => void addQuick(item)}
                     style={styles.addButton}
                   >
                     <MaterialIcons name="add" size={20} color={PEDIU.onPrimary} />
