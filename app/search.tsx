@@ -210,7 +210,7 @@ export default function SearchScreen() {
             <MaterialIcons
               name="tune"
               size={14}
-              color={showPrice ? PEDIU_TOKENS.white : PEDIU_TOKENS.muted}
+              color={showPrice ? PEDIU_TOKENS.primaryFg : PEDIU_TOKENS.muted}
             />
             <Text style={[styles.chipText, showPrice && styles.chipTextOn]}>
               Preço
@@ -445,7 +445,7 @@ const makeStyles = (PEDIU_TOKENS: ThemedTokens) => ({
     fontSize: 12,
     fontWeight: "700" as const,
   },
-  chipTextOn: { color: PEDIU_TOKENS.white },
+  chipTextOn: { color: PEDIU_TOKENS.primaryFg },
   priceCard: {
     backgroundColor: PEDIU_TOKENS.surface,
     borderRadius: 20,
@@ -467,7 +467,7 @@ const makeStyles = (PEDIU_TOKENS: ThemedTokens) => ({
     justifyContent: "center" as const,
   },
   applyText: {
-    color: PEDIU_TOKENS.white,
+    color: PEDIU_TOKENS.primaryFg,
     fontWeight: "800" as const,
     fontSize: 13,
   },

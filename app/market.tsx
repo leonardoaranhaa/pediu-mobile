@@ -300,7 +300,7 @@ export default function MarketScreen() {
                     onPress={() => addQuick(item)}
                     style={styles.addButton}
                   >
-                    <MaterialIcons name="add" size={20} color={PEDIU.white} />
+                    <MaterialIcons name="add" size={20} color={PEDIU.onPrimary} />
                     <Text style={styles.addButtonText}>Adicionar</Text>
                   </PediuPressable>
                 </View>
@@ -429,7 +429,7 @@ const styles = themedStyleSheet(() => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  stepNumberText: { color: PEDIU.white, fontWeight: "900", fontSize: 12 },
+  stepNumberText: { color: PEDIU.onPrimary, fontWeight: "900", fontSize: 12 },
   stepText: {
     color: "rgba(255,244,232,0.84)",
     fontFamily: THEMED_TOKENS.fontBody,
@@ -484,7 +484,7 @@ const styles = themedStyleSheet(() => ({
     fontSize: 12,
     fontWeight: "800",
   },
-  chipTextOn: { color: PEDIU.white },
+  chipTextOn: { color: PEDIU.onPrimary },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "flex-end",
@@ -607,7 +607,7 @@ const styles = themedStyleSheet(() => ({
     borderRadius: 13,
   },
   addButtonText: {
-    color: PEDIU.white,
+    color: PEDIU.onPrimary,
     fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 11,
     fontWeight: "900",

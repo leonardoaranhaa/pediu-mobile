@@ -279,5 +279,5 @@ const styles = themedStyleSheet(() => ({
   skip: { minHeight: 48, minWidth: 48, justifyContent: "center", paddingHorizontal: 10 },
   skipText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "800", color: THEMED_TOKENS.muted },
   next: { minHeight: 48, borderRadius: 999, paddingHorizontal: 20, justifyContent: "center" },
-  nextText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "900", color: "#FFFFFF" },
+  nextText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "900", color: THEMED_TOKENS.primaryFg },
 }));
