@@ -1,5 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ProductExtrasFields, type ProductExtras } from "@/components/product-extras-fields";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -54,6 +54,9 @@ export default function SellerCatalogPage() {
   const [formError, setFormError] = useState("");
   const [savedNotice, setSavedNotice] = useState("");
   const loadedId = useRef<number | null>(null);
+  // Opened from the Cardápio tab with ?edit=<id>: start in that product's editor.
+  const params = useLocalSearchParams<{ edit?: string }>();
+  const openedFromParam = useRef<string | null>(null);
   const detail = trpc.pediu.products.detail.useQuery(
     { productId: editingId ?? 0 },
     { enabled: Boolean(editingId) },
@@ -110,6 +113,18 @@ export default function SellerCatalogPage() {
     setSavedNotice("");
     setFormError("");
   }, [detail.data, editingId]);
+
+  useEffect(() => {
+    const wanted = params.edit;
+    if (!wanted || openedFromParam.current === wanted || !products.data) return;
+    const product = products.data.find((item) => String(item.id) === wanted);
+    if (!product) return;
+    openedFromParam.current = wanted;
+    loadedId.current = null;
+    setEditingLabel(product.name);
+    setEditingId(product.id);
+    setFormOpen(true);
+  }, [params.edit, products.data]);
 
   const closeComposer = () => {
     setFormOpen(false);
@@ -263,7 +278,7 @@ export default function SellerCatalogPage() {
       eyebrow="VITRINE"
       onBack={leave}
       dock={<SellerDock active="catalog" />}
-      action={<MaterialIcons name="inventory-2" size={22} color="#E20D2A" />}
+      action={<MaterialIcons name="inventory-2" size={22} color={PEDIU.coral} />}
     >
       <StoreReviewBanner />
       <View style={styles.hero}>

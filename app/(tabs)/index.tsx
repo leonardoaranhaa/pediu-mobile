@@ -109,6 +109,11 @@ import { useCoachTarget } from "@/lib/coach-marks";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
 import { PEDIU } from "@/components/pediu-page";
 import { openingHoursProblem } from "@/shared/pilot-ops";
+import { storeCancelLine } from "@/shared/order-cancel";
+import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
+import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
+import { useDismissOnBack } from "@/hooks/use-dismiss-on-back";
+import { sellerStoreStatus } from "@/lib/store-status";
 
 // The app colors of the active theme (accent, neutrals, surfaces).
 const COLORS = PEDIU;
@@ -362,6 +367,15 @@ export default function HomeScreen() {
   const salesQuery = trpc.pediu.sales.mine.useQuery(undefined, {
     enabled: isAuthenticated && role === "seller",
   });
+  // A delivered order becomes a sale: refresh the panel total when one completes.
+  const deliveredOrders = (storeOrdersQuery.data ?? []).filter(
+    (order) => order.status === "Entregue",
+  ).length;
+  const refetchSales = salesQuery.refetch;
+  const salesEnabled = isAuthenticated && role === "seller";
+  useEffect(() => {
+    if (salesEnabled && deliveredOrders > 0) void refetchSales();
+  }, [deliveredOrders, refetchSales, salesEnabled]);
   const notificationsQuery = trpc.pediu.notifications.mine.useQuery(undefined, {
     enabled: isAuthenticated,
   });
@@ -507,6 +521,47 @@ export default function HomeScreen() {
     },
     onError: (error) => notify(friendlyUserMessage(error.message)),
   });
+  // Opening or closing the store takes effect on the tap, not on "Salvar configurações".
+  const storeOpenMutation = trpc.pediu.stores.update.useMutation({
+    onSuccess: (_result, input) => {
+      void storeQuery.refetch();
+      notify(
+        input.isOpen
+          ? "Loja aberta. Os clientes já podem pedir."
+          : "Loja fechada. Ninguém consegue pedir até você abrir.",
+      );
+    },
+    onError: (error) => notify(friendlyUserMessage(error.message)),
+  });
+  const setStoreOpen = (isOpen: boolean) => {
+    if (storeOpenMutation.isPending) return;
+    storeOpenMutation.mutate({ isOpen });
+  };
+  const resumeStoreMutation = trpc.pediu.stores.resume.useMutation({
+    onSuccess: () => {
+      void storeQuery.refetch();
+      notify("Loja reaberta. Os clientes já podem pedir.");
+    },
+    onError: (error) => notify(friendlyUserMessage(error.message)),
+  });
+  // The store refuses an order only after saying why (R2-05).
+  const [refusingOrder, setRefusingOrder] = useState<{
+    id: number;
+    customerName?: string | null;
+  } | null>(null);
+  const refuseOrder = (reason: string) => {
+    const order = refusingOrder;
+    if (!order) return;
+    updateOrderStatusMutation.mutate(
+      { orderId: order.id, status: "Cancelado", reason },
+      {
+        onSuccess: () => {
+          setRefusingOrder(null);
+          notify(`Pedido #${order.id} recusado. O cliente foi avisado.`);
+        },
+      },
+    );
+  };
   const cart = useMemo<Product[]>(
     () =>
       globalCartItems.flatMap((item) =>
@@ -1334,6 +1389,9 @@ export default function HomeScreen() {
               showsVerticalScrollIndicator={false}
             >
               <StoreReviewBanner />
+              {sellerTab === "home" || sellerTab === "orders" ? (
+                <OrdersOfflineNotice query={storeOrdersQuery} />
+              ) : null}
               {/* A merchant who closed the app mid sign-up lands here without a store. */}
               {storeQuery.isSuccess && !storeQuery.data ? (
                 <StoreSignupResumeCard
@@ -1375,6 +1433,10 @@ export default function HomeScreen() {
                         : undefined
                     }
                     onVoice={() => openVoiceAssistant("seller")}
+                    onSales={() => router.push("/seller/sales")}
+                    onSetOpen={setStoreOpen}
+                    onResume={() => resumeStoreMutation.mutate()}
+                    openBusy={storeOpenMutation.isPending || resumeStoreMutation.isPending}
                   />
                   <SellerVoiceLauncher
                     onPress={() => openVoiceAssistant("seller")}
@@ -1387,6 +1449,7 @@ export default function HomeScreen() {
                   onUpdateStatus={(orderId, status) =>
                     updateOrderStatusMutation.mutate({ orderId, status })
                   }
+                  onRefuse={setRefusingOrder}
                   onCallCourier={(orderId) =>
                     router.push({
                       pathname: "/seller/delivery",
@@ -1400,6 +1463,12 @@ export default function HomeScreen() {
                   products={sellerProducts}
                   loading={storeProductsQuery.isLoading}
                   onAdd={() => setShowAddProduct(true)}
+                  onEdit={(productId) =>
+                    router.push({
+                      pathname: "/seller/catalog",
+                      params: { edit: String(productId) },
+                    } as never)
+                  }
                   onToggle={(id, available) =>
                     updateProductAvailabilityMutation.mutate({
                       productId: id,
@@ -1428,6 +1497,12 @@ export default function HomeScreen() {
                   salesCount={salesQuery.data?.length ?? 0}
                   onSave={updateStore}
                   saving={updateStoreMutation.isPending}
+                  onSetOpen={setStoreOpen}
+                  pendingOpen={
+                    storeOpenMutation.isPending
+                      ? storeOpenMutation.variables?.isOpen
+                      : undefined
+                  }
                   onAssistant={() => openVoiceAssistant("seller")}
                   onRefresh={() => void storeQuery.refetch()}
                 />
@@ -1616,6 +1691,8 @@ export default function HomeScreen() {
           onRequestClose={() => setShowAddProduct(false)}
           {...edgeModalProps}
         >
+          {/* Back closes only the sheet; what was typed stays for the next open. */}
+          {showAddProduct ? <CloseOnBack onClose={() => setShowAddProduct(false)} /> : null}
           <View style={styles.modalBackdrop}>
             <View style={[styles.sheet, styles.sheetTall, { paddingBottom: bottomSafeInset(insets.bottom, Platform.OS) }]}>
               <ScrollView
@@ -1720,6 +1797,7 @@ export default function HomeScreen() {
           onRequestClose={() => setShowSaleModal(false)}
           {...edgeModalProps}
         >
+          {showSaleModal ? <CloseOnBack onClose={() => setShowSaleModal(false)} /> : null}
           <SaleModal
             customers={clientsQuery.data ?? []}
             total={saleTotal}
@@ -1740,6 +1818,13 @@ export default function HomeScreen() {
             onClose={() => setShowSaleModal(false)}
           />
         </Modal>
+
+        <RefuseOrderSheet
+          order={refusingOrder}
+          busy={updateOrderStatusMutation.isPending}
+          onConfirm={refuseOrder}
+          onClose={() => setRefusingOrder(null)}
+        />
 
         <Modal
           visible={showSellerOnboarding}
@@ -1775,6 +1860,12 @@ export default function HomeScreen() {
       </Animated.View>
     </ScreenContainer>
   );
+}
+
+/** While mounted, back (Android button, browser back, Escape) closes the sheet instead of the screen. */
+function CloseOnBack({ onClose }: { onClose: () => void }) {
+  useDismissOnBack(onClose);
+  return null;
 }
 
 function BrandMark({ small = false }: { small?: boolean }) {
@@ -2342,9 +2433,19 @@ function SellerHome({
   onAds,
   onPreview,
   onVoice,
+  onSales,
+  onSetOpen,
+  onResume,
+  openBusy = false,
 }: {
   theme: AppTheme;
-  store?: { name?: string | null };
+  store?: {
+    name?: string | null;
+    isOpen?: number | boolean | null;
+    paused?: boolean | null;
+    pauseMessage?: string | null;
+    approvalStatus?: "pending" | "approved" | "rejected" | null;
+  };
   ownerName?: string | null;
   orders: { status: string }[];
   productCount: number;
@@ -2358,11 +2459,33 @@ function SellerHome({
   onAds: () => void;
   onPreview?: () => void;
   onVoice: () => void;
+  onSales: () => void;
+  onSetOpen: (open: boolean) => void;
+  onResume: () => void;
+  openBusy?: boolean;
 }) {
   const pendingOrders = orders.filter(
     (order) => order.status === "Pendente",
   ).length;
   const firstName = ownerName?.trim().split(/\s+/)[0];
+  const status = store ? sellerStoreStatus({ ...store, isOpen: store.isOpen ?? 0 }) : null;
+  // Closed or paused (and already approved): say it on the panel, with the way back.
+  const closedNotice =
+    store && status?.canToggle && (store.paused || !store.isOpen)
+      ? store.paused
+        ? {
+            title: "Loja pausada",
+            body: `${store.pauseMessage ?? "Fechada no momento"}. Os clientes veem a loja, mas não conseguem pedir.`,
+            action: "Reabrir agora",
+            onPress: onResume,
+          }
+        : {
+            title: "Loja fechada",
+            body: "Os clientes não conseguem pedir. Abra quando estiver pronto para receber pedidos.",
+            action: "Abrir a loja agora",
+            onPress: () => onSetOpen(true),
+          }
+      : null;
   return (
     <>
       <View style={[styles.sellerHeader, { backgroundColor: theme.deep }]}>
@@ -2371,6 +2494,34 @@ function SellerHome({
             PAINEL DA LOJA
           </Text>
           <Text style={styles.sellerTitle}>{store?.name ?? "Sua loja"}</Text>
+          {status ? (
+            <View
+              accessibilityLabel={`Situação da loja: ${status.label}`}
+              style={[
+                styles.storeStatePill,
+                {
+                  backgroundColor:
+                    status.tone === "success" ? theme.success : theme.danger,
+                },
+              ]}
+            >
+              <MaterialIcons
+                name={status.tone === "success" ? "storefront" : "block"}
+                size={14}
+                color={theme.card}
+              />
+              {/* Card color on success/danger reads in light (white) and dark (deep) mode. */}
+              <Text style={[styles.storeStateText, { color: theme.card }]}>
+                {status.tone === "success"
+                  ? "LOJA ABERTA"
+                  : status.label === "Pausada"
+                    ? "LOJA PAUSADA"
+                    : status.label === "Fechada"
+                      ? "LOJA FECHADA"
+                      : status.label.toUpperCase()}
+              </Text>
+            </View>
+          ) : null}
           <Text style={styles.sellerSubtitle}>
             {firstName
               ? `${getHomeContext().greeting}, ${firstName}. Tudo pronto?`
@@ -2379,6 +2530,32 @@ function SellerHome({
         </View>
         <BrandMark />
       </View>
+      {closedNotice ? (
+        <View
+          accessibilityRole="alert"
+          style={[styles.closedCard, { backgroundColor: theme.card, borderColor: theme.danger }]}
+        >
+          <MaterialIcons name="storefront" size={26} color={theme.danger} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={[styles.closedTitle, { color: theme.ink }]}>{closedNotice.title}</Text>
+            <Text style={[styles.closedBody, { color: theme.muted }]}>{closedNotice.body}</Text>
+            <Pressable
+              accessibilityRole="button"
+              disabled={openBusy}
+              onPress={closedNotice.onPress}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                { marginTop: 6, minHeight: 48, height: undefined },
+                (pressed || openBusy) && styles.pressed,
+              ]}
+            >
+              <Text style={styles.primaryButtonText}>
+                {openBusy ? "Abrindo..." : closedNotice.action}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
       <View style={styles.statGrid}>
         <View
           style={[
@@ -2392,10 +2569,14 @@ function SellerHome({
           <Text style={styles.statLabel}>pedidos pendentes</Text>
           <MaterialIcons name="receipt-long" size={22} color={theme.primary} />
         </View>
-        <View
-          style={[
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Vendas registradas: R$ ${salesTotal.toFixed(2).replace(".", ",")}. Abrir a lista de vendas`}
+          onPress={onSales}
+          style={({ pressed }) => [
             styles.statCard,
             { backgroundColor: theme.card, borderColor: theme.line },
+            pressed && styles.cardPressed,
           ]}
         >
           {/* Web cannot shrink text to fit: let the value wrap there instead of "R$ 0,...". */}
@@ -2405,9 +2586,9 @@ function SellerHome({
             minimumFontScale={0.6}
             style={[styles.statNumber, { color: theme.ink, width: "100%" }]}
           >{`R$ ${salesTotal.toFixed(2).replace(".", ",")}`}</Text>
-          <Text style={styles.statLabel}>vendas registradas</Text>
+          <Text style={styles.statLabel}>vendas registradas · ver lista</Text>
           <MaterialIcons name="trending-up" size={22} color={COLORS.green} />
-        </View>
+        </Pressable>
       </View>
       <View
         style={[
@@ -2552,6 +2733,7 @@ function SellerHome({
 function SellerOrders({
   orders,
   onUpdateStatus,
+  onRefuse,
   onCallCourier,
 }: {
   orders: {
@@ -2574,6 +2756,7 @@ function SellerOrders({
     courierStage?: string;
     courierName?: string | null;
     courierArrivedAt?: Date | string | null;
+    cancelReason?: string | null;
   }[];
   onUpdateStatus: (
     orderId: number,
@@ -2584,8 +2767,15 @@ function SellerOrders({
       | "Entregue"
       | "Cancelado",
   ) => void;
+  /** Opens the refusal question; the order is cancelled only after it is answered. */
+  onRefuse: (order: { id: number; customerName?: string | null }) => void;
   onCallCourier: (orderId: number) => void;
 }) {
+  const [view, setView] = useState<"active" | "closed">("active");
+  const closedStatuses = ["Entregue", "Cancelado"];
+  const activeOrders = orders.filter((order) => !closedStatuses.includes(order.status));
+  const closedOrders = orders.filter((order) => closedStatuses.includes(order.status));
+  const shown = view === "active" ? activeOrders : closedOrders;
   const nextStatus: Record<
     string,
     "Aceito" | "Preparando" | "Pronto" | "Entregue" | "Cancelado" | undefined
@@ -2603,19 +2793,59 @@ function SellerOrders({
           <Text style={styles.pageTitle}>Pedidos</Text>
         </View>
         <View style={styles.statusPill}>
-          <Text style={styles.statusPillText}>{orders.length} HOJE</Text>
+          <Text style={styles.statusPillText}>
+            {activeOrders.length} {activeOrders.length === 1 ? "ATIVO" : "ATIVOS"}
+          </Text>
         </View>
       </View>
+      <View accessibilityRole="tablist" style={styles.filterRow}>
+        {(
+          [
+            ["active", `Em andamento (${activeOrders.length})`],
+            ["closed", `Encerrados (${closedOrders.length})`],
+          ] as const
+        ).map(([key, label]) => (
+          <Pressable
+            key={key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: view === key }}
+            onPress={() => setView(key)}
+            style={[
+              styles.filterChip,
+              styles.orderFilterChip,
+              view === key && styles.filterChipActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.filterText,
+                styles.orderFilterText,
+                view === key && styles.filterTextActive,
+              ]}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
 
-      {orders.length === 0 ? (
+      {shown.length === 0 ? (
         <View style={styles.sellerOrderCard}>
-          <Text style={styles.orderStore}>Nenhum pedido recebido</Text>
+          <Text style={styles.orderStore}>
+            {orders.length === 0
+              ? "Nenhum pedido recebido"
+              : view === "active"
+                ? "Nenhum pedido em andamento"
+                : "Nenhum pedido encerrado"}
+          </Text>
           <Text style={styles.muted}>
-            Quando um cliente fizer um pedido, ele aparecerá aqui.
+            {view === "active"
+              ? "Quando um cliente fizer um pedido, ele aparecerá aqui."
+              : "Pedidos entregues e cancelados ficam aqui."}
           </Text>
         </View>
       ) : (
-        orders.map((order) => {
+        shown.map((order) => {
           const delivery = order.fulfillmentMode !== "pickup";
           const next =
             order.status === "Pronto" && !delivery
@@ -2682,8 +2912,12 @@ function SellerOrders({
                   </Pressable>
                   {order.status === "Pendente" && (
                     <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Recusar o pedido #${order.id}`}
                       style={styles.rejectButton}
-                      onPress={() => onUpdateStatus(order.id, "Cancelado")}
+                      onPress={() =>
+                        onRefuse({ id: order.id, customerName: order.customerName })
+                      }
                     >
                       <Text style={styles.rejectText}>Recusar</Text>
                     </Pressable>
@@ -2716,8 +2950,10 @@ function SellerOrders({
                   line={storeCourierLine("to_customer") ?? "Saiu para entrega"}
                   detail="A entrega é concluída na central do motoboy."
                 />
+              ) : order.status === "Cancelado" ? (
+                <Text style={styles.cancelLine}>{storeCancelLine(order.cancelReason)}</Text>
               ) : (
-                <Text style={styles.muted}>Pedido encerrado.</Text>
+                <Text style={styles.muted}>Pedido entregue.</Text>
               )}
             </View>
           );
@@ -2731,12 +2967,15 @@ function SellerCatalog({
   products,
   loading,
   onAdd,
+  onEdit,
   onToggle,
   onShare,
 }: {
   products: Product[];
   loading: boolean;
   onAdd: () => void;
+  /** Opens the full product editor (name, price, photo, options). */
+  onEdit: (id: number) => void;
   onToggle: (id: number, available: boolean) => void;
   onShare: () => void;
 }) {
@@ -2767,13 +3006,18 @@ function SellerCatalog({
           <Text style={styles.eyebrow}>SUA VITRINE</Text>
           <Text style={styles.pageTitle}>Catálogo</Text>
         </View>
-        <Pressable style={styles.addCircle} onPress={onAdd}>
-          <MaterialIcons name="add" size={24} color={COLORS.white} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Novo produto"
+          style={styles.addCircle}
+          onPress={onAdd}
+        >
+          <MaterialIcons name="add" size={24} color={COLORS.onPrimary} />
         </Pressable>
       </View>
       <Text style={styles.muted}>
-        Os produtos da sua loja. O que você muda aqui aparece para os
-        clientes.
+        Os produtos da sua loja. Toque num produto para mudar o preço, a foto
+        ou a descrição. O que você muda aqui aparece para os clientes.
       </Text>
       {loading ? (
         <View style={styles.emptyState}>
@@ -2782,6 +3026,13 @@ function SellerCatalog({
       ) : products.length ? (
         products.map((product) => (
           <View style={styles.catalogRow} key={product.id}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Editar ${product.name}, ${product.price}`}
+              accessibilityHint="Abre a edição de preço, foto e descrição"
+              onPress={() => onEdit(product.id)}
+              style={({ pressed }) => [styles.catalogEdit, pressed && styles.cardPressed]}
+            >
             <View style={styles.catalogEmoji}>
               {product.imageUrl ? (
                 <Image
@@ -2804,30 +3055,45 @@ function SellerCatalog({
                   {product.description}
                 </Text>
               ) : null}
+              <View style={styles.catalogEditHint}>
+                <MaterialIcons name="edit" size={14} color={PEDIU.coral} />
+                <Text style={{ color: PEDIU.coral, fontSize: 12, fontWeight: "800" }}>
+                  Editar preço e detalhes
+                </Text>
+              </View>
+            </View>
+            </Pressable>
+            <View style={styles.catalogActions}>
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityLabel={`${product.name} disponível`}
+                accessibilityState={{ checked: product.available }}
+                style={styles.catalogAction}
+                onPress={() => onToggle(product.id, !product.available)}
+              >
+                <View
+                  style={[
+                    styles.stockSwitch,
+                    product.available && styles.stockSwitchOn,
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.stockKnob,
+                      product.available && styles.stockKnobOn,
+                    ]}
+                  />
+                </View>
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Arquivar ${product.name}`}
                 onPress={() => confirmArchive(product)}
-                style={{ alignSelf: "flex-start", paddingVertical: 6 }}
+                style={styles.catalogAction}
               >
                 <Text style={{ color: PEDIU.coral, fontSize: 12, fontWeight: "800" }}>Arquivar</Text>
               </Pressable>
             </View>
-            <Pressable
-              accessibilityLabel={`${product.available ? "Desativar" : "Ativar"} ${product.name}`}
-              style={[
-                styles.stockSwitch,
-                product.available && styles.stockSwitchOn,
-              ]}
-              onPress={() => onToggle(product.id, !product.available)}
-            >
-              <View
-                style={[
-                  styles.stockKnob,
-                  product.available && styles.stockKnobOn,
-                ]}
-              />
-            </Pressable>
           </View>
         ))
       ) : (
@@ -2859,6 +3125,8 @@ function SellerSettings({
   saving,
   onAssistant,
   onRefresh,
+  onSetOpen,
+  pendingOpen,
 }: {
   store?: {
     id: number;
@@ -2900,6 +3168,10 @@ function SellerSettings({
   saving: boolean;
   onAssistant: () => void;
   onRefresh?: () => void;
+  /** Opens or closes the store right away (saved on the tap). */
+  onSetOpen: (open: boolean) => void;
+  /** The value being saved while the switch's request is on its way. */
+  pendingOpen?: boolean;
 }) {
   const [name, setName] = useState(store?.name ?? "");
   const [phone, setPhone] = useState(maskBrazilPhone(store?.phone ?? ""));
@@ -2930,7 +3202,7 @@ function SellerSettings({
   const [locating, setLocating] = useState(false);
   const [hoursJson, setHoursJson] = useState<string | null>(null);
   const [validationMessage, setValidationMessage] = useState("");
-  const [isOpen, setIsOpen] = useState(Boolean(store?.isOpen));
+  const isOpen = pendingOpen ?? Boolean(store?.isOpen);
   const [feeMode, setFeeMode] = useState<"fixed" | "distance">(store?.feeMode === "distance" ? "distance" : "fixed");
   const [feePerKm, setFeePerKm] = useState(decimalToBrlInput(store?.feePerKm ?? "0"));
   const [cardCredit, setCardCredit] = useState(Boolean(store?.cardCreditEnabled));
@@ -2953,7 +3225,6 @@ function SellerSettings({
         ? { latitude: Number(store.latitude), longitude: Number(store.longitude) }
         : null,
     );
-    setIsOpen(Boolean(store?.isOpen));
     setFeeMode(store?.feeMode === "distance" ? "distance" : "fixed");
     setFeePerKm(decimalToBrlInput(store?.feePerKm ?? "0"));
     setCardCredit(Boolean(store?.cardCreditEnabled));
@@ -2970,7 +3241,6 @@ function SellerSettings({
     store?.deliveryRadiusKm,
     store?.latitude,
     store?.longitude,
-    store?.isOpen,
     store?.feeMode,
     store?.feePerKm,
     store?.cardCreditEnabled,
@@ -3047,7 +3317,6 @@ function SellerSettings({
       deliveryRadiusKm: normalizedRadius,
       latitude: parsedLatitude,
       longitude: parsedLongitude,
-      isOpen,
       ...(hoursJson ? { openingHours: hoursJson } : {}),
     });
     const perKm = brlInputToDecimal(feePerKm);
@@ -3172,7 +3441,14 @@ function SellerSettings({
           />
         </View>
         <View style={{ gap: 8, marginTop: 6 }}>
-          <View style={styles.settingsRow}>
+          {/* The whole row is the switch: a 48dp target instead of the 40×20 thumb. */}
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Delivery"
+            accessibilityState={{ checked: deliveryEnabled }}
+            onPress={() => setDeliveryEnabled((value) => !value)}
+            style={styles.settingsRow}
+          >
             <View style={styles.settingsIcon}>
               <MaterialIcons
                 name="delivery-dining"
@@ -3186,15 +3462,21 @@ function SellerSettings({
                 Só aceita pedidos dentro do raio configurado
               </Text>
             </View>
-            <Switch
-              accessibilityLabel="Delivery"
-              value={deliveryEnabled}
-              onValueChange={setDeliveryEnabled}
-              trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
-              thumbColor={deliveryEnabled ? COLORS.coral : COLORS.muted}
-            />
-          </View>
-          <View style={styles.settingsRow}>
+            <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+              <Switch
+                value={deliveryEnabled}
+                trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
+                thumbColor={deliveryEnabled ? COLORS.coral : COLORS.muted}
+              />
+            </View>
+          </Pressable>
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Retirada na loja"
+            accessibilityState={{ checked: pickupEnabled }}
+            onPress={() => setPickupEnabled((value) => !value)}
+            style={styles.settingsRow}
+          >
             <View style={styles.settingsIcon}>
               <MaterialIcons name="store" size={20} color={COLORS.ink} />
             </View>
@@ -3202,14 +3484,14 @@ function SellerSettings({
               <Text style={styles.cardTitle}>Retirada na loja</Text>
               <Text style={styles.muted}>Pedido sem taxa e sem entregador</Text>
             </View>
-            <Switch
-              accessibilityLabel="Retirada na loja"
-              value={pickupEnabled}
-              onValueChange={setPickupEnabled}
-              trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
-              thumbColor={pickupEnabled ? COLORS.coral : COLORS.muted}
-            />
-          </View>
+            <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+              <Switch
+                value={pickupEnabled}
+                trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
+                thumbColor={pickupEnabled ? COLORS.coral : COLORS.muted}
+              />
+            </View>
+          </Pressable>
         </View>
         <Text style={styles.fieldLabel}>RAIO DO DELIVERY</Text>
         <Text style={styles.fieldHelp}>Distância máxima, em quilômetros. Ex.: 10</Text>
@@ -3267,8 +3549,12 @@ function SellerSettings({
           </Text>
         ) : null}
         <Pressable
+          accessibilityRole="switch"
+          accessibilityLabel="Loja aberta"
+          accessibilityState={{ checked: isOpen, busy: pendingOpen !== undefined }}
           style={styles.settingsRow}
-          onPress={() => setIsOpen((value) => !value)}
+          disabled={pendingOpen !== undefined}
+          onPress={() => onSetOpen(!isOpen)}
         >
           <View style={styles.settingsIcon}>
             <MaterialIcons
@@ -3279,12 +3565,20 @@ function SellerSettings({
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.cardTitle}>
-              {isOpen ? "Loja aberta" : "Loja fechada"}
+              {pendingOpen !== undefined
+                ? pendingOpen
+                  ? "Abrindo a loja..."
+                  : "Fechando a loja..."
+                : isOpen
+                  ? "Loja aberta"
+                  : "Loja fechada"}
             </Text>
             <Text style={styles.muted}>
               {store?.approvalStatus === "pending"
                 ? "Sua loja está em análise. Ela só aparece para quem pede depois da aprovação."
-                : "Define se a loja aparece para quem pede"}
+                : isOpen
+                  ? "Os clientes podem pedir agora. Toque para fechar: vale na hora."
+                  : "Ninguém consegue pedir agora. Toque para abrir: vale na hora."}
             </Text>
           </View>
           <View style={[styles.stockSwitch, isOpen && styles.stockSwitchOn]}>
@@ -3510,8 +3804,9 @@ function SellerNav({
         const item = (
           <PediuPressable
             key={key}
-            accessibilityRole="button"
+            accessibilityRole="tab"
             accessibilityLabel={`Abrir ${label}`}
+            accessibilityState={{ selected: active === key }}
             style={[
               styles.navItem,
               active === key && { backgroundColor: theme.primary },
@@ -3529,7 +3824,7 @@ function SellerNav({
             <MaterialIcons
               name={icon as any}
               size={22}
-              color={active === key ? COLORS.white : theme.muted}
+              color={active === key ? theme.onPrimary : theme.muted}
             />
             {labelSize ? (
               <Text
@@ -4034,7 +4329,8 @@ const styles = themedStyleSheet(() => ({
   },
   navItemActive: { backgroundColor: COLORS.deep },
   navLabel: { color: COLORS.muted, fontSize: 10, fontWeight: "800" },
-  navLabelActive: { color: COLORS.white },
+  // On the accent pill: the theme's on-accent color (white on the dark-mode cyan read 1.8:1).
+  navLabelActive: { color: COLORS.onPrimary },
   fabNav: {
     width: 54,
     height: 54,
@@ -4057,7 +4353,8 @@ const styles = themedStyleSheet(() => ({
     justifyContent: "flex-end",
   },
   sheet: {
-    backgroundColor: "rgba(255,255,255,0.98)",
+    // The theme surface: a fixed white sheet left dark-mode titles and labels unreadable.
+    backgroundColor: COLORS.card,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
     padding: 22,
@@ -4373,13 +4670,13 @@ const styles = themedStyleSheet(() => ({
     marginTop: 4,
   },
   statusPill: {
-    backgroundColor: "#FFF0D7",
+    backgroundColor: COLORS.peach,
     borderRadius: 10,
     paddingHorizontal: 9,
     paddingVertical: 6,
   },
   statusPillText: {
-    color: COLORS.orange,
+    color: COLORS.ink,
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 0.6,
@@ -4520,6 +4817,27 @@ const styles = themedStyleSheet(() => ({
     gap: 7,
   },
   statNumber: { color: COLORS.ink, fontSize: 22, fontWeight: "900" },
+  storeStatePill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginTop: 6,
+  },
+  storeStateText: { fontSize: 11, fontWeight: "900", letterSpacing: 0.8 },
+  closedCard: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    borderWidth: 2,
+    borderRadius: 20,
+    padding: 16,
+  },
+  closedTitle: { fontSize: 19, fontWeight: "900" },
+  closedBody: { fontSize: 14, lineHeight: 20 },
   statLabel: { color: COLORS.muted, fontSize: 11, flex: 1 },
   aiSellerCard: {
     flexDirection: "row",
@@ -4590,9 +4908,9 @@ const styles = themedStyleSheet(() => ({
     paddingVertical: 9,
     borderRadius: 12,
   },
-  filterChipActive: { backgroundColor: COLORS.deep, borderColor: COLORS.deep },
+  filterChipActive: { backgroundColor: COLORS.coral, borderColor: COLORS.coral },
   filterText: { color: COLORS.muted, fontSize: 10, fontWeight: "700" },
-  filterTextActive: { color: COLORS.white },
+  filterTextActive: { color: COLORS.onPrimary },
   sellerOrderCard: {
     backgroundColor: COLORS.card,
     borderRadius: 20,
@@ -4615,24 +4933,27 @@ const styles = themedStyleSheet(() => ({
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 40,
+    paddingHorizontal: 16,
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
   },
-  rejectText: { color: COLORS.muted, fontSize: 12, fontWeight: "800" },
+  rejectText: { color: COLORS.ink, fontSize: 13, fontWeight: "800" },
+  cancelLine: { color: COLORS.ink, fontSize: 13, fontWeight: "700", marginTop: 3 },
+  orderFilterChip: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14 },
+  orderFilterText: { fontSize: 13 },
   primaryButtonSmall: {
     backgroundColor: COLORS.coral,
     borderRadius: 12,
     paddingHorizontal: 14,
-    height: 40,
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
   },
   addCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: COLORS.coral,
     alignItems: "center",
     justifyContent: "center",
@@ -4647,11 +4968,16 @@ const styles = themedStyleSheet(() => ({
     borderWidth: 1,
     borderColor: COLORS.line,
   },
+  catalogEdit: { flex: 1, flexDirection: "row", alignItems: "center", gap: 11, minHeight: 48 },
+  catalogEditHint: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 6 },
+  catalogActions: { alignItems: "center", gap: 2 },
+  // 48dp around the small switch and the "Arquivar" link.
+  catalogAction: { minWidth: 56, minHeight: 48, alignItems: "center", justifyContent: "center" },
   catalogEmoji: {
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: "#FFF0D7",
+    backgroundColor: COLORS.peach,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -5275,16 +5601,23 @@ function SellerClients({
           <Text style={styles.pageTitle}>Meus clientes</Text>
         </View>
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={showForm ? "Fechar cadastro de cliente" : "Adicionar cliente"}
+          accessibilityState={{ expanded: showForm }}
           style={styles.addCircle}
           onPress={() => setShowForm((value) => !value)}
         >
           <MaterialIcons
             name={showForm ? "close" : "person-add"}
             size={21}
-            color={COLORS.white}
+            color={COLORS.onPrimary}
           />
         </Pressable>
       </View>
+      <Text style={styles.muted}>
+        Aqui ficam os clientes do fiado, que você cadastra. Quem pede pelo app
+        aparece em Pedidos.
+      </Text>
       <View style={clientStyles.summary}>
         <View>
           <Text style={clientStyles.summaryNumber}>
@@ -5430,6 +5763,9 @@ function SellerClients({
                 ) : null}
               </View>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${selected ? "Fechar ajustes de" : "Ajustar limite e bloqueio de"} ${customer.name}`}
+                accessibilityState={{ expanded: selected }}
                 style={clientStyles.action}
                 onPress={() => {
                   setSelectedId(selected ? undefined : customer.id);
@@ -5669,7 +6005,8 @@ const clientStyles = themedStyleSheet(() => ({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#FFF0D7",
+    // The theme's tinted box: the fixed cream left the white dark-mode total at 1.08:1.
+    backgroundColor: COLORS.peach,
     borderRadius: 20,
     padding: 18,
   },
@@ -5702,9 +6039,9 @@ const clientStyles = themedStyleSheet(() => ({
   },
   clientAvatarText: { color: COLORS.ink, fontSize: 15, fontWeight: "900" },
   action: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: 48,
+    height: 48,
+    borderRadius: 14,
     backgroundColor: COLORS.coralSoft,
     alignItems: "center",
     justifyContent: "center",
@@ -5720,11 +6057,12 @@ const clientStyles = themedStyleSheet(() => ({
   smallAction: {
     backgroundColor: COLORS.coral,
     borderRadius: 10,
-    paddingHorizontal: 9,
-    paddingVertical: 9,
+    paddingHorizontal: 12,
+    minHeight: 48,
+    justifyContent: "center",
   },
   unblockAction: { backgroundColor: COLORS.green },
-  smallActionText: { color: COLORS.onPrimary, fontSize: 10, fontWeight: "900" },
+  smallActionText: { color: COLORS.onPrimary, fontSize: 12, fontWeight: "900" },
   reminder: {
     flexDirection: "row",
     alignItems: "center",
@@ -6012,6 +6350,8 @@ function SaleModal({
             {(["cash", "pix", "fiado"] as const).map((method) => (
               <Pressable
                 key={method}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: paymentMethod === method }}
                 style={[
                   saleStyles.method,
                   paymentMethod === method && saleStyles.methodActive,
@@ -6063,16 +6403,17 @@ const saleStyles = themedStyleSheet(() => ({
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: COLORS.card,
+    paddingHorizontal: 14,
+    minHeight: 48,
+    justifyContent: "center",
+    backgroundColor: COLORS.canvas,
   },
   methodActive: {
     borderColor: COLORS.coral,
     backgroundColor: COLORS.coralSoft,
   },
-  methodText: { color: COLORS.muted, fontSize: 12, fontWeight: "700" },
-  methodTextActive: { color: COLORS.coral },
+  methodText: { color: COLORS.ink, fontSize: 14, fontWeight: "700" },
+  methodTextActive: { color: COLORS.coral, fontWeight: "900" },
 }));
 
 function CheckoutModal({

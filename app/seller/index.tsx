@@ -6,6 +6,8 @@ import { CourierProgressLine } from "@/components/courier-progress-line";
 import { StoreSignupForm } from "@/components/store-signup-form";
 import { SellerDock } from "@/components/seller-dock";
 import { StoreTour } from "@/components/store-tour";
+import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
+import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import { useAppPreferences } from "@/lib/app-preferences";
@@ -75,6 +77,7 @@ function SellerOrderCard({
     }>;
   };
   onUpdate: (status: NonNullable<(typeof nextStatus)[string]>) => void;
+  /** Opens the refusal question (with a reason); nothing is cancelled on the tap. */
   onCancel: () => void;
   busy: boolean;
 }) {
@@ -285,6 +288,7 @@ export default function SellerHomePage() {
   const updateOrderStatus = trpc.pediu.orders.status.useMutation({
     onSuccess: () => void orders.refetch(),
   });
+  const [refusing, setRefusing] = useState<{ id: number; customerName?: string | null } | null>(null);
   const orderRows = useMemo(() => orders.data ?? [], [orders.data]);
   const pending = useMemo(
     () =>
@@ -381,6 +385,19 @@ export default function SellerHomePage() {
       dock={<SellerDock active="home" />}
     >
       {user?.id ? <StoreTour userId={user.id} storeName={store.data.name} /> : null}
+      <OrdersOfflineNotice query={orders} />
+      <RefuseOrderSheet
+        order={refusing}
+        busy={updateOrderStatus.isPending}
+        onClose={() => setRefusing(null)}
+        onConfirm={(reason) => {
+          if (!refusing) return;
+          updateOrderStatus.mutate(
+            { orderId: refusing.id, status: "Cancelado", reason },
+            { onSuccess: () => setRefusing(null) },
+          );
+        }}
+      />
       <OpsHeader
         eyebrow="LOJISTA"
         title={store.data.name}
@@ -435,12 +452,7 @@ export default function SellerHomePage() {
             onUpdate={(status) =>
               updateOrderStatus.mutate({ orderId: order.id, status })
             }
-            onCancel={() =>
-              updateOrderStatus.mutate({
-                orderId: order.id,
-                status: "Cancelado",
-              })
-            }
+            onCancel={() => setRefusing({ id: order.id, customerName: order.customerName })}
           />
         ))
       ) : (
@@ -462,12 +474,7 @@ export default function SellerHomePage() {
             onUpdate={(status) =>
               updateOrderStatus.mutate({ orderId: order.id, status })
             }
-            onCancel={() =>
-              updateOrderStatus.mutate({
-                orderId: order.id,
-                status: "Cancelado",
-              })
-            }
+            onCancel={() => setRefusing({ id: order.id, customerName: order.customerName })}
           />
         ))
       ) : (
@@ -485,12 +492,7 @@ export default function SellerHomePage() {
             onUpdate={(status) =>
               updateOrderStatus.mutate({ orderId: order.id, status })
             }
-            onCancel={() =>
-              updateOrderStatus.mutate({
-                orderId: order.id,
-                status: "Cancelado",
-              })
-            }
+            onCancel={() => setRefusing({ id: order.id, customerName: order.customerName })}
           />
         ))
       ) : (
