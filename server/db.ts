@@ -6,6 +6,7 @@ import {
   eq,
   gt,
   gte,
+  ilike,
   inArray,
   isNull,
   lte,
@@ -886,9 +887,23 @@ export async function upsertUser(user: InsertUser): Promise<void> {
   }
 }
 
-export async function listAdminUsers(limit = 50, offset = 0) {
+/** Escapes the LIKE wildcards so a typed "%" or "_" matches itself. */
+function likePattern(text: string) {
+  return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
+
+export async function listAdminUsers(limit = 50, offset = 0, search?: string) {
   const db = await getDb();
   if (!db) return [];
+  const term = search?.trim();
+  const byId = term && /^#?\d+$/.test(term) ? Number(term.replace("#", "")) : null;
+  const where = term
+    ? or(
+        ilike(users.name, likePattern(term)),
+        ilike(users.email, likePattern(term)),
+        ...(byId ? [eq(users.id, byId)] : []),
+      )
+    : undefined;
   return db
     .select({
       id: users.id,
@@ -900,8 +915,37 @@ export async function listAdminUsers(limit = 50, offset = 0) {
       lastSignedIn: users.lastSignedIn,
     })
     .from(users)
+    .where(where)
+    .orderBy(desc(users.id))
     .limit(limit)
     .offset(offset);
+}
+
+/** "Name" (or the e-mail when there is no name) of each user id. */
+async function adminUserNames(ids: Array<number | null | undefined>) {
+  const wanted = [...new Set(ids.filter((id): id is number => typeof id === "number"))];
+  const names = new Map<number, string>();
+  const db = await getDb();
+  if (!db || !wanted.length) return names;
+  const rows = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(inArray(users.id, wanted));
+  for (const row of rows) names.set(row.id, row.name?.trim() || row.email || `Conta #${row.id}`);
+  return names;
+}
+
+async function adminStoreNames(ids: Array<number | null | undefined>) {
+  const wanted = [...new Set(ids.filter((id): id is number => typeof id === "number"))];
+  const names = new Map<number, string>();
+  const db = await getDb();
+  if (!db || !wanted.length) return names;
+  const rows = await db
+    .select({ id: stores.id, name: stores.name })
+    .from(stores)
+    .where(inArray(stores.id, wanted));
+  for (const row of rows) names.set(row.id, row.name);
+  return names;
 }
 
 export async function listAdminStores(limit = 50, offset = 0) {
@@ -921,13 +965,58 @@ export async function listAdminOrders(
   if (filters?.status) clauses.push(eq(orders.status, filters.status));
   if (filters?.flash === true) clauses.push(eq(orders.isFlash, 1));
   if (filters?.flash === false) clauses.push(eq(orders.isFlash, 0));
-  return db
+  const rows = await db
     .select()
     .from(orders)
     .where(clauses.length ? and(...clauses) : undefined)
     .orderBy(desc(orders.createdAt), desc(orders.id))
     .limit(limit)
     .offset(offset);
+  const [storeNames, customerNames] = await Promise.all([
+    adminStoreNames(rows.map((row) => row.storeId)),
+    adminUserNames(rows.map((row) => row.customerId)),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    storeName: storeNames.get(row.storeId) ?? null,
+    customerName: customerNames.get(row.customerId) ?? null,
+  }));
+}
+
+/** Everything the team needs to check one order: items, people and payment. */
+export async function getAdminOrderDetail(orderId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+  if (!order) return null;
+  const [items, orderPayments, assignment, storeNames, customerNames] = await Promise.all([
+    db
+      .select({
+        id: orderItems.id,
+        quantity: orderItems.quantity,
+        unitPrice: orderItems.unitPrice,
+        note: orderItems.note,
+        productName: products.name,
+      })
+      .from(orderItems)
+      .leftJoin(products, eq(products.id, orderItems.productId))
+      .where(eq(orderItems.orderId, orderId)),
+    db
+      .select({ id: payments.id, method: payments.method, status: payments.status })
+      .from(payments)
+      .where(eq(payments.orderId, orderId)),
+    getDeliveryAssignmentByOrder(orderId),
+    adminStoreNames([order.storeId]),
+    adminUserNames([order.customerId]),
+  ]);
+  return {
+    order,
+    storeName: storeNames.get(order.storeId) ?? null,
+    customerName: customerNames.get(order.customerId) ?? null,
+    courierName: assignment?.courierName ?? null,
+    items,
+    payments: orderPayments,
+  };
 }
 
 export async function listAdminTipSettlements(
@@ -937,40 +1026,64 @@ export async function listAdminTipSettlements(
     status?: TipSettlement["status"];
     destination?: TipSettlement["destination"];
   },
-): Promise<TipSettlement[]> {
+): Promise<Array<TipSettlement & { recipientName: string | null; storeName: string | null }>> {
   const db = await getDb();
   if (!db) return [];
   const clauses = [];
   if (filters?.status) clauses.push(eq(tipSettlements.status, filters.status));
   if (filters?.destination)
     clauses.push(eq(tipSettlements.destination, filters.destination));
-  return db
+  const rows = await db
     .select()
     .from(tipSettlements)
     .where(clauses.length ? and(...clauses) : undefined)
     .orderBy(desc(tipSettlements.createdAt), desc(tipSettlements.id))
     .limit(limit)
     .offset(offset);
+  const [recipients, storeNames] = await Promise.all([
+    adminUserNames(rows.map((row) => row.recipientUserId)),
+    adminStoreNames(rows.map((row) => row.storeId)),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    recipientName: row.recipientUserId ? recipients.get(row.recipientUserId) ?? null : null,
+    storeName: storeNames.get(row.storeId) ?? null,
+  }));
 }
 
+/** Payments with the order total (the amount charged) and the store. */
 export async function listAdminPayments(limit = 50, offset = 0) {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(payments).limit(limit).offset(offset);
+  const rows = await db
+    .select({ payment: payments, amount: orders.total, storeId: orders.storeId })
+    .from(payments)
+    .leftJoin(orders, eq(orders.id, payments.orderId))
+    .orderBy(desc(payments.createdAt), desc(payments.id))
+    .limit(limit)
+    .offset(offset);
+  const storeNames = await adminStoreNames(rows.map((row) => row.storeId));
+  return rows.map((row) => ({
+    ...row.payment,
+    amount: row.amount ?? null,
+    storeName: row.storeId ? storeNames.get(row.storeId) ?? null : null,
+  }));
 }
 
 export async function listAdminSupportTickets(
   limit = 50,
   offset = 0,
-): Promise<SupportTicket[]> {
+): Promise<Array<SupportTicket & { userName: string | null }>> {
   const db = await getDb();
   if (!db) return [];
-  return db
+  const rows = await db
     .select()
     .from(supportTickets)
     .orderBy(desc(supportTickets.updatedAt))
     .limit(limit)
     .offset(offset);
+  const names = await adminUserNames(rows.map((row) => row.userId));
+  return rows.map((row) => ({ ...row, userName: names.get(row.userId) ?? null }));
 }
 
 export async function updateSupportTicketStatus(
@@ -1158,13 +1271,109 @@ export async function createAdminAuditLog(
   return getInsertId(result);
 }
 
+/** Newest first, with who did it and the name of the store or courier. */
 export async function listAdminAuditLogs(
   limit = 50,
   offset = 0,
-): Promise<AdminAuditLog[]> {
+): Promise<Array<AdminAuditLog & { actorName: string | null; entityName: string | null }>> {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(adminAuditLogs).limit(limit).offset(offset);
+  const rows = await db
+    .select()
+    .from(adminAuditLogs)
+    .orderBy(desc(adminAuditLogs.createdAt), desc(adminAuditLogs.id))
+    .limit(limit)
+    .offset(offset);
+  const idsOf = (type: string) =>
+    rows.filter((row) => row.entityType === type).map((row) => row.entityId);
+  const courierIds = [
+    ...new Set(idsOf("courier_profile").filter((id): id is number => typeof id === "number")),
+  ];
+  const courierUsers = courierIds.length
+    ? await db
+        .select({ id: courierProfiles.id, userId: courierProfiles.userId })
+        .from(courierProfiles)
+        .where(inArray(courierProfiles.id, courierIds))
+    : [];
+  const [actors, storeNames, courierNames] = await Promise.all([
+    adminUserNames(rows.map((row) => row.actorId)),
+    adminStoreNames(idsOf("store")),
+    adminUserNames(courierUsers.map((row) => row.userId)),
+  ]);
+  const courierUserByProfile = new Map(courierUsers.map((row) => [row.id, row.userId]));
+  return rows.map((row) => {
+    let entityName: string | null = null;
+    if (row.entityId && row.entityType === "store") entityName = storeNames.get(row.entityId) ?? null;
+    if (row.entityId && row.entityType === "courier_profile") {
+      const userId = courierUserByProfile.get(row.entityId);
+      entityName = userId ? courierNames.get(userId) ?? null : null;
+    }
+    return { ...row, actorName: actors.get(row.actorId) ?? null, entityName };
+  });
+}
+
+/** The team's last decision about a store, with the reason it gave. */
+export async function getLatestStoreReview(
+  storeId: number,
+): Promise<{ decision: string | null; reason: string | null; createdAt: Date } | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const [row] = await db
+    .select({ metadata: adminAuditLogs.metadata, createdAt: adminAuditLogs.createdAt })
+    .from(adminAuditLogs)
+    .where(
+      and(
+        eq(adminAuditLogs.action, "store_reviewed"),
+        eq(adminAuditLogs.entityType, "store"),
+        eq(adminAuditLogs.entityId, storeId),
+      ),
+    )
+    .orderBy(desc(adminAuditLogs.createdAt), desc(adminAuditLogs.id))
+    .limit(1);
+  if (!row) return null;
+  let metadata: { decision?: unknown; reason?: unknown } = {};
+  try {
+    metadata = row.metadata ? JSON.parse(row.metadata) : {};
+  } catch {
+    metadata = {};
+  }
+  return {
+    decision: typeof metadata.decision === "string" ? metadata.decision : null,
+    reason:
+      typeof metadata.reason === "string" && metadata.reason.trim() ? metadata.reason.trim() : null,
+    createdAt: row.createdAt,
+  };
+}
+
+/**
+ * AI spend per store over the last `days` days, highest cost first. Usage
+ * with no store (customer assistant) is left out.
+ */
+export async function listAiUsageByStore(days = 30, limit = 20) {
+  const db = await getDb();
+  if (!db) return [];
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const cost = sql<string>`coalesce(sum(${aiUsage.costBrl}), 0)`;
+  const rows = await db
+    .select({
+      storeId: aiUsage.storeId,
+      requests: sql<number>`count(*)::int`,
+      images: sql<number>`coalesce(sum(${aiUsage.images}), 0)::int`,
+      costBrl: cost,
+    })
+    .from(aiUsage)
+    .where(and(gte(aiUsage.createdAt, since), sql`${aiUsage.storeId} is not null`))
+    .groupBy(aiUsage.storeId)
+    .orderBy(desc(cost))
+    .limit(limit);
+  const storeNames = await adminStoreNames(rows.map((row) => row.storeId));
+  return rows.map((row) => ({
+    storeId: row.storeId as number,
+    storeName: storeNames.get(row.storeId as number) ?? null,
+    requests: Number(row.requests),
+    images: Number(row.images),
+    costBrl: String(row.costBrl),
+  }));
 }
 
 export async function getAdminOverview() {
@@ -1517,6 +1726,19 @@ export async function listAdminCourierProfiles(limit = 50, offset = 0) {
     .orderBy(desc(courierProfiles.createdAt))
     .limit(Math.min(limit, 100))
     .offset(Math.max(offset, 0));
+}
+
+export async function getCourierProfileById(
+  profileId: number,
+): Promise<CourierProfile | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db
+    .select()
+    .from(courierProfiles)
+    .where(eq(courierProfiles.id, profileId))
+    .limit(1);
+  return rows[0];
 }
 
 export async function reviewCourierProfile(

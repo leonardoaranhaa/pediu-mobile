@@ -25,8 +25,15 @@ export function StoreReviewBanner() {
       <Text style={{ color: PEDIU.ink, fontSize: 13, lineHeight: 18 }}>
         {pending
           ? "Os clientes ainda não veem a loja. Quando a análise terminar, este aviso sai daqui e, com as notificações ligadas, você recebe um aviso no celular."
-          : "Fale com o suporte do Pediu para entender o que precisa mudar."}
+          : store.data?.reviewReason
+            ? "Corrija o que a equipe pediu e fale com o suporte do Pediu para uma nova análise."
+            : "Fale com o suporte do Pediu para entender o que precisa mudar."}
       </Text>
+      {!pending && store.data?.reviewReason ? (
+        <Text style={{ color: PEDIU.ink, fontSize: 13, lineHeight: 18, fontWeight: "800" }}>
+          Motivo: {store.data.reviewReason}
+        </Text>
+      ) : null}
     </View>
   );
 }
