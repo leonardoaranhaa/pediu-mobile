@@ -10,6 +10,13 @@ export function passwordResetEmailConfigured() {
   return Boolean(process.env.EMAIL_WEBHOOK_URL?.trim());
 }
 
+/** The e-mail change link needs the sender and the public address of the confirm page. */
+export function emailVerificationConfigured() {
+  return Boolean(
+    process.env.EMAIL_WEBHOOK_URL?.trim() && process.env.EMAIL_VERIFICATION_BASE_URL?.trim(),
+  );
+}
+
 export async function sendPasswordResetCode(input: { email: string; code: string }) {
   const endpoint = process.env.EMAIL_WEBHOOK_URL?.trim();
   if (!endpoint) return false;

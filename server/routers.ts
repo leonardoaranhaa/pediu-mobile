@@ -9,8 +9,11 @@ import {
   changeAccountPassword,
   LOGIN_ERROR,
   loginAccount,
+  normalizePhone,
   PASSWORD_ERROR,
+  PHONE_ERROR,
   RESET_ERROR,
+  SAME_PASSWORD_ERROR,
   requestPasswordReset,
   resetAccountPassword,
   SIGNUP_ERROR,
@@ -27,6 +30,7 @@ import {
   runAssistantChat,
 } from "./assistant";
 import { localModerationNote } from "../shared/ad-moderation";
+import { LAST_PAYMENT_METHOD_MESSAGE } from "../shared/account-rules";
 import { openAiFlagged } from "./_core/openai";
 import { createPixCharge, mercadoPagoConfigured } from "./payments";
 import {
@@ -76,7 +80,12 @@ import {
 } from "./domain/serviceability";
 import { withConcurrencyLimit, withTimeout } from "./_core/security";
 import crypto from "node:crypto";
-import { hashEmailToken, sendEmailVerification } from "./email-verification";
+import {
+  emailVerificationConfigured,
+  hashEmailToken,
+  passwordResetEmailConfigured,
+  sendEmailVerification,
+} from "./email-verification";
 import { generateAdCreative } from "./ad-generation";
 
 const orderStatusSchema = z.enum([
@@ -279,10 +288,15 @@ export const appRouter = router({
     }),
     changePassword: protectedProcedure
       .input(
-        z.object({
-          currentPassword: z.string().min(1).max(72),
-          nextPassword: z.string().min(8).max(72),
-        }),
+        z
+          .object({
+            currentPassword: z.string().min(1).max(72),
+            nextPassword: z.string().min(8).max(72),
+          })
+          .refine((input) => input.nextPassword !== input.currentPassword, {
+            message: SAME_PASSWORD_ERROR,
+            path: ["nextPassword"],
+          }),
       )
       .mutation(async ({ ctx, input }) => {
         try {
@@ -300,6 +314,11 @@ export const appRouter = router({
           });
         }
       }),
+    // Whether the server can send e-mail, so screens say so instead of pretending.
+    emailChannels: publicProcedure.query(() => ({
+      passwordReset: passwordResetEmailConfigured(),
+      emailChange: emailVerificationConfigured(),
+    })),
     requestPasswordReset: publicProcedure
       .input(z.object({ email: z.string().trim().email().max(320) }))
       .mutation(async ({ ctx, input }) => {
@@ -420,11 +439,27 @@ export const appRouter = router({
         }),
         update: protectedProcedure
           .input(
-            z.object({ name: z.string().trim().min(2).max(160).optional() }),
+            z.object({
+              name: z.string().trim().min(2).max(160).optional(),
+              // Empty clears the phone; anything else needs DDD + number.
+              phone: z.string().trim().max(32).optional(),
+            }),
           )
-          .mutation(async ({ ctx, input }) =>
-            toPublicAccount(await db.updateUserProfile(ctx.user.id, input)),
-          ),
+          .mutation(async ({ ctx, input }) => {
+            const changes: { name?: string; phone?: string | null } = {};
+            if (input.name !== undefined) changes.name = input.name;
+            if (input.phone !== undefined) {
+              try {
+                changes.phone = normalizePhone(input.phone);
+              } catch (error) {
+                throw new TRPCError({
+                  code: "BAD_REQUEST",
+                  message: error instanceof Error ? error.message : PHONE_ERROR,
+                });
+              }
+            }
+            return toPublicAccount(await db.updateUserProfile(ctx.user.id, changes));
+          }),
         requestEmailChange: protectedProcedure
           .input(z.object({ email: z.string().trim().email().max(320) }))
           .mutation(async ({ ctx, input }) => {
@@ -481,17 +516,18 @@ export const appRouter = router({
               cashEnabled: z.boolean().optional(),
             }),
           )
-          .mutation(({ ctx, input }) =>
-            db.updateCustomerPaymentPreferences(
-              ctx.user.id,
-              Object.fromEntries(
-                Object.entries(input).map(([key, value]) => [
-                  key,
-                  value ? 1 : 0,
-                ]),
-              ),
-            ),
-          ),
+          .mutation(async ({ ctx, input }) => {
+            const changes = Object.fromEntries(
+              Object.entries(input).map(([key, value]) => [key, value ? 1 : 0]),
+            ) as { pixEnabled?: number; cardEnabled?: number; cashEnabled?: number };
+            // Turning every method off would leave the checkout with no way to pay.
+            const current = await db.getCustomerPaymentPreferences(ctx.user.id);
+            const next = { ...current, ...changes };
+            if (!next.pixEnabled && !next.cardEnabled && !next.cashEnabled) {
+              throw new TRPCError({ code: "BAD_REQUEST", message: LAST_PAYMENT_METHOD_MESSAGE });
+            }
+            return db.updateCustomerPaymentPreferences(ctx.user.id, changes);
+          }),
       }),
     }),
     marketplace: router({
