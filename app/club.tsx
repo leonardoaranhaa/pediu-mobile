@@ -1,6 +1,6 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useState } from "react";
-import { Platform, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, OutlineButton, Page, PEDIU, PrimaryButton, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
@@ -10,6 +10,7 @@ import { router } from "expo-router";
 import { trpc } from "@/lib/trpc";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
+import { canCopyText, copyText } from "@/lib/copy-text";
 
 const PERKS = [
   { title: "Pontos em todo pedido", body: "R$ 1 vira 1 ponto após entrega. No Prata, 1,2×." },
@@ -34,14 +35,8 @@ function validUntil(expiresAt: Date | string | null | undefined) {
     : "";
 }
 
-// The app has no native clipboard module; the browser has its own.
-function canCopyOnWeb() {
-  return (
-    Platform.OS === "web" &&
-    typeof navigator !== "undefined" &&
-    typeof navigator.clipboard?.writeText === "function"
-  );
-}
+/** Points a redeem costs (100 points = R$ 5). */
+const REDEEM_POINTS = 100;
 
 function ClubCoupon({
   heading,
@@ -57,12 +52,7 @@ function ClubCoupon({
   const { theme } = useAppPreferences();
   const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
   const copyCode = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopy("done");
-    } catch {
-      setCopy("failed");
-    }
+    setCopy((await copyText(code)) ? "done" : "failed");
   };
   return (
     <Card>
@@ -80,7 +70,7 @@ function ClubCoupon({
         {code}
       </Text>
       <Text style={s.muted}>{detail}</Text>
-      {canCopyOnWeb() ? (
+      {canCopyText() ? (
         <OutlineButton
           title={copy === "done" ? "Código copiado" : "Copiar código"}
           onPress={() => void copyCode()}
@@ -91,8 +81,9 @@ function ClubCoupon({
         </Text>
       )}
       {copy === "failed" ? (
-        <Text style={[styles.hint, { color: theme.muted }]}>
-          Não deu para copiar. Selecione o código e copie.
+        // The browser refused the copy: say how to do it by hand, right here.
+        <Text accessibilityLiveRegion="polite" style={[styles.hint, styles.copyFailed, { color: theme.text, borderColor: theme.line }]}>
+          Este navegador não deixou copiar. Selecione o código acima (toque e segure, ou clique duas vezes) e copie. Ou toque em Usar no pedido.
         </Text>
       ) : null}
       {cartHasItems ? (
@@ -180,7 +171,7 @@ export default function ClubScreen() {
         <>
           <PrimaryButton
             title={redeem.isPending ? "Resgatando…" : "Resgatar 100 pts (R$ 5)"}
-            disabled={redeem.isPending || points < 100}
+            disabled={redeem.isPending || points < REDEEM_POINTS}
             onPress={() =>
               redeem.mutate({
                 blocks: 1,
@@ -188,6 +179,12 @@ export default function ClubScreen() {
               })
             }
           />
+          {points < REDEEM_POINTS && loyalty.data ? (
+            // Says why the button is off instead of a silent faded button (QA R2-66).
+            <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: theme.text, textAlign: "center" }]}>
+              Faltam {REDEEM_POINTS - points} pts para o resgate. Os pontos entram depois que cada pedido é entregue.
+            </Text>
+          ) : null}
           {newCode && redeem.data ? (
             <ClubCoupon
               heading="Cupom gerado"
@@ -249,4 +246,5 @@ const styles = themedStyleSheet(() => ({
   },
   longCode: { fontSize: 15, letterSpacing: 0.5 },
   hint: { fontSize: 12, lineHeight: 17 },
+  copyFailed: { fontSize: 13, lineHeight: 18, borderWidth: 1, borderRadius: 12, padding: 10 },
 }));

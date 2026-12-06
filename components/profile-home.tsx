@@ -81,6 +81,9 @@ export function ProfileHome() {
           <Row icon="receipt-long" title="Meus pedidos" subtitle="Acompanhe o que você pediu" onPress={() => router.push("/orders")} />
           <Row icon="location-on" title="Endereços" subtitle="Onde a entrega chega" onPress={() => router.push("/account/addresses")} />
           <Row icon="credit-card" title="Pagamentos" subtitle="Como você prefere pagar" onPress={() => router.push("/account/payment-methods")} />
+          {/* Coupons and the Club had no way in except a banner (QA R2-67). */}
+          <Row icon="workspace-premium" title="Clube Pediu" subtitle="Seus pontos e os cupons do Clube" onPress={() => router.push("/club")} />
+          <Row icon="local-offer" title="Cupons e vantagens" subtitle="Descontos que valem no seu pedido" onPress={() => router.push("/coupons")} />
         </Section>
       ) : null}
 
