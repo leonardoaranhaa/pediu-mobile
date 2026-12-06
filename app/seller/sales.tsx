@@ -56,6 +56,7 @@ export default function SellerSalesPage() {
               icon={sale.orderId ? "receipt-long" : "point-of-sale"}
               title={`${money(sale.total)} · ${PAYMENT_LABELS[sale.paymentMethod] ?? sale.paymentMethod}`}
               subtitle={`${sale.orderId ? `Pedido #${sale.orderId}` : "Venda no balcão"} · ${when(sale.createdAt)}${sale.note ? ` · ${sale.note}` : ""}`}
+              right={<View />}
             />
           ))}
         </View>

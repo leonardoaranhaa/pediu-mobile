@@ -117,6 +117,8 @@ import { sellerStoreStatus } from "@/lib/store-status";
 
 // The app colors of the active theme (accent, neutrals, surfaces).
 const COLORS = PEDIU;
+/** The merchant panel is used on counter tablets: wider than the customer's phone column. */
+const SELLER_MAX_WIDTH = 760;
 
 type Product = {
   id: number;
@@ -1246,6 +1248,8 @@ export default function HomeScreen() {
         style={[
           styles.appShell,
           { opacity: screenOpacity, backgroundColor: theme.canvas },
+          // The store runs on a counter tablet: use the room instead of a phone-wide column.
+          role === "seller" ? { maxWidth: SELLER_MAX_WIDTH } : null,
         ]}
       >
         {role !== "customer" ? <FloatingDecorations /> : null}
@@ -1383,6 +1387,7 @@ export default function HomeScreen() {
                 styles.scrollContent,
                 {
                   width: "100%",
+                  maxWidth: SELLER_MAX_WIDTH,
                   paddingBottom: scrollPaddingForFloatingBar(insets.bottom, Platform.OS),
                 },
               ]}
@@ -2864,7 +2869,11 @@ function SellerOrders({
 
           return (
             <View style={styles.sellerOrderCard} key={order.id}>
-              <Pressable style={styles.orderTop} onPress={() => router.push("/seller/orders")}>
+              <Pressable
+                accessibilityLabel={`Pedido #${order.id} de ${order.customerName?.trim() || "Cliente"}: abrir na cozinha`}
+                style={[styles.orderTop, { minHeight: 48 }]}
+                onPress={() => router.push("/seller/orders")}
+              >
                 <View>
                   <Text style={styles.eyebrow}>
                     {order.status.toUpperCase()} · #{order.id}
@@ -3824,13 +3833,14 @@ function SellerNav({
             <MaterialIcons
               name={icon as any}
               size={22}
-              color={active === key ? theme.onPrimary : theme.muted}
+              color={active === key ? theme.onPrimary : theme.onDeep}
             />
             {labelSize ? (
               <Text
                 numberOfLines={1}
                 maxFontSizeMultiplier={DOCK_LABEL_MAX_SCALE}
-                style={[styles.navLabel, active === key && styles.navLabelActive]}
+                // Inactive tabs sit on the deep bar: its own text color (muted read 2.1:1 in light mode).
+                style={[styles.navLabel, { color: theme.onDeep }, active === key && styles.navLabelActive]}
               >
                 {label}
               </Text>
@@ -3861,14 +3871,15 @@ const styles = themedStyleSheet(() => ({
   floatingBlobOne: {
     width: 170,
     height: 170,
-    backgroundColor: "#FFE2D5",
+    // Theme tints: the fixed light blobs showed through light dark-mode text.
+    backgroundColor: COLORS.coralSoft,
     top: 28,
     right: -92,
   },
   floatingBlobTwo: {
     width: 150,
     height: 150,
-    backgroundColor: "#DFF3E7",
+    backgroundColor: COLORS.peach,
     top: 420,
     left: -90,
   },
