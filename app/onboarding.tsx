@@ -21,7 +21,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { OnboardingStage, STAGE_PALETTE, type StageId } from "@/components/onboarding-stages";
+import { OnboardingStage, stagePalette, type StageId } from "@/components/onboarding-stages";
 import { Pop } from "@/components/pediu-motion";
 import { PediuMascot } from "@/components/pediu-mascot";
 import { PrimaryButton } from "@/components/pediu-page";
@@ -33,6 +33,7 @@ import {
   rememberOnboardingComplete,
 } from "@/lib/onboarding-gate";
 import { ONBOARDING_SLIDES, type OnboardingSlide } from "@/lib/onboarding-content";
+import { isDarkTheme, withAlpha } from "@/lib/app-preferences-core";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
@@ -40,13 +41,14 @@ const SLIDES = ONBOARDING_SLIDES;
 
 function Segment({
   state,
-  onStage,
+  color,
   onPress,
   label,
   interactive,
 }: {
   state: "done" | "active" | "next";
-  onStage: "light" | "dark";
+  /** The stage's foreground colour: the bar is a faint track of it, filled solid. */
+  color: string;
   onPress: () => void;
   label: string;
   /** False when the bar is too narrow for a 48dp target: it is then only a progress mark. */
@@ -57,8 +59,8 @@ function Segment({
     width: withTiming(state === "next" ? "0%" : "100%", { duration: reduced ? 0 : 320 }),
   }));
   const bar = (
-    <View style={[styles.segment, { backgroundColor: onStage === "light" ? "rgba(255,255,255,0.35)" : "rgba(26,18,12,0.16)" }]}>
-      <Animated.View style={[styles.segmentFill, { backgroundColor: onStage === "light" ? "#FFFFFF" : THEMED_TOKENS.text }, fill]} />
+    <View style={[styles.segment, { backgroundColor: withAlpha(color, 0.3) }]}>
+      <Animated.View style={[styles.segmentFill, { backgroundColor: color }, fill]} />
     </View>
   );
   if (!interactive) return <View style={styles.segmentTarget}>{bar}</View>;
@@ -87,7 +89,7 @@ export default function OnboardingScreen() {
   const listRef = useRef<FlatList<OnboardingSlide>>(null);
 
   const slide = SLIDES[index];
-  const palette = STAGE_PALETTE[slide.id as StageId];
+  const palette = stagePalette(slide.id as StageId, theme);
   const isLast = index === SLIDES.length - 1;
 
   const goTo = useCallback((next: number) => {
@@ -152,7 +154,7 @@ export default function OnboardingScreen() {
           customization={customization}
         />
         <View style={styles.copy}>
-          <Text style={[styles.eyebrow, { color: STAGE_PALETTE[item.id as StageId].accent }]}>{item.eyebrow}</Text>
+          <Text style={[styles.eyebrow, { color: stagePalette(item.id as StageId, theme).accent }]}>{item.eyebrow}</Text>
           <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
             {item.title}
           </Text>
@@ -167,7 +169,7 @@ export default function OnboardingScreen() {
     const web = Platform.OS === "web";
     return (
       <View style={[styles.root, styles.where, { backgroundColor: theme.canvas, paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
-        <StatusBar style="dark" />
+        <StatusBar style={isDarkTheme(theme) ? "light" : "dark"} />
         <Pressable
           onPress={() => setPhase("stories")}
           accessibilityRole="button"
@@ -254,7 +256,7 @@ export default function OnboardingScreen() {
             <Segment
               key={item.id}
               state={i < index ? "done" : i === index ? "active" : "next"}
-              onStage={palette.onStage}
+              color={palette.fg}
               onPress={() => goTo(i)}
               label={`Ir para etapa ${i + 1}`}
               interactive={segmentWidth >= 48}
@@ -263,7 +265,7 @@ export default function OnboardingScreen() {
         </View>
         {!isLast ? (
           <Pressable onPress={() => void finish()} accessibilityRole="button" accessibilityLabel="Pular apresentação" style={styles.skip}>
-            <Text style={[styles.skipText, { color: palette.onStage === "light" ? "#FFFFFF" : THEMED_TOKENS.text }]}>Pular</Text>
+            <Text style={[styles.skipText, { color: palette.fg }]}>Pular</Text>
           </Pressable>
         ) : null}
       </View>
@@ -321,16 +323,16 @@ const styles = themedStyleSheet(() => ({
     color: THEMED_TOKENS.muted,
   },
   footer: { marginTop: "auto", paddingHorizontal: 24, gap: 4 },
-  secondary: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  secondary: { minHeight: 48, alignItems: "center", justifyContent: "center" },
   secondaryText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "800", color: THEMED_TOKENS.muted },
   where: { paddingHorizontal: 24, justifyContent: "space-between", backgroundColor: THEMED_TOKENS.canvas },
   back: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: THEMED_TOKENS.surface,
     borderWidth: 1,
     borderColor: THEMED_TOKENS.line,
   },
@@ -344,7 +346,7 @@ const styles = themedStyleSheet(() => ({
     justifyContent: "center",
     overflow: "hidden",
   },
-  whereStreet: { position: "absolute", backgroundColor: "#FFFFFF", opacity: 0.7, borderRadius: 4 },
+  whereStreet: { position: "absolute", backgroundColor: THEMED_TOKENS.surface, opacity: 0.7, borderRadius: 4 },
   whereMascot: { position: "absolute", left: "50%", marginLeft: 46, bottom: -22 },
   whereHalo: {
     position: "absolute",

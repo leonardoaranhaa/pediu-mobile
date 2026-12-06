@@ -96,11 +96,12 @@ export default function PrivacyScreen() {
               subtitle={versionLine}
               route={LEGAL_ROUTES[kind]}
               accessibilityLabel={`Ler ${CONSENT_TITLES[kind]}. ${status}. ${versionLine}`}
-              right={
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <MaterialIcons name={accepted ? "check-circle" : "schedule"} size={16} color={accepted ? theme.primary : theme.muted} />
+              // Under the title, not beside it: with large text the status on the
+              // right left the title one letter per line (R2-14).
+              status={
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+                  <MaterialIcons name={accepted ? "check-circle" : "schedule"} size={16} color={accepted ? theme.success : theme.muted} />
                   <Text style={{ color: accepted ? theme.ink : theme.muted, fontWeight: "900", fontSize: 12 }}>{status}</Text>
-                  <MaterialIcons name="chevron-right" size={21} color={theme.muted} />
                 </View>
               }
             />

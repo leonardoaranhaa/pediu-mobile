@@ -27,6 +27,18 @@ import {
 const LEGACY_CART_STORAGE_KEY = "pediu:cart:v1";
 const userCartStorageKey = (userId: number) => `pediu:cart:user:${userId}:v1`;
 
+export type AddItemOptions = {
+  /** Empty the bag first: the customer chose to swap another store's items for this one. */
+  replaceCart?: boolean;
+};
+
+export type AddItemResult = {
+  ok: boolean;
+  error?: string;
+  /** The bag holds another store's items (see addProductToCart). */
+  conflict?: { storeName: string };
+};
+
 type CartContextValue = {
   items: CartItem[];
   hydrated: boolean;
@@ -38,7 +50,8 @@ type CartContextValue = {
   addItem: (
     product: CartProduct,
     quantity?: number,
-  ) => { ok: boolean; error?: string };
+    options?: AddItemOptions,
+  ) => AddItemResult;
   updateQuantity: (productId: number | string, quantity: number) => void;
   updateNote: (productId: number | string, note: string) => void;
   removeItem: (productId: number | string) => void;
@@ -152,17 +165,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [hydrated, items, sessionUserId]);
 
   const addItem = useCallback(
-    (product: CartProduct, quantity = 1) => {
+    (product: CartProduct, quantity = 1, options?: AddItemOptions): AddItemResult => {
       if (sessionUserId === undefined)
         return { ok: false, error: "Aguarde um instante e tente de novo." };
       if (sessionUserId === null)
         return { ok: false, error: "Entre para salvar itens na sua sacola." };
       if (!hydrated)
         return { ok: false, error: "Aguarde a sacola terminar de carregar." };
-      const result = addProductToCart(items, product, quantity);
+      const result = addProductToCart(options?.replaceCart ? [] : items, product, quantity);
       if (result.error) {
         setError(result.error);
-        return { ok: false, error: result.error };
+        return { ok: false, error: result.error, conflict: result.conflict };
       }
       setError(null);
       setItems(result.items);

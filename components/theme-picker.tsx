@@ -25,6 +25,7 @@ import {
   type AppMascotStyle,
   type AppTheme,
 } from "@/lib/app-preferences";
+import { themeForMode, withAlpha } from "@/lib/app-preferences-core";
 import { trpc } from "@/lib/trpc";
 import { APPEARANCE_MODES, type AppearanceMode } from "@/lib/appearance-mode";
 import { useReducedMotion } from "react-native-reanimated";
@@ -223,17 +224,17 @@ function MascotStyleOption({
   > = {
     classic: {
       title: "Pediu original",
-      subtitle: "Coral e acolhedor",
+      subtitle: "Nas cores da sua paleta",
       icon: "favorite",
     },
     ocean: {
       title: "Pediu onda",
-      subtitle: "Fresco e vibrante",
+      subtitle: "Azul fresco e vibrante",
       icon: "water-drop",
     },
     sunset: {
       title: "Pediu pôr do sol",
-      subtitle: "Doce e criativo",
+      subtitle: "Rosa, doce e criativo",
       icon: "wb-sunny",
     },
   };
@@ -459,6 +460,7 @@ export function ThemePicker({
   const {
     themeId,
     theme,
+    colorScheme,
     appearanceMode,
     setAppearanceMode,
     setTheme,
@@ -559,17 +561,25 @@ export function ThemePicker({
           }}
         />
       </View>
-      <View
-        style={{
-          width: "100%",
-          minWidth: 0,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 10,
-          backgroundColor: theme.canvas,
-          borderRadius: 16,
-          padding: 10,
-        }}
+      {/* The whole preview opens the Studio: only the small "Abrir" chip did (R2-60). */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Abrir personalização: cores, modo claro ou escuro e mascote"
+        onPress={() => setVisible(true)}
+        style={({ pressed }) => [
+          {
+            width: "100%",
+            minWidth: 0,
+            minHeight: 64,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            backgroundColor: theme.canvas,
+            borderRadius: 16,
+            padding: 10,
+          },
+          pressed && { opacity: 0.85 },
+        ]}
       >
         <PediuMascot
           theme={theme}
@@ -586,25 +596,19 @@ export function ThemePicker({
             · toque para ajustar
           </Text>
         </View>
-        <Pressable
-          accessibilityLabel="Abrir personalização"
-          onPress={() => setVisible(true)}
-          style={{ minWidth: 48, minHeight: 48, marginVertical: -8, justifyContent: "center" }}
+        <View
+          style={{
+            backgroundColor: theme.primary,
+            borderRadius: 12,
+            paddingHorizontal: 12,
+            paddingVertical: 9,
+          }}
         >
-          <View
-            style={{
-              backgroundColor: theme.deep,
-              borderRadius: 12,
-              paddingHorizontal: 11,
-              paddingVertical: 9,
-            }}
-          >
-            <Text style={{ color: theme.onDeep, fontSize: 11, fontWeight: "900" }}>
-              Abrir
-            </Text>
-          </View>
-        </Pressable>
-      </View>
+          <Text style={{ color: theme.onPrimary, fontSize: 12, fontWeight: "900" }}>
+            Personalizar
+          </Text>
+        </View>
+      </Pressable>
       <Modal
         visible={visible}
         transparent
@@ -766,7 +770,7 @@ export function ThemePicker({
                   </Text>
                   <Text
                     numberOfLines={3}
-                    style={{ color: theme.muted, fontSize: 11, lineHeight: 16 }}
+                    style={{ color: withAlpha(theme.onDeep, 0.82), fontSize: 11, lineHeight: 16 }}
                   >
                     {customization.mascotEnabled
                       ? "Ele reage quando você escolhe seus itens."
@@ -798,7 +802,9 @@ export function ThemePicker({
                 {APP_THEMES.map((item) => (
                   <ThemeOption
                     key={item.id}
-                    theme={item}
+                    // Each palette as it looks in the current mode: the light
+                    // versions glared in dark mode (R2-59).
+                    theme={themeForMode(item, colorScheme)}
                     selected={item.id === themeId}
                     motionEnabled={customization.motionEnabled}
                     onPress={() => chooseTheme(item.id)}
@@ -880,6 +886,7 @@ export function ThemePicker({
                   alignItems: "center",
                   justifyContent: "center",
                   gap: 7,
+                  minHeight: 48,
                   paddingVertical: 10,
                 }}
               >

@@ -14,7 +14,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | ID | Sev. | Achado | Visto por | Situação | Correção | Observação |
 |---|---|---|---|---|---|---|
 | R2-01 | P1 | Sacola não avisa item esgotado; fechamento bloqueia sem dizer qual item (sacola / finalizar pedido) | 05 | Corrigido | 576595c, 12495a6 | A sacola marca o item esgotado e trava o Continuar dizendo qual é; o fechamento lista o item com "Tirar da sacola". |
-| R2-02 | P1 | Categoria Mercado no Início vazia, mas a Busca mostra um mercado (início) | 05 | Pendente | | Frente D checkout/busca |
+| R2-02 | P1 | Categoria Mercado no Início vazia, mas a Busca mostra um mercado (início) | 05 | Corrigido | 49c6ea7 | A categoria Mercado do Início pede as lojas do tipo mercado e mostra os produtos delas, como a Busca. |
 | R2-03 | P1 | Endereço sem destinatário mostra 'Confira a senha e tente de novo' (Meus endereços) | 09 | Corrigido | a552918, 754727a | O erro de validação nomeia o campo e o formulário marca "Informe o nome de quem recebe." |
 | R2-04 | P1 | Esqueci a senha sem saída: suporte sem link e exige login (Esqueci a senha / Suporte) | 09 | Corrigido | a552918, 95d76dc | Esqueci a senha e o suporte sem login oferecem o e-mail do suporte, que manda o código gerado pelo admin. |
 | R2-05 | P1 | Recusar cancela o pedido na hora, sem confirmação nem desfazer (pedidos) | 11 | Corrigido | 9997a16, ec1562a | "Recusar" abre uma folha que pede o motivo e confirmação; o cliente recebe o motivo no aviso e no pedido. |
@@ -24,18 +24,18 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-09 | P1 | Fechar o app apaga o cadastro de motoboy em andamento (cadastro-motoboy) | 12 | Corrigido | 1b3e647 | O cadastro guarda um rascunho por conta neste celular e volta com "Continuamos de onde você parou"; as fotos dos documentos não ficam guardadas e o aviso pede para escolher de novo. |
 | R2-10 | P1 | Recusar loja e suspender motoboy sem confirmação nem motivo (/admin/stores, /admin/couriers) | 14 | Corrigido | 54be1f8, c7f3e75 | Recusar loja e suspender ou recusar motoboy pedem confirmação e motivo; o servidor exige o motivo e o lojista e o motoboy o leem no app. |
 | R2-11 | P2 | Botões da tela do PIX encostados nas bordas (pagamento PIX, order/success) | 02, 07 | Corrigido | d5b7916 | Os botões da tela de confirmação/PIX têm a margem lateral da página e 48 dp. |
-| R2-12 | P2 | Busca sem internet não avisa (busca, central-motoboy) | 05, 12 | Pendente | | Frente D checkout/busca |
-| R2-13 | P2 | Ilustrações do onboarding ilegíveis no escuro e com cores do Clássico (onboarding) | 02 | Pendente | | Frente E tema |
-| R2-14 | P2 | Com fonte grande, Termos de uso vira uma letra por linha (segurança e privacidade) | 02 | Pendente | | Frente D checkout/busca |
-| R2-15 | P2 | Botões rosa com texto branco abaixo do contraste no escuro (tour/busca/ajuda) | 02 | Pendente | | Frente E tema |
+| R2-12 | P2 | Busca sem internet não avisa (busca, central-motoboy) | 05, 12 | Corrigido | 2e0c23d | A Busca mostra o aviso "Sem conexão com a internet" (o mesmo das telas de pedidos) e diz que os resultados podem ser antigos; a central do motoboy já tinha o aviso (R1-48). |
+| R2-13 | P2 | Ilustrações do onboarding ilegíveis no escuro e com cores do Clássico (onboarding) | 02 | Corrigido | 04b0ac2 | As cores das ilustrações seguem a paleta e o modo: topo, cartões, balões, chips e o ✓ da paleta em uso ficam legíveis no escuro e sem o vermelho do Clássico. |
+| R2-14 | P2 | Com fonte grande, Termos de uso vira uma letra por linha (segurança e privacidade) | 02 | Corrigido | df9f2cf | O "Aceito/Pendente" fica embaixo do título, então "Termos de uso" não vira uma letra por linha com fonte grande. |
+| R2-15 | P2 | Botões rosa com texto branco abaixo do contraste no escuro (tour/busca/ajuda) | 02 | Corrigido | 7ac409d | Botões e chips na cor da paleta usam a cor de texto própria dela (escura no escuro): tour, chip Tudo/Preço/Aplicar da Busca, Ajuda e Mercado. |
 | R2-16 | P2 | Sugestões do assistente não fazem nada sem IA, nem o que o app já sabe (assistente) | 03 | Pendente | | Frente G assistente/offline |
 | R2-17 | P2 | Sem internet o chat fica mudo, perde a 2ª mensagem e culpa o assistente (assistente) | 03 | Pendente | | Frente G assistente/offline |
 | R2-18 | P2 | Texto 'Ele reage quando…' com contraste 2,11 no Estúdio (claro) (aparência/estúdio) | 03 | Pendente | | Frente F acessibilidade |
 | R2-19 | P2 | Cupom aplicado some sem aviso ao sair do checkout ou recarregar (checkout) | 04 | Corrigido | 12495a6 | Cupom, pagamento e gorjeta ficam salvos por loja (1 dia) e voltam ao sair do checkout ou recarregar; cupom recusado mostra o motivo. |
 | R2-20 | P2 | Cupom inválido some com a conferência e mostra 'Atualizar cotação'; botão vira Remover (checkout) | 04 | Corrigido | 576595c, 12495a6 | Cupom recusado não apaga a conferência: o motivo fica sob o campo, o botão segue "Aplicar" e não existe mais "Atualizar cotação". |
-| R2-21 | P2 | Campo 'Até (R$)' do filtro de preço fica fora da tela (busca/preço) | 05 | Pendente | | Frente D checkout/busca |
-| R2-22 | P2 | Busca não acha palavra sem acento (busca) | 05 | Pendente | | Frente D checkout/busca |
-| R2-23 | P2 | Item de outra loja: bloqueia sem oferecer trocar a sacola (produto) | 05 | Pendente | | Frente D checkout/busca |
+| R2-21 | P2 | Campo 'Até (R$)' do filtro de preço fica fora da tela (busca/preço) | 05 | Corrigido | 2e0c23d | Os campos De e Até dividem a linha e encolhem (não saem da tela nem rolam a página) e ficam um embaixo do outro com fonte grande. |
+| R2-22 | P2 | Busca não acha palavra sem acento (busca) | 05 | Corrigido | a6f199d | A busca ignora acentos no servidor (lower + translate, sem migração) e no cardápio da loja: "acai" acha "Açaí". |
+| R2-23 | P2 | Item de outra loja: bloqueia sem oferecer trocar a sacola (produto) | 05 | Corrigido | e519e74 | Item de outra loja pergunta "Trocar a sacola?" e, se a pessoa aceitar, esvazia a sacola e adiciona o item (produto e Mercado). |
 | R2-24 | P2 | Opções escolhidas não são anunciadas como selecionadas (produto/checkout/cadastro) | 06 | Pendente | | Frente F acessibilidade |
 | R2-25 | P2 | Apresentação com fonte grande esconde o texto de cada página (onboarding) | 06 | Pendente | | Frente F acessibilidade |
 | R2-26 | P2 | Entregar em no topo da home não faz nada no web (home) | 06 | Pendente | | Frente F acessibilidade |
@@ -70,22 +70,22 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-55 | P2 | Chips de ação/filtro do admin com 30-34 px (/admin/stores, orders, tips, support) | 14 | Corrigido | c7f3e75, ad485a6, 5c9a0c8 | Chips de ação e filtro do admin (lojas, entregadores, pedidos, gorjetas, suporte) têm 48 dp. |
 | R2-56 | P3 | Status Pedido recebido x Aguardando PIX (acompanhar pedido) | 02, 07 | Corrigido | 576595c, d5b7916, 23c27df | Acompanhar, Meus pedidos e /orders dizem "Aguardando PIX" enquanto o PIX não é pago. |
 | R2-57 | P3 | Alvos de 44 a 45 dp (várias, varias) | 06, 12 | Pendente | | Frente F acessibilidade |
-| R2-58 | P3 | Estilo do mascote só muda o cachecol (estúdio) | 02 | Pendente | | Frente E tema |
-| R2-59 | P3 | Cartões claros no modo escuro (Estúdio e aviso da sacola) (estúdio/loja) | 02 | Pendente | | Frente E tema |
-| R2-60 | P3 | Textos e pequenos polimentos (mercado no checkout, Pizza sem resultado, ofertas ligadas, alvos pequenos) (vários) | 02 | Pendente | | Frente D checkout/busca |
+| R2-58 | P3 | Estilo do mascote só muda o cachecol (estúdio) | 02 | Corrigido | 04b0ac2 | O estilo do mascote veste corpo, rosto e cachecol com a sua paleta; "Pediu original" segue a paleta do app e os textos dizem isso. |
+| R2-59 | P3 | Cartões claros no modo escuro (Estúdio e aviso da sacola) (estúdio/loja) | 02 | Corrigido | 04b0ac2, 7ac409d | Os cartões de paleta do Estúdio mostram cada paleta no modo atual e o aviso "foi para a sacola" é uma barra escura nos dois modos. |
+| R2-60 | P3 | Textos e pequenos polimentos (mercado no checkout, Pizza sem resultado, ofertas ligadas, alvos pequenos) (vários) | 02 | Parcial | 07f37c3, 2e0c23d, 04b0ac2, 8b422e3 | Feito: Pizza com resultado nos dados de exemplo, X da busca com 48 dp e rótulo, Restaurar com 48 dp, legenda da prévia legível e prévia inteira abre o Estúdio; ofertas já começam desligadas. Falta: texto de mercado no checkout (R2-74, frente D1/F), Aparência do Perfil e visitante (conta) e botões de Meus pedidos (R2-87). |
 | R2-61 | P3 | Alvos <48dp no assistente (X 44, chips e campo 40) e na dica do Início (assistente) | 03 | Pendente | | Frente G assistente/offline |
 | R2-62 | P3 | Microfone do assistente sem retorno nem explicação (assistente) | 03 | Pendente | | Frente G assistente/offline |
 | R2-63 | P3 | Conversa se apaga ao fechar; assistente só no Início (assistente) | 03 | Pendente | | Frente G assistente/offline |
-| R2-64 | P3 | Topo vermelho no onboarding com Oceano; cartões de paleta claros no escuro; termos Pendente (apresentação/estúdio/privacidade) | 03 | Pendente | | Frente E tema |
+| R2-64 | P3 | Topo vermelho no onboarding com Oceano; cartões de paleta claros no escuro; termos Pendente (apresentação/estúdio/privacidade) | 03 | Corrigido | 04b0ac2, 07f37c3 | Topo do onboarding na cor da paleta (Oceano fica azul), cartões de paleta escuros no escuro e as contas de exemplo já aceitam os termos no cadastro, como o app faz. |
 | R2-65 | P3 | Desconto não aparece no acompanhamento nem no painel do lojista (acompanhar pedido) | 04 | Corrigido | d5b7916, 23c27df | O acompanhamento lista itens, entrega, gorjeta, desconto do cupom e total; o cartão do lojista mostra a linha do cupom. |
 | R2-66 | P3 | Resgatar desabilitado sem dizer quantos pontos faltam (clube) | 04 | Corrigido | a242b43 | Abaixo do Resgatar aparece "Faltam N pts para o resgate". |
 | R2-67 | P3 | Sem entrada para cupons/Clube no Perfil (perfil) | 04 | Corrigido | a242b43 | O Perfil ganhou "Clube Pediu" e "Cupons e vantagens". |
 | R2-68 | P3 | Com letra grande, valores do checkout quebram em duas linhas (checkout) | 04 | Corrigido | 12495a6, d5b7916 | Valores com espaço inseparável e sem encolher, então "R$ 23,00" não quebra; verificar visualmente com letra 1,4×. |
 | R2-69 | P3 | Botões −/+ do produto e Pular/Próximo do tour com 44 dp (produto) | 04 | Pendente | | Frente F acessibilidade |
 | R2-70 | P3 | Copiar código falhou (incerto, navegador de teste) (clube) | 04 | Corrigido | a242b43 | A cópia tenta a área de transferência e o comando de cópia; se o navegador recusar, explica ao lado como copiar à mão (confirmar em aparelho). |
-| R2-71 | P3 | Pequenos problemas de texto e polimento na busca e no produto (busca/produto) | 05 | Pendente | | Frente D checkout/busca |
+| R2-71 | P3 | Pequenos problemas de texto e polimento na busca e no produto (busca/produto) | 05 | Corrigido | 2e0c23d, e519e74 | Faixa invertida ou inválida diz o que corrigir, a mensagem vazia só fala em preço com filtro ligado, sem contorno preto no campo, dica sem passar por baixo da estrelinha; no esgotado o +/− fica desativado e o botão sem seta. |
 | R2-72 | P3 | Áreas de toque de 44 a 46 dp; X da busca com 18 dp (várias) | 05 | Pendente | | Frente F acessibilidade |
-| R2-73 | P3 | Dados de exemplo da loja mercado sem itens de mercado (loja mercado) | 05 | Pendente | | Frente D checkout/busca |
+| R2-73 | P3 | Dados de exemplo da loja mercado sem itens de mercado (loja mercado) | 05 | Corrigido | 07f37c3 | Só dados de exemplo (simulador): a loja mercado vende banana e tomate por kg, ovos por caixa de 12, arroz, leite e refrigerante. |
 | R2-74 | P3 | Texto de mercado num pedido de lanche (checkout) | 06 | Pendente | | Frente F acessibilidade |
 | R2-75 | P3 | Polimento de layout com fonte grande (várias) | 06 | Pendente | | Frente F acessibilidade |
 | R2-76 | P3 | Itens do Perfil com nome falado sem pausa (perfil) | 06 | Pendente | | Frente F acessibilidade |
@@ -98,7 +98,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-83 | P3 | Polimento: vazio na apresentação, aviso cobre voltar, alvos 40-46px, contraste VENDA 4,02, sem pergunta de troco (vários) | 07 | Pendente | | Frente F acessibilidade |
 | R2-84 | P3 | Cancelar offline sem retorno e executado depois sozinho (meus pedidos) | 08 | Corrigido | d5b7916, 23c27df | Sem internet o cancelar avisa que o pedido não foi cancelado, e nada fica pendente para depois. |
 | R2-85 | P3 | Acompanhar offline sem indicação de desatualizado (acompanhar pedido) | 08 | Corrigido | d5b7916 | Sem internet o acompanhamento mostra que o status pode estar desatualizado e mantém o último status na tela. |
-| R2-86 | P3 | Opção do produto se perde após login (produto) | 08 | Pendente | | Frente D checkout/busca |
+| R2-86 | P3 | Opção do produto se perde após login (produto) | 08 | Corrigido | e519e74 | As opções e a quantidade escolhidas antes de entrar voltam marcadas no produto depois do login, com um aviso para tocar em Adicionar. |
 | R2-87 | P3 | Botões de Meus pedidos com 40 dp e do tour/aviso com 44 dp (meus pedidos) | 08 | Pendente | | Frente F acessibilidade |
 | R2-88 | P3 | Checkout longo; sem tela de sucesso após toque triplo (incerto) (checkout) | 08 | Corrigido | 12495a6, d5b7916 | Um toque = um pedido e só o primeiro sucesso abre a confirmação, cujos botões esperam 0,7 s; as regras de cancelamento ficam recolhidas para encurtar a tela. |
 | R2-89 | P3 | Validações caladas (telefone, CEP, botão sem motivo, código de 7 dígitos) (Cadastro/Endereços/Esqueci a senha) | 09 | Corrigido | 754727a, 95d76dc, 6e99964 | Telefone, CEP, código e campos do endereço dizem o que falta, e os botões explicam em vez de ficarem apagados. |
@@ -180,7 +180,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 |---|---|---|---|---|---|---|
 | P-01 | P1 | Textos principais ilegíveis no escuro (sacola, checkout, código do motoboy) | 02-cliente-noturno-temas | Corrigido | 47b28e0 + 8f352e6, 7a936ac, 6236f5e | Sacola, checkout, código do motoboy e títulos legíveis no escuro |
 | P-02 | P1 | Observação do item perde os espaços ao digitar | 02-cliente-noturno-temas | Corrigido | 538bcec |  |
-| P-03 | P2 | Títulos do onboarding invisíveis no escuro | 02-cliente-noturno-temas | Voltou (R2) | 47b28e0 | ; rodada 2: voltou/parcial (visto por 02) |
+| P-03 | P2 | Títulos do onboarding invisíveis no escuro | 02-cliente-noturno-temas | Corrigido | 04b0ac2 | Títulos e textos do onboarding legíveis no escuro; "ACOMPANHE" usa a cor do texto e as ilustrações seguem a paleta (visto em Oceano e Clássico escuros). |
 | P-04 | P2 | Cores do Clássico vazam nos temas Pôr do sol/Onda | 02-cliente-noturno-temas | Corrigido | 8f352e6, 7a936ac, 6236f5e | Barra Ver sacola, preços, totais, PEDIDO #, botões e PIX seguem o tema; vermelho só para erro e ações destrutivas |
 | P-05 | P2 | Cartões e campos brancos/creme no modo escuro | 02-cliente-noturno-temas | Corrigido | 8f352e6, 7a936ac, 6236f5e | Cartões, campos e caixas usam a superfície do tema no escuro |
 | P-06 | P2 | Estilo do mascote não sincroniza com a conta apesar do texto prometer | 02-cliente-noturno-temas | Corrigido | 4206022 | Texto agora diz a verdade: a paleta vai com a conta, o mascote fica no celular. Salvar o mascote na conta pede coluna nova (migração), não feito |

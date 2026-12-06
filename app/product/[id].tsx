@@ -18,6 +18,8 @@ import { OptionGroupPicker } from "@/components/option-group-picker";
 import { formatCatalogPrice, unitSubtitle } from "@/shared/market-units";
 import { formatMoney } from "@/shared/pilot-ops";
 import { announceCartAdded, cartAddedMessage } from "@/lib/cart-feedback";
+import { addOrOfferBagSwap } from "@/lib/cart-swap";
+import { rememberProductDraft, takeProductDraft } from "@/lib/product-draft";
 
 export default function ProductDetailPage() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -28,10 +30,14 @@ export default function ProductDetailPage() {
   );
   const { isAuthenticated } = useAuth();
   const { addItem } = useCart();
-  const [quantity, setQuantity] = useState(1);
-  const [notice, setNotice] = useState("");
+  // Choices made before signing in come back with the visitor (R2-86).
+  const [draft] = useState(() => takeProductDraft(productId));
+  const [quantity, setQuantity] = useState(draft?.quantity ?? 1);
+  const [notice, setNotice] = useState(
+    draft ? "Suas escolhas continuam aqui. Toque em Adicionar para pôr na sacola." : "",
+  );
   // Nothing starts selected: the customer picks every add-on themselves.
-  const [selected, setSelected] = useState<OptionSelection>({});
+  const [selected, setSelected] = useState<OptionSelection>(draft?.selected ?? {});
   // A required group left empty is outlined and scrolled into view on "Adicionar".
   const [missingGroupId, setMissingGroupId] = useState<number | null>(null);
   const scrollRef = useRef<ScrollView | null>(null);
@@ -77,6 +83,7 @@ export default function ProductDetailPage() {
 
   const unitPrice = Number(product.price) + extra;
   const storeClosed = detail.storeOpen === false;
+  const canAdd = !storeClosed && Boolean(product.available);
   const chosen = selectedOptionChoices(detail.options, selected).map(({ group, choice }) => ({
     id: choice.id,
     groupId: group.id,
@@ -85,7 +92,7 @@ export default function ProductDetailPage() {
     priceDelta: String(choice.priceDelta),
   }));
 
-  const addToCart = () => {
+  const addToCart = async () => {
     if (storeClosed) {
       setNotice(detail.nextOpenLabel ?? "Esta loja está fechada agora.");
       return;
@@ -99,11 +106,11 @@ export default function ProductDetailPage() {
       return;
     }
     if (!isAuthenticated) {
+      rememberProductDraft(product.id, { selected, quantity });
       askToJoin({ action: "cart", returnTo: `/product/${product.id}` });
       return;
     }
-    const result = addItem(
-      {
+    const cartProduct = {
         id: product.id,
         storeId: product.storeId,
         name: product.name,
@@ -118,9 +125,16 @@ export default function ProductDetailPage() {
         packSize: product.packSize,
         options: chosen,
         emoji: product.category === "Lanches" ? "🍔" : product.category === "Doces" ? "🍰" : detail.storeKind === "market" ? "🛒" : "🍽️",
-      },
-      quantity,
+    };
+    // Another store's items in the bag: offer to swap the bag instead of only refusing (R2-23).
+    const result = await addOrOfferBagSwap(
+      (options) => addItem(cartProduct, quantity, options),
+      product.name,
     );
+    if (result.cancelled) {
+      setNotice("Sua sacola continua como estava.");
+      return;
+    }
     if (!result.ok) {
       setNotice(result.error ?? "Não foi possível adicionar o produto.");
       return;
@@ -157,8 +171,9 @@ export default function ProductDetailPage() {
           ) : null}
           <PrimaryButton
             title={storeClosed ? "Loja fechada" : product.available ? "Adicionar" : "Esgotado"}
-            onPress={addToCart}
-            disabled={storeClosed || !product.available}
+            onPress={() => void addToCart()}
+            disabled={!canAdd}
+            icon={canAdd ? "add-shopping-cart" : null}
           />
         </View>
       }
@@ -234,11 +249,26 @@ export default function ProductDetailPage() {
       <Card>
         <Text style={s.sectionTitle}>Quantidade</Text>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Pressable disabled={quantity <= 1} onPress={() => setQuantity((current) => Math.max(1, current - 1))} style={{ width: 44, height: 44, borderRadius: 14, borderWidth: 1, borderColor: PEDIU.line, alignItems: "center", justifyContent: "center", opacity: quantity <= 1 ? 0.4 : 1 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Diminuir quantidade"
+            accessibilityState={{ disabled: !canAdd || quantity <= 1 }}
+            disabled={!canAdd || quantity <= 1}
+            onPress={() => setQuantity((current) => Math.max(1, current - 1))}
+            style={{ width: 48, height: 48, borderRadius: 14, borderWidth: 1, borderColor: PEDIU.line, alignItems: "center", justifyContent: "center", opacity: !canAdd || quantity <= 1 ? 0.4 : 1 }}
+          >
             <Text style={{ color: PEDIU.ink, fontSize: 22, fontWeight: "900" }}>−</Text>
           </Pressable>
           <Text style={{ color: PEDIU.ink, fontSize: 22, fontWeight: "900" }}>{quantity}</Text>
-          <Pressable onPress={() => setQuantity((current) => Math.min(50, current + 1))} style={{ width: 44, height: 44, borderRadius: 14, borderWidth: 1, borderColor: PEDIU.line, alignItems: "center", justifyContent: "center" }}>
+          {/* Sold out or closed: nothing to add, so the quantity stays put (R2-71). */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Aumentar quantidade"
+            accessibilityState={{ disabled: !canAdd || quantity >= 50 }}
+            disabled={!canAdd || quantity >= 50}
+            onPress={() => setQuantity((current) => Math.min(50, current + 1))}
+            style={{ width: 48, height: 48, borderRadius: 14, borderWidth: 1, borderColor: PEDIU.line, alignItems: "center", justifyContent: "center", opacity: !canAdd || quantity >= 50 ? 0.4 : 1 }}
+          >
             <Text style={{ color: PEDIU.ink, fontSize: 22, fontWeight: "900" }}>+</Text>
           </Pressable>
         </View>

@@ -50,8 +50,10 @@ export function CartAddedToast() {
           paddingLeft: 14,
           paddingRight: 8,
           borderRadius: 16,
-          // Inverted bar: dark on a light screen, light on a dark one.
-          backgroundColor: theme.ink,
+          // A dark bar in both modes: the light one glared on a dark screen (R2-59).
+          backgroundColor: theme.deep,
+          borderWidth: 1,
+          borderColor: theme.line,
           shadowColor: "#000",
           shadowOpacity: 0.2,
           shadowRadius: 12,
@@ -59,8 +61,8 @@ export function CartAddedToast() {
           elevation: 6,
         }}
       >
-        <MaterialIcons name="check-circle" size={20} color={theme.canvas} />
-        <Text style={{ flex: 1, color: theme.canvas, fontWeight: "800", fontSize: 14 }}>{message}</Text>
+        <MaterialIcons name="check-circle" size={20} color={theme.onDeep} />
+        <Text style={{ flex: 1, color: theme.onDeep, fontWeight: "800", fontSize: 14 }}>{message}</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Ver sacola"
@@ -68,7 +70,7 @@ export function CartAddedToast() {
             setMessage(null);
             router.push("/cart");
           }}
-          style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 12, borderRadius: 12, backgroundColor: theme.primary }}
+          style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 12, borderRadius: 12, backgroundColor: theme.primary }}
         >
           <Text style={{ color: theme.onPrimary, fontWeight: "900", fontSize: 14 }}>Ver sacola</Text>
         </Pressable>

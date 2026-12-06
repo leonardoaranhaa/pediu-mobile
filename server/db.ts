@@ -179,6 +179,7 @@ import {
 import { isTrackingCapturedAtAcceptable } from "./domain/tracking";
 import { isUniqueConstraintError } from "./domain/idempotency";
 import { planOptionSync } from "./domain/option-sync";
+import { foldedColumn, searchLikePattern } from "./domain/search-text";
 import { planCourierProfileEdit, type CourierProfileEdit } from "./domain/courier-profile";
 import {
   COUPON_ALREADY_USED_REASON,
@@ -2641,9 +2642,10 @@ export async function searchAvailableProducts(
   if (input.category && input.category !== "Tudo")
     filters.push(eq(products.category, input.category));
   if (input.query?.trim()) {
-    const pattern = `%${input.query.trim().toLowerCase()}%`;
+    // Accent-insensitive: "acai" finds "Açaí" (R2-22).
+    const pattern = searchLikePattern(input.query);
     filters.push(
-      sql`(LOWER(${products.name}) LIKE ${pattern} OR LOWER(${products.category}) LIKE ${pattern} OR LOWER(${stores.name}) LIKE ${pattern})`,
+      sql`(${foldedColumn(products.name)} LIKE ${pattern} OR ${foldedColumn(products.category)} LIKE ${pattern} OR ${foldedColumn(stores.name)} LIKE ${pattern})`,
     );
   }
   if (prices.minPrice !== undefined)

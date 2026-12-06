@@ -470,7 +470,7 @@ export function DiscoverFeed({
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2 }}>
                     <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 16, color: PEDIU_TOKENS.text }}>{money(dish.price)}</Text>
                     <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: PEDIU_TOKENS.primary, alignItems: "center", justifyContent: "center" }}>
-                      <MaterialIcons name="add" size={20} color="#FFFFFF" />
+                      <MaterialIcons name="add" size={20} color={PEDIU_TOKENS.primaryFg} />
                     </View>
                   </View>
                 </View>

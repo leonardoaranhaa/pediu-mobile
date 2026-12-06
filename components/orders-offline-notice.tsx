@@ -30,16 +30,22 @@ export function useOrdersOffline(query: PolledQuery): boolean {
   );
 }
 
+const DEFAULT_OFFLINE_MESSAGE =
+  "Pedidos novos podem não chegar. A lista atualiza sozinha quando a conexão voltar.";
+
 /**
  * A banner while a polled screen cannot reach the server. By default it is the
- * merchant's (new orders may not arrive); `message` adapts it to other screens.
+ * merchant's (new orders may not arrive); `message` (or its alias `body`)
+ * adapts it to other screens such as checkout tracking or Search.
  */
 export function OrdersOfflineNotice({
   query,
-  message = "Pedidos novos podem não chegar. A lista atualiza sozinha quando a conexão voltar.",
+  message,
+  body,
 }: {
   query: PolledQuery;
   message?: string;
+  body?: string;
 }) {
   const offline = useOrdersOffline(query);
   const { theme } = useAppPreferences();
@@ -50,7 +56,7 @@ export function OrdersOfflineNotice({
       <MaterialIcons name="wifi-off" size={22} color={theme.danger} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.title}>Sem conexão com a internet</Text>
-        <Text style={styles.body}>{message}</Text>
+        <Text style={styles.body}>{message ?? body ?? DEFAULT_OFFLINE_MESSAGE}</Text>
       </View>
     </View>
   );
