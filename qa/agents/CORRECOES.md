@@ -22,7 +22,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-07 | P1 | Cadastro em análise prende o motoboy: Voltar ao perfil e seta não fazem nada (central-em-analise) | 12 | Corrigido | 1b3e647 | A seta e "Voltar ao perfil" abrem o Perfil mesmo sem histórico, e a tela em análise ganhou "Sair da conta". |
 | R2-08 | P1 | Após aprovado não dá para editar veículo, área, horários nem PIX (conta-motoboy) | 12 | Corrigido | 79359f4, 1b3e647, 28dd6b7 | Conta tem "Editar dados de entrega": PIX, área, horários e telefone salvam na hora; trocar veículo ou placa pede foto nova, avisa antes e volta para análise (offline até aprovar). |
 | R2-09 | P1 | Fechar o app apaga o cadastro de motoboy em andamento (cadastro-motoboy) | 12 | Corrigido | 1b3e647 | O cadastro guarda um rascunho por conta neste celular e volta com "Continuamos de onde você parou"; as fotos dos documentos não ficam guardadas e o aviso pede para escolher de novo. |
-| R2-10 | P1 | Recusar loja e suspender motoboy sem confirmação nem motivo (/admin/stores, /admin/couriers) | 14 | Pendente | | Frente J admin |
+| R2-10 | P1 | Recusar loja e suspender motoboy sem confirmação nem motivo (/admin/stores, /admin/couriers) | 14 | Corrigido | 54be1f8, c7f3e75 | Recusar loja e suspender ou recusar motoboy pedem confirmação e motivo; o servidor exige o motivo e o lojista e o motoboy o leem no app. |
 | R2-11 | P2 | Botões da tela do PIX encostados nas bordas (pagamento PIX, order/success) | 02, 07 | Pendente | | Frente D checkout/busca |
 | R2-12 | P2 | Busca sem internet não avisa (busca, central-motoboy) | 05, 12 | Pendente | | Frente D checkout/busca |
 | R2-13 | P2 | Ilustrações do onboarding ilegíveis no escuro e com cores do Clássico (onboarding) | 02 | Pendente | | Frente E tema |
@@ -62,12 +62,12 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-47 | P2 | Cancelamento automático sem motivo para o lojista; PIX não pago aparece como cancelado (pedidos) | 11 | Corrigido | 9997a16, ec1562a | Cancelado mostra o motivo ao lojista (prazo, cliente, recusa); PIX não pago não chega mais à loja. |
 | R2-48 | P2 | Rótulo da aba ativa com contraste 1,8 (menu inferior) | 11 | Corrigido | ec1562a, f7dcd42 | Aba ativa usa a cor sobre o destaque do tema; abas inativas e o contador também ficaram legíveis. |
 | R2-49 | P2 | Nenhuma explicação de ganho por corrida ou taxas (cadastro/assistente) | 12 | Corrigido | a7b737a, 1b3e647 | Cadastro, tela em análise e Ganhos explicam a regra do código (100% da taxa de entrega da loja e da gorjeta, valor mostrado em cada oferta), e o assistente responde isso mesmo sem IA. |
-| R2-50 | P2 | Salvar configurações de IA falha calado (400) com valor inválido ou vírgula (/admin/intelligence) | 14 | Pendente | | Frente J admin |
-| R2-51 | P2 | Auditoria não mostra a decisão nem quem fez; códigos em inglês (/admin/audit) | 14 | Pendente | | Frente J admin |
-| R2-52 | P2 | Pedidos sem detalhe; pagamentos sem valor e com CASH/CARD_DEBIT (/admin/orders, /admin/payments) | 14 | Pendente | | Frente J admin |
-| R2-53 | P2 | Lojista reprovado vê o tour 'Sua loja já está no mapa' (lojista/início) | 14 | Pendente | | Frente J admin |
-| R2-54 | P2 | Motoboys aprovados sem documentos enviados (/admin/couriers) | 14 | Pendente | | Frente J admin |
-| R2-55 | P2 | Chips de ação/filtro do admin com 30-34 px (/admin/stores, orders, tips, support) | 14 | Pendente | | Frente J admin |
+| R2-50 | P2 | Salvar configurações de IA falha calado (400) com valor inválido ou vírgula (/admin/intelligence) | 14 | Corrigido | 54be1f8, 5d29d4f | Os campos vêm com o valor salvo, aceitam "0,50", mostram o erro embaixo do campo e avisam "Salvo". |
+| R2-51 | P2 | Auditoria não mostra a decisão nem quem fez; códigos em inglês (/admin/audit) | 14 | Corrigido | 54be1f8, ad485a6 | A auditoria diz a decisão, a loja ou o motoboy, quem fez e o motivo, em português e do mais novo para o mais antigo. |
+| R2-52 | P2 | Pedidos sem detalhe; pagamentos sem valor e com CASH/CARD_DEBIT (/admin/orders, /admin/payments) | 14 | Corrigido | 54be1f8, ad485a6 | Tocar no pedido abre itens, loja, cliente, entregador e pagamento; pagamentos mostram valor e forma em português. |
+| R2-53 | P2 | Lojista reprovado vê o tour 'Sua loja já está no mapa' (lojista/início) | 14 | Corrigido | c7f3e75 | O tour do lojista só aparece para loja aprovada; a loja recusada vê só o aviso com o motivo. |
+| R2-54 | P2 | Motoboys aprovados sem documentos enviados (/admin/couriers) | 14 | Corrigido | 54be1f8, c7f3e75, 903c582 | O servidor recusa aprovar motoboy sem documentos, salvo confirmação explícita do admin, que fica na auditoria. |
+| R2-55 | P2 | Chips de ação/filtro do admin com 30-34 px (/admin/stores, orders, tips, support) | 14 | Corrigido | c7f3e75, ad485a6, 5c9a0c8 | Chips de ação e filtro do admin (lojas, entregadores, pedidos, gorjetas, suporte) têm 48 dp. |
 | R2-56 | P3 | Status Pedido recebido x Aguardando PIX (acompanhar pedido) | 02, 07 | Pendente | | Frente D checkout/busca |
 | R2-57 | P3 | Alvos de 44 a 45 dp (várias, varias) | 06, 12 | Pendente | | Frente F acessibilidade |
 | R2-58 | P3 | Estilo do mascote só muda o cachecol (estúdio) | 02 | Pendente | | Frente E tema |
@@ -113,8 +113,8 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-98 | P3 | Arquivo não imagem gera erro JS sem mensagem (web) (cadastro-motoboy) | 12 | Corrigido | 61b9821 | No web um arquivo que não é imagem mostra "Esse arquivo não é uma foto..." em vez do erro de JavaScript. |
 | R2-99 | P3 | 'Falta as fotos' e 'Fique online' quando já online (cadastro/central) | 12 | Corrigido | 61b9821, 1b3e647 | "Faltam as fotos" com o verbo certo, e online a caixa vazia diz que as ofertas aparecem ali assim que uma loja chamar. |
 | R2-100 | P3 | Minha conta escondido sob o dock até rolar (conta-motoboy) | 12 | Corrigido | 1b3e647 | Os números de radar e total ficam só em Ofertas, e em 360×740 "Minha conta" aparece acima da barra de abas sem rolar. |
-| R2-101 | P3 | Jargão e inglês em Gorjetas, Crédito e Acesso restrito (/admin/tips, /admin/credit) | 14 | Pendente | | Frente J admin |
-| R2-102 | P3 | Navegação do admin: painel escondido no Perfil, sem busca de usuários, Aprovar novamente em vermelho, sem uso de IA por loja (/admin) | 14 | Pendente | | Frente J admin |
+| R2-101 | P3 | Jargão e inglês em Gorjetas, Crédito e Acesso restrito (/admin/tips, /admin/credit) | 14 | Corrigido | 5c9a0c8 | Gorjetas, Crédito, Suporte e Acesso restrito sem jargão nem inglês, com nomes no lugar de números. |
+| R2-102 | P3 | Navegação do admin: painel escondido no Perfil, sem busca de usuários, Aprovar novamente em vermelho, sem uso de IA por loja (/admin) | 14 | Parcial | c7f3e75, 5d29d4f, 5c9a0c8 | Feito: Perfil abre o painel, busca de usuários, "Aprovar novamente" em verde e uso de IA por loja; falta levar o admin direto ao painel ao entrar e guardar o rascunho do suporte ao fechar o app. |
 | R2-103 | P1 | Nenhuma forma de denunciar/ocultar avaliação ou conteúdo de outro usuário (política de UGC do Google Play) | todas | Pendente | | Frente I política Play |
 
 ## Rodada 1 (personas 01, 10, 13, 15)
