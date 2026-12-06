@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
-import { Page, Card, Field, PrimaryButton, PEDIU, s } from "@/components/pediu-page";
+import { router } from "expo-router";
+import { Page, Card, Field, OutlineButton, PrimaryButton, PEDIU, s } from "@/components/pediu-page";
+import { SupportEmailContact } from "@/components/support-contact";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 
@@ -24,7 +26,21 @@ export default function SupportScreen() {
     if (selectedTicketId !== null && messages.data?.length) void markReadAsync({ ticketId: selectedTicketId });
   }, [selectedTicketId, messages.data?.length, markReadAsync]);
 
-  if (!isAuthenticated) return <Page title="Falar com suporte" eyebrow="ATENDIMENTO" back><Card><Text style={s.sectionTitle}>Entre para abrir um chamado</Text><Text style={s.muted}>Sua sessão é necessária para acompanhar o histórico do atendimento.</Text></Card></Page>;
+  // Without a session (no account yet, or the password was forgotten) the
+  // support e-mail still works; chamados in the app need the account.
+  if (!isAuthenticated) return <Page title="Falar com suporte" eyebrow="ATENDIMENTO" back>
+    <Card>
+      <Text style={s.sectionTitle}>Fale com o suporte por e-mail</Text>
+      <Text style={s.muted}>Funciona sem entrar na conta. Conte o que aconteceu e, se tiver conta, use o e-mail dela.</Text>
+      <SupportEmailContact subject="Ajuda com o Pediu" body={"Olá, preciso de ajuda com o Pediu.\n\nE-mail da conta (se tiver):\nO que aconteceu:\n"} primary />
+      <OutlineButton title="Esqueci a senha" onPress={() => router.push("/forgot-password")} />
+    </Card>
+    <Card>
+      <Text style={s.sectionTitle}>Chamados no app</Text>
+      <Text style={s.muted}>Para abrir um chamado e acompanhar a conversa aqui, entre na sua conta.</Text>
+      <OutlineButton title="Entrar" onPress={() => router.push("/login")} />
+    </Card>
+  </Page>;
 
   const sendMessage = async () => {
     if (selectedTicketId === null || message.trim().length < 1) return;

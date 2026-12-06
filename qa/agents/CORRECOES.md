@@ -15,8 +15,8 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 |---|---|---|---|---|---|---|
 | R2-01 | P1 | Sacola não avisa item esgotado; fechamento bloqueia sem dizer qual item (sacola / finalizar pedido) | 05 | Pendente | | Frente D checkout/busca |
 | R2-02 | P1 | Categoria Mercado no Início vazia, mas a Busca mostra um mercado (início) | 05 | Pendente | | Frente D checkout/busca |
-| R2-03 | P1 | Endereço sem destinatário mostra 'Confira a senha e tente de novo' (Meus endereços) | 09 | Pendente | | Frente C conta |
-| R2-04 | P1 | Esqueci a senha sem saída: suporte sem link e exige login (Esqueci a senha / Suporte) | 09 | Pendente | | Frente C conta |
+| R2-03 | P1 | Endereço sem destinatário mostra 'Confira a senha e tente de novo' (Meus endereços) | 09 | Corrigido | a552918, 754727a | O erro de validação nomeia o campo e o formulário marca "Informe o nome de quem recebe." |
+| R2-04 | P1 | Esqueci a senha sem saída: suporte sem link e exige login (Esqueci a senha / Suporte) | 09 | Corrigido | a552918, 95d76dc | Esqueci a senha e o suporte sem login oferecem o e-mail do suporte, que manda o código gerado pelo admin. |
 | R2-05 | P1 | Recusar cancela o pedido na hora, sem confirmação nem desfazer (pedidos) | 11 | Corrigido | 9997a16, ec1562a | "Recusar" abre uma folha que pede o motivo e confirmação; o cliente recebe o motivo no aviso e no pedido. |
 | R2-06 | P1 | Loja aberta/fechada só vale após Salvar configurações no fim da página (ajustes) | 11 | Corrigido | ec1562a | O interruptor salva no toque, com aviso "Loja fechada/aberta"; não depende mais de "Salvar configurações". |
 | R2-07 | P1 | Cadastro em análise prende o motoboy: Voltar ao perfil e seta não fazem nada (central-em-analise) | 12 | Corrigido | 1b3e647 | A seta e "Voltar ao perfil" abrem o Perfil mesmo sem histórico, e a tela em análise ganhou "Sair da conta". |
@@ -48,10 +48,10 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-33 | P2 | Offline no checkout fica em 'Criando pedido...' sem aviso de conexão (R1-16 voltou) (checkout) | 08 | Pendente | | Frente D checkout/busca |
 | R2-34 | P2 | Recarregar o checkout volta para PIX e zera a gorjeta sem avisar (checkout) | 08 | Pendente | | Frente D checkout/busca |
 | R2-35 | P2 | Confirmação de cancelar não diz qual pedido; lista muda de ordem (meus pedidos) | 08 | Pendente | | Frente D checkout/busca |
-| R2-36 | P2 | Exportação de dados em JSON cru e sem o telefone (Termos e privacidade) | 09 | Pendente | | Frente C conta |
-| R2-37 | P2 | Telefone não pode ser visto nem editado em Dados pessoais (Dados pessoais) | 09 | Pendente | | Frente C conta |
-| R2-38 | P2 | Salvar nome e trocar e-mail sem retorno (e-mail não enviado em silêncio) (Dados pessoais) | 09 | Pendente | | Frente C conta |
-| R2-39 | P2 | Switches e checkbox sem estado para o TalkBack (Pagamentos/Notificações/Criar conta) | 09 | Pendente | | Frente C conta |
+| R2-36 | P2 | Exportação de dados em JSON cru e sem o telefone (Termos e privacidade) | 09 | Corrigido | a552918, 810f406 | Exportação mostra um resumo legível com telefone e baixa (web) ou compartilha (celular) o arquivo JSON. |
+| R2-37 | P2 | Telefone não pode ser visto nem editado em Dados pessoais (Dados pessoais) | 09 | Corrigido | a552918, 95d76dc | Dados pessoais mostra, edita e remove o telefone, com DDD validado. |
+| R2-38 | P2 | Salvar nome e trocar e-mail sem retorno (e-mail não enviado em silêncio) (Dados pessoais) | 09 | Corrigido | a552918, 95d76dc | Salvar nome e telefone confirma na tela; sem envio de e-mail ligado, a tela diz isso e leva ao suporte. |
+| R2-39 | P2 | Switches e checkbox sem estado para o TalkBack (Pagamentos/Notificações/Criar conta) | 09 | Corrigido | 95d76dc | Switches e a caixa "Li e aceito" expõem aria-checked no web e accessibilityState no celular. |
 | R2-40 | P2 | Folhas Novo produto e Registrar venda claras e ilegíveis no modo escuro (cardápio / registrar venda) | 11 | Corrigido | ec1562a | As folhas usam a superfície do tema (card) no claro e no escuro. |
 | R2-41 | P2 | Estúdio de anúncios com cartões brancos e nome ilegível no escuro (anúncios) | 11 | Corrigido | ec1562a | Cartões, chips e textos do estúdio seguem o tema; chips com 48 dp. |
 | R2-42 | P2 | Total do fiado ilegível em Meus clientes (clientes) | 11 | Corrigido | ec1562a | Total do fiado sobre o fundo suave do tema, legível no escuro; "+" com rótulo e 48 dp; aviso de que quem pede pelo app fica em Pedidos. |
@@ -101,12 +101,12 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-86 | P3 | Opção do produto se perde após login (produto) | 08 | Pendente | | Frente D checkout/busca |
 | R2-87 | P3 | Botões de Meus pedidos com 40 dp e do tour/aviso com 44 dp (meus pedidos) | 08 | Pendente | | Frente F acessibilidade |
 | R2-88 | P3 | Checkout longo; sem tela de sucesso após toque triplo (incerto) (checkout) | 08 | Pendente | | Frente D checkout/busca |
-| R2-89 | P3 | Validações caladas (telefone, CEP, botão sem motivo, código de 7 dígitos) (Cadastro/Endereços/Esqueci a senha) | 09 | Pendente | | Frente C conta |
-| R2-90 | P3 | Trocar senha aceita a mesma senha e não confirma a troca (Trocar senha) | 09 | Pendente | | Frente C conta |
-| R2-91 | P3 | Ofertas e novidades ligado por padrão (Notificações) | 09 | Pendente | | Frente C conta |
-| R2-92 | P3 | Dois caminhos de exclusão e nenhuma confirmação final (Perfil/Privacidade) | 09 | Pendente | | Frente C conta |
-| R2-93 | P3 | Permite desligar todos os métodos de pagamento sem aviso (Pagamentos) | 09 | Pendente | | Frente C conta |
-| R2-94 | P3 | Alvos de toque de 44-45 dp (tour, links de termos, Excluir minha conta) (Tour/Cadastro/Perfil) | 09 | Pendente | | Frente C conta |
+| R2-89 | P3 | Validações caladas (telefone, CEP, botão sem motivo, código de 7 dígitos) (Cadastro/Endereços/Esqueci a senha) | 09 | Corrigido | 754727a, 95d76dc, 6e99964 | Telefone, CEP, código e campos do endereço dizem o que falta, e os botões explicam em vez de ficarem apagados. |
+| R2-90 | P3 | Trocar senha aceita a mesma senha e não confirma a troca (Trocar senha) | 09 | Corrigido | a552918, 754727a | A mesma senha é recusada no app e no servidor, e a troca termina em "Senha alterada". |
+| R2-91 | P3 | Ofertas e novidades ligado por padrão (Notificações) | 09 | Corrigido | a552918 | Ofertas começam desligadas só para quem nunca escolheu; preferências salvas não mudam. |
+| R2-92 | P3 | Dois caminhos de exclusão e nenhuma confirmação final (Perfil/Privacidade) | 09 | Corrigido | 810f406, 6e99964 | Um só botão de exclusão (Perfil e Privacidade), vermelho e com Cancelar, termina em "Conta excluída"; a assistida virou alternativa explicada. |
+| R2-93 | P3 | Permite desligar todos os métodos de pagamento sem aviso (Pagamentos) | 09 | Corrigido | a552918, 754727a | A última forma de pagamento não desliga, com aviso no app e recusa no servidor. |
+| R2-94 | P3 | Alvos de toque de 44-45 dp (tour, links de termos, Excluir minha conta) (Tour/Cadastro/Perfil) | 09 | Corrigido | 95d76dc, 810f406 | Pular/Próximo do tour, links dos termos e "Excluir minha conta" têm 48 dp. |
 | R2-95 | P3 | Vendas do painel demoram a incluir pedido entregue e não abrem relatório (painel) | 11 | Corrigido | ec1562a, f4cb93f | O total atualiza quando uma entrega termina e abre a lista de vendas. |
 | R2-96 | P3 | Tablet em coluna estreita, alvos <48dp e sem filtro de pedidos ativos (pedidos / cardápio) | 11 | Corrigido | ec1562a, f7dcd42 | Painel do lojista usa até 760 px no tablet, alvos de 48 dp, "+" com rótulo e filtro Em andamento/Encerrados. |
 | R2-97 | P3 | CNH 'somente números' aceita letras; placa minúscula (cadastro-motoboy) | 12 | Corrigido | 61b9821, 28dd6b7 | A CNH aceita só 11 números e avisa quando letras ficam de fora; a placa vira maiúscula e precisa do formato ABC1D23 ou ABC1234. |

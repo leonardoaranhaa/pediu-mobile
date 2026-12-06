@@ -10,6 +10,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { PinMap } from "@/components/pin-map";
 import { lookupCep, placeAddressOnMap } from "@/lib/address-lookup";
 import { useAppPreferences } from "@/lib/app-preferences";
+import { addressFieldErrors, type AddressFieldErrors } from "@/lib/signup-validation";
+import { userFacingError } from "@/lib/user-message";
 
 type AddressForm = {
   label: string;
@@ -45,8 +47,8 @@ export default function AddressesPage() {
   const addresses = trpc.pediu.addresses.list.useQuery(undefined, { enabled: isAuthenticated });
   // Confirms the save in place: the form simply emptying looked like nothing happened.
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
-  const create = trpc.pediu.addresses.create.useMutation({ onSuccess: () => { setForm(EMPTY_FORM); setSavedNotice("Endereço salvo. Ele já aparece em Endereços salvos."); void addresses.refetch(); } });
-  const update = trpc.pediu.addresses.update.useMutation({ onSuccess: () => { setEditingId(null); setForm(EMPTY_FORM); setSavedNotice("Endereço atualizado."); void addresses.refetch(); } });
+  const create = trpc.pediu.addresses.create.useMutation({ onSuccess: () => { resetForm(); setSavedNotice("Endereço salvo. Ele já aparece em Endereços salvos."); void addresses.refetch(); } });
+  const update = trpc.pediu.addresses.update.useMutation({ onSuccess: () => { setEditingId(null); resetForm(); setSavedNotice("Endereço atualizado."); void addresses.refetch(); } });
   const remove = trpc.pediu.addresses.delete.useMutation({ onSuccess: () => void addresses.refetch() });
   const setDefault = trpc.pediu.addresses.setDefault.useMutation({ onSuccess: () => void addresses.refetch() });
   const [form, setForm] = useState<AddressForm>(EMPTY_FORM);
@@ -55,10 +57,18 @@ export default function AddressesPage() {
   const [locating, setLocating] = useState(false);
   const [pin, setPin] = useState<{ latitude: number; longitude: number } | null>(null);
   const [pinKey, setPinKey] = useState(0);
+  // Field messages show once a field was left or the save button was tapped.
+  const [touched, setTouched] = useState<Partial<Record<keyof AddressFieldErrors, boolean>>>({});
+  const [triedSave, setTriedSave] = useState(false);
 
   const hasFormChanges = useMemo(() => Object.values(form).some((value) => value.trim().length > 0), [form]);
   const isSaving = create.isPending || update.isPending;
   const error = create.error ?? update.error ?? remove.error ?? setDefault.error;
+
+  const fieldErrors = addressFieldErrors(form);
+  const shown = (field: keyof AddressFieldErrors) => (triedSave || touched[field] ? fieldErrors[field] : undefined);
+  const leave = (field: keyof AddressFieldErrors) => () => setTouched((current) => ({ ...current, [field]: true }));
+  const resetForm = () => { setForm(EMPTY_FORM); setTouched({}); setTriedSave(false); };
 
   const setField = (field: keyof AddressForm, value: string) => setForm((current) => ({ ...current, [field]: value }));
   // A full CEP fills street, neighborhood, city and UF that are still empty.
@@ -138,14 +148,16 @@ export default function AddressesPage() {
 
   const submit = async () => {
     setMapMessage(null);
+    // The button stays tappable: a tap with something missing says what, under the field.
+    setTriedSave(true);
     const payloadBase = {
       ...form,
       state: form.state.toUpperCase(),
       postalCode: form.postalCode.replace(/\D/g, ""),
       complement: form.complement.trim() || null,
     };
-    if (payloadBase.postalCode.length !== 8 || payloadBase.state.length !== 2) {
-      setMapMessage("Informe o CEP com 8 números e a sigla do estado, por exemplo SP.");
+    if (Object.keys(fieldErrors).length > 0) {
+      setMapMessage("Confira os campos marcados acima.");
       return;
     }
     if (!pin) {
@@ -179,19 +191,19 @@ export default function AddressesPage() {
   return <Page title="Meus endereços" eyebrow="SUA CONTA" back>
     <Card>
       <Text style={s.sectionTitle}>{editingId ? "Editar endereço" : "Adicionar endereço"}</Text>
-      <Field label="CEP" value={form.postalCode} onChangeText={changeCep} placeholder="Só os 8 números" keyboardType="number-pad" />
+      <Field label="CEP" value={form.postalCode} onChangeText={changeCep} onBlur={leave("postalCode")} error={form.postalCode ? shown("postalCode") : triedSave ? fieldErrors.postalCode : undefined} placeholder="Só os 8 números" keyboardType="number-pad" />
       <Text style={s.muted}>Com o CEP, preenchemos rua, bairro e cidade. Os textos em cinza são só exemplos.</Text>
       <Field label="Identificação" value={form.label} onChangeText={(value) => setField("label", value)} placeholder="Ex.: Casa ou Trabalho" />
-      <Field label="DESTINATÁRIO" value={form.recipientName} onChangeText={(value) => setField("recipientName", value)} placeholder="Nome de quem recebe" />
+      <Field label="DESTINATÁRIO" value={form.recipientName} onChangeText={(value) => setField("recipientName", value)} onBlur={leave("recipientName")} error={shown("recipientName")} placeholder="Nome de quem recebe" autoComplete="name" />
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1 }}><Field label="RUA" value={form.street} onChangeText={(value) => setField("street", value)} placeholder="Ex.: Rua das Flores" /></View>
-        <View style={{ width: 96 }}><Field label="NÚMERO" value={form.number} onChangeText={(value) => setField("number", value)} placeholder="Ex.: 100" /></View>
+        <View style={{ flex: 1 }}><Field label="RUA" value={form.street} onChangeText={(value) => setField("street", value)} onBlur={leave("street")} error={shown("street")} placeholder="Ex.: Rua das Flores" /></View>
+        <View style={{ width: 96 }}><Field label="NÚMERO" value={form.number} onChangeText={(value) => setField("number", value)} onBlur={leave("number")} error={shown("number")} placeholder="Ex.: 100" /></View>
       </View>
       <Field label="COMPLEMENTO" value={form.complement} onChangeText={(value) => setField("complement", value)} placeholder="Apartamento, bloco ou referência" />
-      <Field label="BAIRRO" value={form.neighborhood} onChangeText={(value) => setField("neighborhood", value)} placeholder="Ex.: Centro" />
+      <Field label="BAIRRO" value={form.neighborhood} onChangeText={(value) => setField("neighborhood", value)} onBlur={leave("neighborhood")} error={shown("neighborhood")} placeholder="Ex.: Centro" />
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1 }}><Field label="CIDADE" value={form.city} onChangeText={(value) => setField("city", value)} placeholder="Ex.: São Paulo" /></View>
-        <View style={{ width: 90 }}><Field label="UF" value={form.state} onChangeText={(value) => setField("state", value.slice(0, 2))} placeholder="Ex.: SP" autoCapitalize="characters" /></View>
+        <View style={{ flex: 1 }}><Field label="CIDADE" value={form.city} onChangeText={(value) => setField("city", value)} onBlur={leave("city")} error={shown("city")} placeholder="Ex.: São Paulo" /></View>
+        <View style={{ width: 90 }}><Field label="UF" value={form.state} onChangeText={(value) => setField("state", value.slice(0, 2))} onBlur={leave("state")} error={shown("state")} placeholder="Ex.: SP" autoCapitalize="characters" /></View>
       </View>
       <Text style={s.muted}>Toque em ver no mapa. Se o ponto não ficar no lugar certo, arraste ele antes de salvar.</Text>
       {pin ? (
@@ -203,17 +215,17 @@ export default function AddressesPage() {
           onChange={setPin}
         />
       ) : null}
-      {mapMessage ? <Text style={{ color: theme.primary, fontSize: 12 }}>{mapMessage}</Text> : null}
-      {error ? <Text style={{ color: theme.primary, fontSize: 12 }}>{error.message}</Text> : null}
+      {mapMessage ? <Text accessibilityLiveRegion="polite" style={{ color: theme.danger, fontSize: 13, fontWeight: "700" }}>{mapMessage}</Text> : null}
+      {error ? <Text accessibilityLiveRegion="polite" style={{ color: theme.danger, fontSize: 13, fontWeight: "700" }}>{userFacingError(error)}</Text> : null}
       {savedNotice && !hasFormChanges ? (
         <Text accessibilityLiveRegion="polite" style={{ color: theme.success, fontSize: 13, fontWeight: "800" }}>
           {savedNotice}
         </Text>
       ) : null}
       <OutlineButton title={locating ? "Procurando no mapa..." : "Ver no mapa"} onPress={() => void locate()} />
-      <PrimaryButton title={isSaving ? "Salvando..." : editingId ? "Salvar endereço" : "Adicionar endereço"} onPress={() => void submit()} disabled={isSaving || locating || !hasFormChanges || !pin} />
+      <PrimaryButton title={isSaving ? "Salvando..." : editingId ? "Salvar endereço" : "Adicionar endereço"} onPress={() => void submit()} disabled={isSaving || locating} />
       <OutlineButton title="Usar minha localização" onPress={() => router.push("/location")} />
-      {editingId ? <OutlineButton title="Cancelar edição" onPress={() => { setEditingId(null); setForm(EMPTY_FORM); }} /> : null}
+      {editingId ? <OutlineButton title="Cancelar edição" onPress={() => { setEditingId(null); resetForm(); }} /> : null}
     </Card>
 
     <Card>

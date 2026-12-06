@@ -229,6 +229,7 @@ import {
   planTipSettlement,
   resolveTipRecipientUserId,
 } from "./domain/tips";
+import { DEFAULT_NOTIFICATION_PREFERENCES } from "../shared/account-rules";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 let _client: ReturnType<typeof postgres> | null = null;
@@ -402,7 +403,7 @@ export async function getUserProfile(
 
 export async function updateUserProfile(
   userId: number,
-  input: { name?: string; email?: string | null },
+  input: { name?: string; email?: string | null; phone?: string | null },
 ): Promise<User> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
@@ -531,6 +532,20 @@ export async function updateCustomerPaymentPreferences(
   return updated[0];
 }
 
+/** The personal data a data export carries about the person (LGPD access request). */
+export const EXPORTED_PROFILE_COLUMNS = {
+  id: users.id,
+  openId: users.openId,
+  name: users.name,
+  email: users.email,
+  phone: users.phone,
+  role: users.role,
+  themePreference: users.themePreference,
+  createdAt: users.createdAt,
+  updatedAt: users.updatedAt,
+  lastSignedIn: users.lastSignedIn,
+};
+
 export async function exportUserData(userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
@@ -544,16 +559,7 @@ export async function exportUserData(userId: number) {
     paymentPreferences,
   ] = await Promise.all([
     db
-      .select({
-        id: users.id,
-        openId: users.openId,
-        name: users.name,
-        email: users.email,
-        role: users.role,
-        createdAt: users.createdAt,
-        updatedAt: users.updatedAt,
-        lastSignedIn: users.lastSignedIn,
-      })
+      .select(EXPORTED_PROFILE_COLUMNS)
       .from(users)
       .where(eq(users.id, userId))
       .limit(1),
@@ -6564,9 +6570,10 @@ export async function getNotificationPreferences(
     .where(eq(notificationPreferences.userId, userId))
     .limit(1);
   if (current[0]) return current[0];
+  // First read: promotions start off (opt-in). Rows already saved keep their values.
   await db
     .insert(notificationPreferences)
-    .values({ userId })
+    .values({ userId, ...DEFAULT_NOTIFICATION_PREFERENCES })
     .onConflictDoNothing({ target: notificationPreferences.userId });
   const created = await db
     .select()

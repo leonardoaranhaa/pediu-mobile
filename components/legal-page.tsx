@@ -133,8 +133,7 @@ export function LegalTextLink({ label, route }: { label: string; route: LegalRou
     <PediuPressable
       accessibilityRole="link"
       onPress={() => openLegalPage(route)}
-      hitSlop={4}
-      style={{ minHeight: 44, justifyContent: "center" }}
+      style={{ minHeight: 48, justifyContent: "center" }}
     >
       <Text style={[s.body, { color: theme.ink, fontWeight: "800", textDecorationLine: "underline" }]}>
         {label}
@@ -191,6 +190,7 @@ export function LegalConsentCheckbox({
       <PediuPressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked }}
+        aria-checked={checked}
         accessibilityLabel={LEGAL_CONSENT_LABEL}
         onPress={() => onChange(!checked)}
         style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 }}
