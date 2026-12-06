@@ -216,7 +216,8 @@ export function AssistantChat({
     if (target.screen === "cart") router.push("/cart" as never);
     if (target.screen === "catalog") router.push("/seller/catalog" as never);
     if (target.screen === "store_orders") router.push("/seller/orders" as never);
-    if (target.screen === "courier") router.push("/courier");
+    // From the courier's own screen this stays there instead of stacking a copy.
+    if (target.screen === "courier") router.navigate("/courier");
   };
 
   /** A store or product card opens its page, so an answer always leads somewhere. */

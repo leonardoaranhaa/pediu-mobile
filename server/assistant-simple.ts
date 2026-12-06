@@ -149,11 +149,10 @@ function searchAttempts(query: string) {
 
 async function searchFor(query: string, ctx: AssistantContext): Promise<AssistantTurn> {
   const navigation: AssistantNavigation = { screen: "search", query, label: "Ver na busca" };
+  // The catalog search also matches the category and the store's name.
   for (const attempt of searchAttempts(query)) {
     const products = await tool("search_catalog", { query: attempt }, ctx);
     if (products.cards.length) return turn(products.text, { cards: products.cards, navigation });
-    const stores = await tool("search_stores", { query: attempt }, ctx);
-    if (stores.cards.length) return turn(stores.text, { cards: stores.cards, navigation });
   }
   return turn(`Não encontrei “${query}” nas lojas agora. ${WHAT_I_DO[ctx.audience]}`, { navigation });
 }
