@@ -4,7 +4,7 @@ import { Text } from "react-native";
 import { Page, Card, Field, PrimaryButton, OutlineButton, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppPreferences } from "@/lib/app-preferences";
-import { maskBrazilPhone } from "@/lib/br-fields";
+import { maskBrazilPhone, maskPhoneTyping } from "@/lib/br-fields";
 import { emailError, nameError, phoneError, PHONE_EXAMPLE } from "@/lib/signup-validation";
 import { userFacingError } from "@/lib/user-message";
 import { trpc } from "@/lib/trpc";
@@ -104,7 +104,7 @@ export default function PersonalDataPage() {
       <Field
         label="TELEFONE"
         value={phone}
-        onChangeText={(value) => { setPhone(/[^\d\s()+\-.]/.test(value) ? value : maskBrazilPhone(value)); setPhoneNotice(null); }}
+        onChangeText={(value) => { setPhone(maskPhoneTyping(value)); setPhoneNotice(null); }}
         onBlur={() => setPhoneTouched(true)}
         placeholder={`Com DDD, ex.: ${PHONE_EXAMPLE}`}
         keyboardType="phone-pad"

@@ -11,6 +11,11 @@ export function maskBrazilPhone(value: string) {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
+/** Masks a phone while it is typed; text with other signs (such as "+55") stays as typed. */
+export function maskPhoneTyping(value: string) {
+  return /[^\d\s()\-.]/.test(value) ? value : maskBrazilPhone(value);
+}
+
 function amountFromField(value: string) {
   const trimmed = value.trim();
   if (!trimmed) return null;

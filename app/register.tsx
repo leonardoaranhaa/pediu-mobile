@@ -13,7 +13,8 @@ import { geocodeTypedAddress } from "@/lib/location";
 import { pickPhotoDataUrl } from "@/lib/pick-photo";
 import { userFacingError } from "@/lib/user-message";
 import { trpc } from "@/lib/trpc";
-import { signupBlockerSummary, signupFieldErrors } from "@/lib/signup-validation";
+import { maskPhoneTyping } from "@/lib/br-fields";
+import { PHONE_EXAMPLE, signupBlockerSummary, signupFieldErrors } from "@/lib/signup-validation";
 
 function messageOf(error: unknown) {
   return userFacingError(error);
@@ -61,7 +62,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState("");
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   // Field messages show once a field was left or the button was tapped.
-  const [touched, setTouched] = useState<{ name?: boolean; email?: boolean; password?: boolean }>({});
+  const [touched, setTouched] = useState<{ name?: boolean; email?: boolean; phone?: boolean; password?: boolean }>({});
   const [triedSubmit, setTriedSubmit] = useState(false);
   const [storeName, setStoreName] = useState("");
   const [storeAddress, setStoreAddress] = useState("");
@@ -103,9 +104,9 @@ export default function RegisterScreen() {
     onSuccess: () => setStep("pending"),
   });
 
-  const fieldErrors = signupFieldErrors({ name, email, password });
+  const fieldErrors = signupFieldErrors({ name, email, password, phone });
   const accountReady = Object.keys(fieldErrors).length === 0;
-  const shownError = (field: "name" | "email" | "password") =>
+  const shownError = (field: "name" | "email" | "phone" | "password") =>
     triedSubmit || touched[field] ? fieldErrors[field] : undefined;
   const blocker = signupBlockerSummary(fieldErrors, acceptedLegal);
   const backToRoles = () => {
@@ -160,7 +161,16 @@ export default function RegisterScreen() {
             autoComplete="email"
             keyboardType="email-address"
           />
-          <Field label="Telefone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+          <Field
+            label="Telefone (opcional)"
+            value={phone}
+            onChangeText={(value) => setPhone(maskPhoneTyping(value))}
+            onBlur={() => setTouched((current) => ({ ...current, phone: true }))}
+            error={shownError("phone")}
+            placeholder={`Com DDD, ex.: ${PHONE_EXAMPLE}`}
+            keyboardType="phone-pad"
+            autoComplete="tel"
+          />
           <Field
             label="Senha"
             value={password}
