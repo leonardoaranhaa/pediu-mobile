@@ -78,6 +78,11 @@ import { withConcurrencyLimit, withTimeout } from "./_core/security";
 import crypto from "node:crypto";
 import { hashEmailToken, sendEmailVerification } from "./email-verification";
 import { generateAdCreative } from "./ad-generation";
+import {
+  CUSTOMER_CANCELLED_REASON,
+  STORE_REFUSAL_REASON_MAX,
+  storeRefusalReason,
+} from "../shared/order-cancel";
 
 const orderStatusSchema = z.enum([
   "Pendente",
@@ -2021,6 +2026,8 @@ export const appRouter = router({
           z.object({
             orderId: z.number().int().positive(),
             status: orderStatusSchema,
+            /** Why the store refuses or cancels the order; the customer reads it. */
+            reason: z.string().trim().max(STORE_REFUSAL_REASON_MAX).optional(),
           }),
         )
         .mutation(async ({ ctx, input }) => {
@@ -2057,6 +2064,7 @@ export const appRouter = router({
               input.orderId,
               input.status,
               order.status,
+              CUSTOMER_CANCELLED_REASON,
             );
             if (!updated.changed && updated.status !== input.status)
               throw new Error("O pedido mudou durante o cancelamento");
@@ -2095,11 +2103,19 @@ export const appRouter = router({
             throw new Error(
               `Transição de pedido inválida: ${order.status} → ${input.status}`,
             );
-          const updated = await db.transitionOrderStatus(
-            input.orderId,
-            input.status,
-            order.status,
-          );
+          const updated =
+            input.status === "Cancelado"
+              ? await db.transitionOrderStatus(
+                  input.orderId,
+                  input.status,
+                  order.status,
+                  storeRefusalReason(input.reason),
+                )
+              : await db.transitionOrderStatus(
+                  input.orderId,
+                  input.status,
+                  order.status,
+                );
           if (!updated.changed) {
             if (updated.status !== input.status)
               throw new Error("O pedido mudou durante a atualização");
@@ -2135,7 +2151,9 @@ export const appRouter = router({
             await sendPushToUser(
               order.customerId,
               "Atualização do pedido",
-              `Seu pedido #${order.id} agora está: ${input.status}.`,
+              input.status === "Cancelado"
+                ? `Pedido #${order.id}: ${storeRefusalReason(input.reason)}`
+                : `Seu pedido #${order.id} agora está: ${input.status}.`,
               { type: "order", orderId: order.id, status: input.status },
             );
           } catch (error) {

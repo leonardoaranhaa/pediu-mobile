@@ -143,6 +143,7 @@ import {
   resolveStoreAvailability,
 } from "../shared/pilot-ops";
 import { postgresConnectionOptions } from "./postgres-url";
+import { PIX_NOT_PAID_REASON } from "../shared/order-cancel";
 import {
   DEFAULT_DISPATCH_OFFER_TTL_MS,
   answeredOfferOutcome,
@@ -2887,6 +2888,22 @@ export async function getOrderItems(orderId: number) {
   return db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
 }
 
+/**
+ * The orders a store sees. A PIX order reaches the store only once a PIX for it
+ * is paid: one still waiting, or one that expired or failed without payment,
+ * never existed for the store (same rule as orderVisibleToStore).
+ */
+export function storeVisibleOrdersWhere(storeId: number): SQL | undefined {
+  const pixFor = (paid: boolean) =>
+    sql`select 1 from ${payments} where ${payments.orderId} = ${orders.id} and ${payments.method} = 'pix'${
+      paid ? sql` and ${payments.status} = 'paid'` : sql``
+    }`;
+  return and(
+    eq(orders.storeId, storeId),
+    or(sql`not exists (${pixFor(false)})`, sql`exists (${pixFor(true)})`),
+  );
+}
+
 export async function listOrdersForStore(
   storeId: number,
   limit = 50,
@@ -2897,23 +2914,7 @@ export async function listOrdersForStore(
   return db
     .select()
     .from(orders)
-    .where(
-      and(
-        eq(orders.storeId, storeId),
-        notExists(
-          db
-            .select({ id: payments.id })
-            .from(payments)
-            .where(
-              and(
-                eq(payments.orderId, orders.id),
-                eq(payments.method, "pix"),
-                eq(payments.status, "pending"),
-              ),
-            ),
-        ),
-      ),
-    )
+    .where(storeVisibleOrdersWhere(storeId))
     .orderBy(desc(orders.updatedAt), desc(orders.id))
     .limit(Math.min(limit, 100))
     .offset(Math.max(offset, 0));
@@ -3169,13 +3170,19 @@ export async function transitionOrderStatus(
   orderId: number,
   status: Order["status"],
   expectedStatus: Order["status"],
+  /** Saved with a cancellation: the sentence the customer reads (see shared/order-cancel). */
+  cancelReason?: string,
 ): Promise<{ changed: boolean; status: Order["status"] }> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   return db.transaction(async (tx) => {
     const result = await tx
       .update(orders)
-      .set({ status, updatedAt: new Date() })
+      .set({
+        status,
+        updatedAt: new Date(),
+        ...(status === "Cancelado" && cancelReason ? { cancelReason: cancelReason.slice(0, 255) } : {}),
+      })
       .where(
         sql`${orders.id} = ${orderId} AND ${orders.status} = ${expectedStatus}`,
       );
@@ -3226,31 +3233,39 @@ export async function expireStaleInventoryReservations(
       .where(eq(orders.status, "Pendente"))
       .orderBy(orders.createdAt, orders.id)
       .limit(limit);
-    const staleOrders = pendingRows.filter((row) => {
-      const decision = classifyPendingOrder({
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-        paymentMethod: row.paymentMethod,
-        paymentStatus: row.paymentStatus,
-        now,
-        acceptTtlMs: ttlMs,
-        pixTtlMs: PIX_TTL_MS,
-      });
-      return decision !== "keep";
-    });
+    const staleOrders = pendingRows
+      .map((row) => ({
+        ...row,
+        decision: classifyPendingOrder({
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+          paymentMethod: row.paymentMethod,
+          paymentStatus: row.paymentStatus,
+          now,
+          acceptTtlMs: ttlMs,
+          pixTtlMs: PIX_TTL_MS,
+        }),
+      }))
+      .filter((row) => row.decision !== "keep");
     const expiredOrderIds: number[] = [];
     const notices: Array<{
       orderId: number;
       customerId: number;
-      ownerId: number;
+      /** Null when the store never saw the order (a PIX that was not paid). */
+      ownerId: number | null;
+      reason: string;
     }> = [];
 
     for (const staleOrder of staleOrders) {
+      const reason =
+        staleOrder.decision === "pix_expired"
+          ? PIX_NOT_PAID_REASON
+          : STORE_NEVER_ACCEPTED_REASON;
       const result = await tx
         .update(orders)
         .set({
           status: "Cancelado",
-          cancelReason: STORE_NEVER_ACCEPTED_REASON,
+          cancelReason: reason,
           updatedAt: now,
         })
         .where(
@@ -3285,7 +3300,8 @@ export async function expireStaleInventoryReservations(
         notices.push({
           orderId: staleOrder.id,
           customerId: staleOrder.customerId,
-          ownerId: owner.ownerId,
+          ownerId: staleOrder.decision === "pix_expired" ? null : owner.ownerId,
+          reason,
         });
       }
     }
@@ -3299,9 +3315,10 @@ export async function expireStaleInventoryReservations(
       await sendPushToUser(
         notice.customerId,
         "Pedido cancelado",
-        STORE_NEVER_ACCEPTED_REASON,
+        notice.reason,
         { type: "order", orderId: notice.orderId },
       );
+      if (notice.ownerId === null) continue;
       await sendPushToUser(
         notice.ownerId,
         "Pedido cancelado",
