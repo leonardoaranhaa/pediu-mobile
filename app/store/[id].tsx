@@ -29,10 +29,14 @@ function goBack() {
 
 function InfoTile({ label, value }: { label: string; value: string }) {
   return (
+    // Tiles wrap to a new line with large text instead of cutting "25–35 min".
     <View
+      accessible
+      accessibilityLabel={`${label}: ${value}`}
       style={{
-        flex: 1,
-        minWidth: 0,
+        flexGrow: 1,
+        flexBasis: 96,
+        minWidth: 96,
         backgroundColor: T.surface,
         borderWidth: 1,
         borderColor: T.line,
@@ -42,7 +46,7 @@ function InfoTile({ label, value }: { label: string; value: string }) {
       }}
     >
       <Text style={{ fontFamily: T.fontBody, fontSize: 12, fontWeight: "600", color: T.muted }}>{label}</Text>
-      <Text numberOfLines={1} style={{ fontFamily: T.fontBody, fontSize: 15, fontWeight: "800", color: T.text }}>
+      <Text style={{ fontFamily: T.fontBody, fontSize: 15, fontWeight: "800", color: T.text }}>
         {value}
       </Text>
     </View>
@@ -182,8 +186,8 @@ export default function StoreScreen() {
                 {header.closedNote}
               </Text>
             ) : null}
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
-              {header.timeLabel ? <InfoTile label="Entrega" value={header.timeLabel.replace("Cerca de ", "")} /> : null}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+              {header.timeLabel ? <InfoTile label="Entrega" value={header.timeLabel} /> : null}
               <InfoTile label="Taxa" value={header.feeLabel.replace("Entrega ", "").replace("grátis", "Grátis")} />
               {header.minOrderLabel ? <InfoTile label="Mínimo" value={header.minOrderLabel.replace("Pedido mínimo ", "")} /> : null}
             </View>
@@ -237,7 +241,7 @@ export default function StoreScreen() {
                   borderColor: T.line,
                   borderRadius: 14,
                   paddingHorizontal: 14,
-                  minHeight: 44,
+                  minHeight: 48,
                   color: T.text,
                   fontFamily: T.fontBody,
                   fontSize: 15,

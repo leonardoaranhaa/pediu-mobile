@@ -1,4 +1,4 @@
-import { Text, TextInput, View } from "react-native";
+import { Text, TextInput, useWindowDimensions, View } from "react-native";
 import { Pressable } from "@/components/pressable";
 import { HomeSkeleton } from "@/components/ui/skeleton";
 import { router } from "expo-router";
@@ -35,6 +35,10 @@ export default function CartPage() {
     removeItem,
     clear,
   } = useCart();
+  const { width, fontScale } = useWindowDimensions();
+  // Large text or a narrow screen: the line total goes under the name, so the
+  // name keeps the width and is not broken in two ("X- / Burguer") (R2-75).
+  const compactLine = (width > 0 && width < 360) || fontScale > 1.15;
   // Items the store switched off or sold out since they went into the bag.
   const { unavailableIds, unavailableItems } = useCartAvailability(
     items,
@@ -128,7 +132,7 @@ export default function CartPage() {
                   alignItems: "flex-start",
                 }}
               >
-                <Text style={{ fontSize: 28 }}>{item.emoji ?? "🍽️"}</Text>
+                {compactLine ? null : <Text style={{ fontSize: 28 }}>{item.emoji ?? "🍽️"}</Text>}
                 <View style={{ flex: 1, gap: 3 }}>
                   <Text style={s.sectionTitle}>{item.name}</Text>
                   {unavailableIds.has(item.id) ? (
@@ -142,10 +146,17 @@ export default function CartPage() {
                     </Text>
                   ) : null}
                   <Text style={s.muted}>{money(Number(item.price))} cada</Text>
+                  {compactLine ? (
+                    <Text style={{ color: PEDIU.ink, fontWeight: "900" }}>
+                      Total: {money(Number(item.price) * item.quantity)}
+                    </Text>
+                  ) : null}
                 </View>
-                <Text style={{ color: PEDIU.ink, fontWeight: "900" }}>
-                  {money(Number(item.price) * item.quantity)}
-                </Text>
+                {compactLine ? null : (
+                  <Text style={{ color: PEDIU.ink, fontWeight: "900" }}>
+                    {money(Number(item.price) * item.quantity)}
+                  </Text>
+                )}
               </View>
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 4, marginLeft: -7 }}

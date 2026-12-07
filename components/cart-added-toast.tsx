@@ -35,7 +35,8 @@ export function CartAddedToast() {
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: "absolute", left: 0, right: 0, top: insets.top + 8, alignItems: "center", zIndex: 50 }}
+      // Below the page header: the notice no longer covers the back arrow (R2-83).
+      style={{ position: "absolute", left: 0, right: 0, top: insets.top + 64, alignItems: "center", zIndex: 50 }}
     >
       <View
         accessibilityLiveRegion="polite"
@@ -44,6 +45,10 @@ export function CartAddedToast() {
           maxWidth: 520,
           alignSelf: "stretch",
           flexDirection: "row",
+          // With large text "Ver sacola" moves under the message instead of
+          // squeezing it to one word per line (R2-75).
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
           alignItems: "center",
           gap: 10,
           paddingVertical: 10,
@@ -61,8 +66,10 @@ export function CartAddedToast() {
           elevation: 6,
         }}
       >
-        <MaterialIcons name="check-circle" size={20} color={theme.onDeep} />
-        <Text style={{ flex: 1, color: theme.onDeep, fontWeight: "800", fontSize: 14 }}>{message}</Text>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 170, flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <MaterialIcons name="check-circle" size={20} color={theme.onDeep} />
+          <Text style={{ flex: 1, color: theme.onDeep, fontWeight: "800", fontSize: 14 }}>{message}</Text>
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Ver sacola"

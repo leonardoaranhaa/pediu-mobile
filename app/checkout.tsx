@@ -592,9 +592,10 @@ export default function CheckoutScreen() {
       <Card>
         <Text style={s.sectionTitle}>Como receber?</Text>
         {marketCart ? (
+          // Neutral copy: a store listed as "mercado" may also sell snacks (R2-74).
           <Text style={s.muted}>
-            Compras de mercado entram na rota Pediu Entregas: o mercado separa e
-            um entregador parceiro leva até seu endereço.
+            Esta loja só faz entrega: ela separa o pedido e um entregador
+            parceiro do Pediu leva até o seu endereço.
           </Text>
         ) : null}
         <Text style={s.muted}>
@@ -614,7 +615,7 @@ export default function CheckoutScreen() {
             </Text>
           </View>
         ) : null}
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Como receber" style={{ flexDirection: "row", gap: 8 }}>
           {(marketCart
             ? (["delivery"] as const)
             : (["delivery", "pickup"] as const)
@@ -622,6 +623,8 @@ export default function CheckoutScreen() {
             <Pressable
               key={mode}
               onPress={() => setFulfillmentMode(mode)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: fulfillmentMode === mode }}
               style={{
                 flex: 1,
                 minHeight: 58,
@@ -718,7 +721,7 @@ export default function CheckoutScreen() {
               ? "Prioridade na fila da loja e do entregador. A taxa aparece depois que você escolhe o endereço."
               : "Esta loja não oferece Flash no momento."}
           </Text>
-          <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Tipo de entrega" style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
             {(["standard", "flash"] as const).map((option) => {
               const selected = fulfillment === option;
               const disabled =
@@ -729,6 +732,8 @@ export default function CheckoutScreen() {
                   key={option}
                   disabled={disabled}
                   onPress={() => setFulfillment(option)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected, disabled }}
                   style={{
                     flex: 1,
                     minHeight: 52,
@@ -769,14 +774,25 @@ export default function CheckoutScreen() {
           <Text style={s.muted}>
             A gorjeta vai para quem entrega e não vira ponto do Clube.
           </Text>
-          <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+          {/* 48 dp tall and at least 76 wide: with large text the buttons wrap
+              to a second line instead of breaking "R$ 2,00" in two (R2-29). */}
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Gorjeta para a entrega"
+            style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}
+          >
             {TIP_OPTIONS.map((value) => (
               <Pressable
                 key={value}
                 onPress={() => setTipAmount(value)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: tipAmount === value }}
+                accessibilityLabel={value ? `Gorjeta de ${money(value)}` : "Sem gorjeta"}
                 style={{
-                  flex: 1,
-                  minHeight: 46,
+                  flexGrow: 1,
+                  flexBasis: 76,
+                  minWidth: 76,
+                  minHeight: 48,
                   alignItems: "center",
                   justifyContent: "center",
                   borderWidth: 1,
@@ -784,9 +800,11 @@ export default function CheckoutScreen() {
                   backgroundColor:
                     tipAmount === value ? PEDIU.coralSoft : PEDIU.card,
                   borderRadius: 12,
+                  paddingHorizontal: 6,
                 }}
               >
                 <Text
+                  numberOfLines={1}
                   style={{
                     color: tipAmount === value ? PEDIU.coral : PEDIU.muted,
                     fontWeight: "900",
@@ -803,7 +821,7 @@ export default function CheckoutScreen() {
         <Card>
           <Text style={s.sectionTitle}>Endereço de entrega</Text>
           {addresses.data?.length ? (
-            <View style={{ gap: 8 }}>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Endereço de entrega" style={{ gap: 8 }}>
               {addresses.data.map((saved) => {
                 const label = [
                   `${saved.street}, ${saved.number}`,
@@ -820,6 +838,9 @@ export default function CheckoutScreen() {
                       setAddressId(saved.id);
                       setAddress(label);
                     }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: addressId === saved.id }}
+                    accessibilityLabel={`${saved.label}${saved.isDefault ? ", padrão" : ""}. ${label}`}
                     style={{
                       borderWidth: 1,
                       borderColor:
@@ -883,7 +904,7 @@ export default function CheckoutScreen() {
       ) : null}
       <Card>
         <Text style={s.sectionTitle}>Pagamento</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pagamento" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {(
             [
               ["pix", "PIX"],
@@ -899,6 +920,8 @@ export default function CheckoutScreen() {
             <Pressable
               key={method}
               onPress={() => setPaymentMethod(method)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: paymentMethod === method }}
               style={{
                 // Same basis for every option: the two in a row always match (QA R2-79).
                 flexBasis: "46%",
@@ -939,7 +962,7 @@ export default function CheckoutScreen() {
         ) : null}
         {paymentMethod === "cash" ? (
           <Field
-            label="TROCO PARA QUANTO?"
+            label="PRECISA DE TROCO? PARA QUANTO?"
             value={changeFor}
             onChangeText={setChangeFor}
             placeholder="Ex.: 50,00. Deixe em branco se não precisar."

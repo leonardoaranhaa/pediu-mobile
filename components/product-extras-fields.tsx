@@ -87,8 +87,8 @@ function Stepper({
       accessibilityRole="button"
       accessibilityLabel={a11y}
       style={{
-        width: 44,
-        height: 44,
+        width: 48,
+        height: 48,
         borderRadius: 12,
         borderWidth: 1,
         borderColor: PEDIU.line,
@@ -202,10 +202,10 @@ export function ProductExtrasFields({
         )}
       </Pressable>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <Pressable onPress={() => void takePhoto()} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
+        <Pressable onPress={() => void takePhoto()} style={{ flex: 1, minHeight: 48, justifyContent: "center" }}>
           <Text style={{ color: PEDIU.coral, fontWeight: "900", textAlign: "center" }}>Tirar foto</Text>
         </Pressable>
-        <Pressable onPress={() => void choosePhoto()} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
+        <Pressable onPress={() => void choosePhoto()} style={{ flex: 1, minHeight: 48, justifyContent: "center" }}>
           <Text style={{ color: PEDIU.coral, fontWeight: "900", textAlign: "center" }}>
             {imageData ? "Trocar foto" : "Galeria"}
           </Text>
@@ -230,7 +230,7 @@ export function ProductExtrasFields({
                 onPress={() => setGroups((current) => current.filter((_, i) => i !== groupIndex))}
                 accessibilityRole="button"
                 accessibilityLabel={`Remover grupo ${group.name || groupIndex + 1}`}
-                style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 8 }}
+                style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 8 }}
               >
                 <Text style={{ color: PEDIU.coral, fontWeight: "800" }}>Remover grupo</Text>
               </Pressable>
@@ -284,7 +284,7 @@ export function ProductExtrasFields({
             {group.choices.length < MAX_CHOICES ? (
               <Pressable
                 onPress={() => updateGroup(groupIndex, { choices: [...group.choices, { name: "", price: "0" }] })}
-                style={{ minHeight: 44, justifyContent: "center" }}
+                style={{ minHeight: 48, justifyContent: "center" }}
               >
                 <Text style={{ color: PEDIU.coral, fontWeight: "800" }}>Adicionar opção</Text>
               </Pressable>
@@ -295,7 +295,7 @@ export function ProductExtrasFields({
       {groups.length < MAX_GROUPS ? (
         <Pressable
           onPress={() => setGroups((current) => [...current, emptyGroup()])}
-          style={{ minHeight: 44, justifyContent: "center" }}
+          style={{ minHeight: 48, justifyContent: "center" }}
         >
           <Text style={{ color: PEDIU.coral, fontWeight: "900" }}>
             {groups.length ? "Adicionar outro grupo" : "Adicionar grupo de opções"}

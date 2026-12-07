@@ -137,9 +137,9 @@ export function LegalTextLink({ label, route }: { label: string; route: LegalRou
     <PediuPressable
       accessibilityRole="link"
       onPress={() => openLegalPage(route)}
-      style={{ minHeight: 48, justifyContent: "center" }}
+      style={{ minHeight: 48, justifyContent: "center", alignSelf: "flex-start", maxWidth: "100%" }}
     >
-      <Text style={[s.body, { color: theme.ink, fontWeight: "800", textDecorationLine: "underline" }]}>
+      <Text style={[s.body, { color: theme.ink, fontWeight: "800", textDecorationLine: "underline", flexShrink: 1 }]}>
         {label}
       </Text>
     </PediuPressable>
@@ -208,7 +208,8 @@ export function LegalConsentCheckbox({
           {LEGAL_CONSENT_LABEL}
         </Text>
       </PediuPressable>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16, paddingLeft: 36 }}>
+      {/* One link per line: with large text the second link no longer runs past the card (R2-75). */}
+      <View style={{ paddingLeft: 36 }}>
         <LegalTextLink label="Ler os Termos de uso" route={LEGAL_ROUTES.terms} />
         <LegalTextLink label="Ler a Política de privacidade" route={LEGAL_ROUTES.privacy} />
       </View>
