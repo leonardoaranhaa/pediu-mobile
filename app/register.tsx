@@ -101,6 +101,20 @@ export default function RegisterScreen() {
   const shownError = (field: "name" | "email" | "phone" | "password") =>
     triedSubmit || touched[field] ? fieldErrors[field] : undefined;
   const blocker = signupBlockerSummary(fieldErrors, acceptedLegal);
+  const submitSignup = () => {
+    // The button stays tappable: a tap with something missing says what.
+    setTriedSubmit(true);
+    if (signup.isPending || !accountReady || !acceptedLegal) return;
+    signup.mutate({
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim() || undefined,
+      password,
+      intent: role === "customer" ? "customer" : role,
+      // Stored with the new account in the same write, for every role.
+      acceptedLegalVersion: CONSENT_VERSION,
+    });
+  };
   const backToRoles = () => {
     if (paramRole && router.canGoBack()) router.back();
     else setStep("role");
@@ -171,6 +185,10 @@ export default function RegisterScreen() {
             error={shownError("password")}
             secureTextEntry
             autoCapitalize="none"
+            autoComplete="new-password"
+            returnKeyType="go"
+            // Enter on a computer creates the account, like the button (QA R2-80).
+            onSubmitEditing={submitSignup}
           />
           {shownError("password") ? null : <Text style={s.muted}>A senha precisa ter pelo menos 8 caracteres.</Text>}
           <LegalConsentCheckbox checked={acceptedLegal} onChange={setAcceptedLegal} />
@@ -183,20 +201,7 @@ export default function RegisterScreen() {
           <PrimaryButton
             title={signup.isPending ? "Criando..." : role === "customer" ? "Criar conta" : "Continuar"}
             disabled={signup.isPending}
-            onPress={() => {
-              // The button stays tappable: a tap with something missing says what.
-              setTriedSubmit(true);
-              if (!accountReady || !acceptedLegal) return;
-              signup.mutate({
-                name: name.trim(),
-                email: email.trim(),
-                phone: phone.trim() || undefined,
-                password,
-                intent: role === "customer" ? "customer" : role,
-                // Stored with the new account in the same write, for every role.
-                acceptedLegalVersion: CONSENT_VERSION,
-              });
-            }}
+            onPress={submitSignup}
           />
           <OutlineButton title="Escolher outro papel" onPress={backToRoles} />
         </Card>

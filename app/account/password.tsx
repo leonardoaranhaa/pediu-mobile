@@ -36,6 +36,13 @@ export default function ChangePasswordScreen() {
   const shown = (field: keyof typeof errors) => (tried || touched[field] ? errors[field] : undefined);
   const leave = (field: keyof typeof errors) => () => setTouched((value) => ({ ...value, [field]: true }));
 
+  const submit = () => {
+    // The button stays tappable: a tap with something missing says what.
+    setTried(true);
+    if (change.isPending || errors.current || errors.next) return;
+    change.mutate({ currentPassword, nextPassword });
+  };
+
   if (changed) {
     return (
       <Page title="Trocar senha" eyebrow="CONTA" back>
@@ -56,18 +63,13 @@ export default function ChangePasswordScreen() {
         <Text style={s.sectionTitle}>Senha desta conta</Text>
         <Text style={s.muted}>Ao trocar, as outras sessões deixam de valer. Este aparelho continua conectado.</Text>
         <Field label="Senha atual" value={currentPassword} onChangeText={setCurrentPassword} onBlur={leave("current")} error={shown("current")} secureTextEntry autoCapitalize="none" />
-        <Field label="Nova senha" value={nextPassword} onChangeText={setNextPassword} onBlur={leave("next")} error={shown("next")} secureTextEntry autoCapitalize="none" />
+        <Field label="Nova senha" value={nextPassword} onChangeText={setNextPassword} onBlur={leave("next")} error={shown("next")} secureTextEntry autoCapitalize="none" autoComplete="new-password" returnKeyType="go" onSubmitEditing={submit} />
         {shown("next") ? null : <Text style={s.muted}>A senha precisa ter pelo menos 8 caracteres e ser diferente da atual.</Text>}
         {change.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{messageOf(change.error)}</Text> : null}
         <PrimaryButton
           title={change.isPending ? "Salvando..." : "Salvar nova senha"}
           disabled={change.isPending}
-          onPress={() => {
-            // The button stays tappable: a tap with something missing says what.
-            setTried(true);
-            if (errors.current || errors.next) return;
-            change.mutate({ currentPassword, nextPassword });
-          }}
+          onPress={submit}
         />
         <OutlineButton title="Voltar" onPress={() => router.back()} />
       </Card>
