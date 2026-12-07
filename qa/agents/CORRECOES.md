@@ -5,7 +5,7 @@ Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens 
 
 Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Voltou (R2)** / **Voltou (R3)** (estava corrigido e a rodada seguinte viu o problema de novo) · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
 
-Rodada 3: 0 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 5 pendentes, de 5. Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+Rodada 3: 0 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 14 pendentes, de 14. Rodada 2: 100 corrigidos, 2 parciais, 1 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 51 corrigidos, 0 parciais, 1 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
 
 ## Rodada 3 (reverificação sobre a versão com as correções da rodada 2)
 
@@ -18,12 +18,22 @@ Relatórios completos em `.qa/reports/rodada-3/` (um por persona). As personas 1
 | R3-03 | P3 | Com letra grande, o topo da central do motoboy cobre as abas Ofertas e Conta (central do entregador) | 12 | Pendente | | |
 | R3-04 | P3 | Configurações do motoboy mostram Endereços e Pediu Pay de cliente (configurações) | 12 | Pendente | | |
 | R3-05 | P3 | Textos: "0" solto em Ganhos, "R$" quebrado, aviso do cadastro não fala da caixa de termos, denúncia sem "Recebemos", CNH corta 12º dígito calado, apresentação não fala de entregar (vários) | 12 | Pendente | | |
+| R3-06 | P2 | Interruptores do lojista (Loja aberta, Delivery, Retirada, produto disponível) não dizem ligado/desligado ao leitor de tela; Delivery e Retirada têm um switch interno sem rótulo de 40×20 (ajustes / cardápio) | 11 | Pendente | | Mesmo tema do R1-18 e R2-39, agora na área do lojista. Visto em 19eb3fe, antes da frente F. |
+| R3-07 | P2 | Motivo da recusa e produto do anúncio não são anunciados como escolhidos (pedidos / anúncios) | 11 | Pendente | | Mesmo tema do R3-02. |
+| R3-08 | P2 | Vendas soma a taxa de entrega do motoboy ao valor da loja ("R$ 16" para batata de R$ 13 + entrega de R$ 3) (vendas) | 11 | Pendente | | Incerto: no dinheiro a loja pode repassar a entrega. Separar loja e entrega, ou dizer que o total inclui a entrega. |
+| R3-09 | P2 | Excluir conta do lojista não fala da loja, do cardápio nem de pedidos em andamento (minha conta) | 11 | Pendente | | |
+| R3-10 | P3 | Ação do lojista sem internet ("Começar preparo") fica sem retorno e é feita sozinha quando a conexão volta (pedidos) | 11 | Pendente | | Igual ao que o R2-84 fez no cancelar do cliente. |
+| R3-11 | P3 | Alvos de 28–44 dp no formulário de produto e nas folhas Novo produto e Registrar venda (cardápio) | 11 | Pendente | | |
+| R3-12 | P3 | Depois de salvar um produto, abre outra tela "Vitrine/Catálogo" diferente da aba Cardápio (cardápio) | 11 | Pendente | | |
+| R3-13 | P3 | Sem quantidade em estoque: só Disponível/Esgotado (cardápio) | 11 | Pendente | | Melhoria de produto; avaliar depois do lançamento. |
+| R3-14 | P3 | Polimentos: ícone 🍰 em itens que não são doce, categoria pré-preenchida errada, recusar apagado sem dizer "escolha um motivo", oferta expirada sem aviso em Entregas, "Aceitar" do motoboy sob a barra de abas (vários) | 11 | Pendente | | |
 
 ### Reverificação (rodada 3)
 
 | Persona | Itens reconferidos | Confirmados | Parciais | Voltaram | Observação |
 |---|---|---|---|---|---|
 | 12-motoboy-novo | 15 | 13 | 2 | 0 | R2-54 parcial só porque a aprovação sem documentos não foi tentada (coberta pelo smoke de CI); R1-18 parcial pela seleção de chips, que a frente F já mudou. |
+| 11-lojista-operacao | 16 | 14 | 0 | 2 | R1-18 e R2-39 voltaram nos interruptores do lojista (R3-06); R2-53 e R2-65 não verificados. Rodou em 19eb3fe, antes da frente F. |
 
 ## Rodada 2 (11 personas: 02–09, 11, 12, 14, sobre a versão corrigida)
 
@@ -69,7 +79,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-36 | P2 | Exportação de dados em JSON cru e sem o telefone (Termos e privacidade) | 09 | Corrigido | a552918, 810f406 | Exportação mostra um resumo legível com telefone e baixa (web) ou compartilha (celular) o arquivo JSON. |
 | R2-37 | P2 | Telefone não pode ser visto nem editado em Dados pessoais (Dados pessoais) | 09 | Corrigido | a552918, 95d76dc | Dados pessoais mostra, edita e remove o telefone, com DDD validado. |
 | R2-38 | P2 | Salvar nome e trocar e-mail sem retorno (e-mail não enviado em silêncio) (Dados pessoais) | 09 | Corrigido | a552918, 95d76dc | Salvar nome e telefone confirma na tela; sem envio de e-mail ligado, a tela diz isso e leva ao suporte. |
-| R2-39 | P2 | Switches e checkbox sem estado para o TalkBack (Pagamentos/Notificações/Criar conta) | 09 | Corrigido | 95d76dc | Switches e a caixa "Li e aceito" expõem aria-checked no web e accessibilityState no celular. |
+| R2-39 | P2 | Switches e checkbox sem estado para o TalkBack (Pagamentos/Notificações/Criar conta) | 09 | Voltou (R3) | 95d76dc | Switches e a caixa "Li e aceito" expõem aria-checked no web e accessibilityState no celular. Rodada 3: voltou nos interruptores do lojista (R3-06). |
 | R2-40 | P2 | Folhas Novo produto e Registrar venda claras e ilegíveis no modo escuro (cardápio / registrar venda) | 11 | Corrigido | ec1562a | As folhas usam a superfície do tema (card) no claro e no escuro. |
 | R2-41 | P2 | Estúdio de anúncios com cartões brancos e nome ilegível no escuro (anúncios) | 11 | Corrigido | ec1562a | Cartões, chips e textos do estúdio seguem o tema; chips com 48 dp. |
 | R2-42 | P2 | Total do fiado ilegível em Meus clientes (clientes) | 11 | Corrigido | ec1562a | Total do fiado sobre o fundo suave do tema, legível no escuro; "+" com rótulo e 48 dp; aviso de que quem pede pelo app fica em Pedidos. |
@@ -156,7 +166,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R1-15 | P2 | Fonte grande corta a aba Perfil e espreme o cupom | 01-cliente-primeira-vez | Corrigido | 1e3f99e | Dock do cliente divide a largura, encolhe o rótulo e vai de ponta a ponta antes de cortar "Perfil"; campo de cupom passa o botão para baixo com letra grande. playAudit 1,4×: 0 alvos pequenos |
 | R1-16 | P2 | Sem internet, checkout culpa o endereço em vez da conexão | 01-cliente-primeira-vez | Corrigido | 4206022, 12495a6 | Sem internet o checkout diz "Sem conexão", com Tentar de novo, e se recupera sozinho (web e celular); rodada 2: voltou/parcial (visto por 03, 08); rodada 2: corrigido de novo (12495a6): o Confirmar offline avisa na hora e não enfileira o pedido |
 | R1-17 | P2 | Controles pequenos na sacola e estrelas de avaliação com contraste 1,32 | 01-cliente-primeira-vez | Corrigido | 8f352e6, 7a936ac, 6236f5e, ced98fb, 1e3f99e | Contraste feito antes; agora −/+ com área de 48 dp, Remover/Limpar 48 dp e estrelas 48×48 |
-| R1-18 | P2 | Botões sem papel e campos/interruptores sem rótulo para TalkBack | 01-cliente-primeira-vez | Corrigido | 1e3f99e, fb0d32e, 2112a7f | Papéis e rótulos de R1; agora os tocáveis mandam também o estado no web (marcado/pressionado/expandido/desativado), então radios, caixas e escolhas anunciam a seleção. |
+| R1-18 | P2 | Botões sem papel e campos/interruptores sem rótulo para TalkBack | 01-cliente-primeira-vez | Voltou (R3) | 1e3f99e, fb0d32e, 2112a7f | Papéis e rótulos de R1; agora os tocáveis mandam também o estado no web (marcado/pressionado/expandido/desativado), então radios, caixas e escolhas anunciam a seleção. Rodada 3: voltou nos interruptores do lojista (R3-06). |
 | R1-19 | P2 | Horário aceita e salva 25:00 | 10-lojista-novo | Corrigido | 53d1131 | Editor marca o campo e diz o dia errado (00:00 a 23:59); Ajustes não salva; servidor recusa (stores.update). |
 | R1-20 | P2 | Foto do produto não aparece no catálogo do lojista (mostra 🍰) | 10-lojista-novo | Corrigido | 53d1131 | A lista do painel / não repassava imageData para a linha do catálogo; agora mostra a miniatura. |
 | R1-21 | P2 | Sem controle de estoque para restaurante, embora a dica prometa | 10-lojista-novo | Corrigido | 53d1131 | Não há tela de estoque para nenhum tipo de loja (só a API). Dica do tour corrigida para "Preço, foto e disponibilidade"; tela de estoque fica como melhoria. |
