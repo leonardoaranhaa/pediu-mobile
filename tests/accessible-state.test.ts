@@ -26,8 +26,14 @@ describe("accessibleStateProps (R2-24)", () => {
     });
   });
 
-  it("uses aria-selected for chips and tabs, never for radios", () => {
+  it("says pressed for chosen chips, selected for tabs, never selected for radios", () => {
     expect(accessibleStateProps({ accessibilityRole: "button", accessibilityState: { selected: true } }, "web")).toEqual({
+      "aria-pressed": true,
+    });
+    expect(accessibleStateProps({ accessibilityState: { selected: false } }, "web")).toEqual({
+      "aria-pressed": false,
+    });
+    expect(accessibleStateProps({ accessibilityRole: "tab", accessibilityState: { selected: true } }, "web")).toEqual({
       "aria-selected": true,
     });
     expect(accessibleStateProps({ accessibilityRole: "radio", accessibilityState: { checked: true, selected: true } }, "web")).toEqual({

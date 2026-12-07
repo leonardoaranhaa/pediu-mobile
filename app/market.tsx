@@ -677,5 +677,5 @@ const styles = themedStyleSheet(() => ({
     fontSize: 10,
     fontWeight: "700",
   },
-  stickyButton: { minHeight: 44, borderRadius: 15, paddingHorizontal: 13 },
+  stickyButton: { minHeight: 48, borderRadius: 15, paddingHorizontal: 13 },
 }));

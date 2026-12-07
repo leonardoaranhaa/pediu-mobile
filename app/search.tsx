@@ -472,7 +472,7 @@ const makeStyles = (PEDIU_TOKENS: ThemedTokens) => ({
     // Lets the field shrink: its own width pushed the hint under the sparkle button.
     minWidth: 0,
     alignSelf: "stretch" as const,
-    minHeight: 46,
+    minHeight: 48,
     color: PEDIU_TOKENS.text,
     fontSize: 14,
     paddingVertical: 0,

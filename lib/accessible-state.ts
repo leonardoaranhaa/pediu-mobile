@@ -5,6 +5,7 @@
  */
 
 const CHECKABLE_ROLES = new Set(["radio", "checkbox", "switch", "menuitemradio", "menuitemcheckbox"]);
+const SELECTABLE_ROLES = new Set(["tab", "option", "row", "gridcell", "treeitem", "columnheader", "rowheader"]);
 
 type CheckedValue = boolean | "mixed";
 
@@ -20,6 +21,7 @@ export type AccessibleStateInput = {
   } | null;
   "aria-checked"?: CheckedValue;
   "aria-selected"?: boolean;
+  "aria-pressed"?: boolean | "mixed";
   "aria-disabled"?: boolean;
   "aria-expanded"?: boolean;
   "aria-busy"?: boolean;
@@ -54,8 +56,15 @@ export function accessibleStateProps(props: AccessibleStateInput, platform: stri
   if (checked !== undefined && checked !== state.checked) out.accessibilityState = { ...state, checked };
   if (platform === "web") {
     if (checked !== undefined && props["aria-checked"] === undefined) out["aria-checked"] = checked;
-    // aria-selected belongs to tabs, options and chips; checkable roles use aria-checked.
-    if (state.selected != null && !checkable && props["aria-selected"] === undefined) out["aria-selected"] = state.selected;
+    // Checkable roles say "checked"; tabs and list options say "selected"; a
+    // chosen chip or toggle button says "pressed" (aria-selected means nothing on a button).
+    if (state.selected != null && !checkable) {
+      if (SELECTABLE_ROLES.has(role)) {
+        if (props["aria-selected"] === undefined) out["aria-selected"] = state.selected;
+      } else if ((role === "" || role === "button" || role === "togglebutton") && props["aria-pressed"] === undefined) {
+        out["aria-pressed"] = state.selected;
+      }
+    }
     if (state.disabled != null && props["aria-disabled"] === undefined) out["aria-disabled"] = state.disabled;
     if (state.expanded != null && props["aria-expanded"] === undefined) out["aria-expanded"] = state.expanded;
     if (state.busy != null && props["aria-busy"] === undefined) out["aria-busy"] = state.busy;
