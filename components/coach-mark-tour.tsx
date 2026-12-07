@@ -201,15 +201,17 @@ export function CoachMarkTour({
                 <Text style={styles.body}>{step.body}</Text>
               </View>
             </View>
+            {/* Progress dots on their own line, so "Pular" never sits on top of
+                them with large text or a narrow screen (R2-30). */}
+            <View style={styles.dots} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              {available.map((item, i) => (
+                <View
+                  key={item.target}
+                  style={[styles.dot, i === index && { width: 18, backgroundColor: theme.primary }]}
+                />
+              ))}
+            </View>
             <View style={styles.actions}>
-              <View style={styles.dots}>
-                {available.map((item, i) => (
-                  <View
-                    key={item.target}
-                    style={[styles.dot, i === index && { width: 18, backgroundColor: theme.primary }]}
-                  />
-                ))}
-              </View>
               {!isLast ? (
                 <Pressable onPress={() => onClose("skipped")} accessibilityRole="button" hitSlop={8} style={styles.skip}>
                   <Text style={styles.skipText}>Pular</Text>
@@ -273,8 +275,8 @@ const styles = themedStyleSheet(() => ({
   kicker: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 11, fontWeight: "900", letterSpacing: 1.2 },
   title: { fontFamily: THEMED_TOKENS.fontDisplay, fontSize: 19, lineHeight: 23, fontWeight: "600", color: THEMED_TOKENS.text },
   body: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 14, lineHeight: 20, color: THEMED_TOKENS.muted },
-  actions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  dots: { flex: 1, flexDirection: "row", gap: 5, alignItems: "center" },
+  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 8, marginTop: -6 },
+  dots: { flexDirection: "row", flexWrap: "wrap", gap: 5, alignItems: "center" },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: THEMED_TOKENS.line },
   skip: { minHeight: 48, minWidth: 48, justifyContent: "center", paddingHorizontal: 10 },
   skipText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "800", color: THEMED_TOKENS.muted },

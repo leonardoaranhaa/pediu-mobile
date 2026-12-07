@@ -339,8 +339,11 @@ export default function HomeScreen() {
       nextReaction === "full" ? 7_600 : 3_800,
     );
   };
+  const customerScrollRef = useRef<ScrollView>(null);
   const changeCustomerTab = (nextTab: "discover" | "orders" | "profile") => {
     setCustomerTab(nextTab);
+    // Each tab opens at its top, not at the scroll of the previous tab (R2-75).
+    if (nextTab !== customerTab) customerScrollRef.current?.scrollTo({ y: 0, animated: false });
     // Keep the tab in the address (?tab=) so coming back from a screen opened
     // here (Endereços, Aparência...) lands on the same tab, not on Início.
     router.setParams({ tab: nextTab === "discover" ? undefined : nextTab } as never);
@@ -1268,6 +1271,7 @@ export default function HomeScreen() {
         {role === "customer" ? (
           <>
             <ScrollView
+              ref={customerScrollRef}
               style={{ flex: 1, width: "100%" }}
               keyboardShouldPersistTaps="handled"
               automaticallyAdjustKeyboardInsets

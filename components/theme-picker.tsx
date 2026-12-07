@@ -25,7 +25,7 @@ import {
   type AppMascotStyle,
   type AppTheme,
 } from "@/lib/app-preferences";
-import { themeForMode, withAlpha } from "@/lib/app-preferences-core";
+import { themeForMode } from "@/lib/app-preferences-core";
 import { trpc } from "@/lib/trpc";
 import { APPEARANCE_MODES, type AppearanceMode } from "@/lib/appearance-mode";
 import { useReducedMotion } from "react-native-reanimated";
@@ -768,10 +768,8 @@ export function ThemePicker({
                       ? "Seu Pediu está pronto para acompanhar você."
                       : "O Pediu fica mais discreto, mas continua funcionando."}
                   </Text>
-                  <Text
-                    numberOfLines={3}
-                    style={{ color: withAlpha(theme.onDeep, 0.82), fontSize: 11, lineHeight: 16 }}
-                  >
+                  {/* Solid onDeep: the faded colour fell to 2.11:1 on the light palettes (R2-18). */}
+                  <Text style={{ color: theme.onDeep, fontSize: 12, lineHeight: 17, fontWeight: "600" }}>
                     {customization.mascotEnabled
                       ? "Ele reage quando você escolhe seus itens."
                       : "Você pode reativar o mascote quando quiser."}
