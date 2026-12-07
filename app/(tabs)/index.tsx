@@ -117,6 +117,7 @@ import { storeCancelLine } from "@/shared/order-cancel";
 import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
 import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
 import { useDismissOnBack } from "@/hooks/use-dismiss-on-back";
+import { useWebBackToHome } from "@/hooks/use-web-back-to-home";
 import { sellerStoreStatus } from "@/lib/store-status";
 import {
   CONTENT_MAX_WIDTH,
@@ -360,6 +361,9 @@ export default function HomeScreen() {
           : "hungry",
     );
   };
+  // Web: the browser's back on Pedidos or Perfil returns to Início instead of
+  // closing the app, as Android's back button already does (QA R1-50).
+  useWebBackToHome(role === "customer" && customerTab !== "discover", () => changeCustomerTab("discover"));
   const changeSellerTab = (
     nextTab: "home" | "orders" | "catalog" | "clients" | "settings",
   ) => {
