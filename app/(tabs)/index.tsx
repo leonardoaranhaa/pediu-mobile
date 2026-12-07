@@ -117,11 +117,10 @@ import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
 import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
 import { useDismissOnBack } from "@/hooks/use-dismiss-on-back";
 import { sellerStoreStatus } from "@/lib/store-status";
+import { contentMaxWidth, PHONE_COLUMN_WIDTH, SELLER_MAX_WIDTH } from "@/lib/content-width";
 
 // The app colors of the active theme (accent, neutrals, surfaces).
 const COLORS = PEDIU;
-/** The merchant panel is used on counter tablets: wider than the customer's phone column. */
-const SELLER_MAX_WIDTH = 760;
 
 type Product = {
   id: number;
@@ -207,6 +206,8 @@ const CATEGORIES = [
 export default function HomeScreen() {
   const { user, nameConfirmed, isAuthenticated, refresh: refreshAuth } = useAuth();
   const insets = useSafeAreaInsets();
+  // Phones keep the phone column; tablets and computers get the shared one (QA R2-79).
+  const customerColumn = contentMaxWidth(useWindowDimensions(), PHONE_COLUMN_WIDTH);
   const {
     theme,
     customization,
@@ -1260,7 +1261,7 @@ export default function HomeScreen() {
           styles.appShell,
           { opacity: screenOpacity, backgroundColor: theme.canvas },
           // The store runs on a counter tablet: use the room instead of a phone-wide column.
-          role === "seller" ? { maxWidth: SELLER_MAX_WIDTH } : null,
+          { maxWidth: role === "seller" ? SELLER_MAX_WIDTH : customerColumn },
         ]}
       >
         {role !== "customer" ? <FloatingDecorations /> : null}
@@ -1282,6 +1283,7 @@ export default function HomeScreen() {
                 styles.scrollContent,
                 {
                   width: "100%",
+                  maxWidth: customerColumn,
                   // Room for the bag bar too, so it never covers the last card.
                   paddingBottom:
                     scrollPaddingForFloatingBar(insets.bottom, Platform.OS) +

@@ -56,7 +56,7 @@ export default function LoginScreen() {
       </Card>
       <View style={{ backgroundColor: theme.primarySoft, borderRadius: 18, padding: 15, flexDirection: "row", gap: 10 }}>
         <MaterialIcons name="lock" size={19} color={PEDIU.coral} />
-        <Text style={[s.muted, { flex: 1 }]}>Use uma senha que só você conhece. Neste celular guardamos o acesso, e você pode encerrá-lo quando sair.</Text>
+        <Text style={[s.muted, { flex: 1 }]}>Use uma senha que só você conhece. Neste aparelho guardamos o acesso, e você pode encerrá-lo quando sair.</Text>
       </View>
     </Page>
   );

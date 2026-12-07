@@ -19,6 +19,7 @@ import { groupHomeStores, prepEstimateLabel, priceValue, type HomeStoreCard } fr
 import { cardElevation, FOOD_THUMBS, PEDIU_TOKENS as BASE_TOKENS } from "@/lib/pediu-tokens";
 import { useThemedTokens } from "@/lib/themed-tokens";
 import { trpc } from "@/lib/trpc";
+import { contentMaxWidth, PHONE_COLUMN_WIDTH } from "@/lib/content-width";
 
 type Category = {
   label: string;
@@ -228,9 +229,10 @@ export function DiscoverFeed({
   hasFast?: boolean;
 }) {
   const stores = groupHomeStores(products);
-  const { width } = useWindowDimensions();
+  const windowSize = useWindowDimensions();
   const PEDIU_TOKENS = useThemedTokens();
-  const rowWidth = Math.min(width, 430) - 32;
+  // The home column: the phone width on phones, the shared column on tablets and computers.
+  const rowWidth = Math.min(windowSize.width, contentMaxWidth(windowSize, PHONE_COLUMN_WIDTH) ?? PHONE_COLUMN_WIDTH) - 32;
   const dishes = products.filter((item) => item.available !== false && item.storeOpen !== false && priceValue(item.price) > 0).slice(0, 8);
   const dishWidth = dishes.length > 1 ? Math.round(rowWidth * 0.82) : rowWidth;
   const addressRef = useCoachTarget("home.address");

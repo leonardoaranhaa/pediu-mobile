@@ -1,5 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { useEffect, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import {
   Keyboard,
@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type TextInputProps,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,6 +19,7 @@ import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { bottomSafeInset } from "@/lib/screen-space";
 import { activeThemeVersion, getActiveTheme } from "@/lib/active-theme";
 import { placeholderColor, type AppTheme } from "@/lib/app-preferences-core";
+import { pageMaxWidth } from "@/lib/content-width";
 
 export { themedStyleSheet } from "@/lib/themed-style-sheet";
 
@@ -131,7 +133,12 @@ export function Page({
     };
   }, []);
   const systemBottom = bottomSafeInset(insets.bottom, Platform.OS);
+  // Tablets and computers: one centered column, docks included (QA R2-79).
+  const windowSize = useWindowDimensions();
+  const pathname = usePathname();
+  const columnWidth = pageMaxWidth(windowSize, pathname);
   return (
+    <View style={{ flex: 1, backgroundColor: theme.canvas }}>
     <View
       style={[
         s.root,
@@ -140,6 +147,7 @@ export function Page({
           paddingTop: insets.top,
           paddingBottom: systemBottom,
         },
+        columnWidth ? { width: "100%", maxWidth: columnWidth, alignSelf: "center" } : null,
       ]}
     >
       {/* Clipped in their own layer so the orbs never widen the screen. */}
@@ -187,6 +195,7 @@ export function Page({
         {children}
       </ScrollView>
       {dock}
+    </View>
     </View>
   );
 }
