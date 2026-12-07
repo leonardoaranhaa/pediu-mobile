@@ -104,7 +104,8 @@ export default function RegisterScreen() {
   const submitSignup = () => {
     // The button stays tappable: a tap with something missing says what.
     setTriedSubmit(true);
-    if (signup.isPending || !accountReady || !acceptedLegal) return;
+    if (signup.isPending) return;
+    if (!accountReady || !acceptedLegal) return;
     signup.mutate({
       name: name.trim(),
       email: email.trim(),
