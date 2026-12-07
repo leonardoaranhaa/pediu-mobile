@@ -48,7 +48,8 @@ export function OptionGroupPicker({
             key={choice.id}
             onPress={() => onToggle(choice.id)}
             accessibilityRole={multiple ? "checkbox" : "radio"}
-            accessibilityState={multiple ? { checked: on } : { selected: on }}
+            // "checked" for radios too: that is what TalkBack and the web read (R2-24).
+            accessibilityState={{ checked: on }}
             accessibilityLabel={`${choice.name}${price}`}
             style={{
               flexDirection: "row",

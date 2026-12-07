@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Text } from "react-native";
 import { LegalConsentCheckbox } from "@/components/legal-page";
 import { StoreSignupForm } from "@/components/store-signup-form";
-import { Card, Field, OutlineButton, Page, PEDIU, PrimaryButton, s } from "@/components/pediu-page";
+import { Card, Field, OutlineButton, Page, PEDIU, PrimaryButton, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { CONSENT_VERSION } from "@/shared/legal";
@@ -23,18 +23,21 @@ function isSignupRole(value: unknown): value is SignupRole {
   return value === "customer" || value === "merchant" || value === "courier";
 }
 
-const roleCopy: Record<SignupRole, { title: string; body: string }> = {
+const roleCopy: Record<SignupRole, { title: string; body: string; icon: "person" | "storefront" | "two-wheeler" }> = {
   customer: {
     title: "Cliente",
     body: "Pedir comida, mercado e acompanhar a entrega.",
+    icon: "person",
   },
   merchant: {
     title: "Lojista",
     body: "Cadastrar a loja e receber pedidos.",
+    icon: "storefront",
   },
   courier: {
     title: "Motoboy",
     body: "Fazer entregas depois da aprovação.",
+    icon: "two-wheeler",
   },
 };
 
@@ -117,10 +120,14 @@ export default function RegisterScreen() {
         <Card>
           <Text style={s.sectionTitle}>O que você quer fazer no Pediu?</Text>
           <Text style={s.muted}>Este papel fica nesta conta. Para usar outro, crie uma conta nova.</Text>
+          {/* Rows with the title over the explanation: roomy with large text and
+              read with a pause between the two (R2-75). */}
           {(Object.keys(roleCopy) as SignupRole[]).map((option) => (
-            <OutlineButton
+            <Row
               key={option}
-              title={`${roleCopy[option].title} — ${roleCopy[option].body}`}
+              icon={roleCopy[option].icon}
+              title={roleCopy[option].title}
+              subtitle={roleCopy[option].body}
               onPress={() => {
                 setRole(option);
                 router.push({ pathname: "/register", params: { role: option } });

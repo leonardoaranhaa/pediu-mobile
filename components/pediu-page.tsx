@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PediuPressable } from "@/components/pediu-motion";
+import { rowAccessibilityLabel } from "@/lib/accessible-state";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { bottomSafeInset } from "@/lib/screen-space";
@@ -371,6 +372,8 @@ export function Row({
     <Container
       onPress={onPress}
       accessibilityRole={onPress ? "button" : undefined}
+      // Title and explanation read with a pause between them (not "Meus pedidosAcompanhe…").
+      accessibilityLabel={onPress ? rowAccessibilityLabel(title, subtitle) : undefined}
       {...accessibility}
       style={[s.row, { backgroundColor: theme.card, borderColor: theme.line }, bare ? s.rowBare : null]}
     >
