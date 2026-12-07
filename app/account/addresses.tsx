@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Text, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import { Pressable } from "@/components/pressable";
 import { askToJoin } from "@/components/auth-prompt";
 import { Page, Card, Field, OutlineButton, PrimaryButton, s } from "@/components/pediu-page";
@@ -44,6 +44,10 @@ function formatAddress(address: { street: string; number: string; complement: st
 export default function AddressesPage() {
   const { isAuthenticated } = useAuth();
   const { theme } = useAppPreferences();
+  const { width, fontScale } = useWindowDimensions();
+  // Narrow screen or large text: Rua/Número and Cidade/UF one under the other,
+  // so the typed street and city are not cut ("Avenid", "São Pau") (R2-28).
+  const stackFields = (width > 0 && width < 360) || fontScale > 1.15;
   const addresses = trpc.pediu.addresses.list.useQuery(undefined, { enabled: isAuthenticated });
   // Confirms the save in place: the form simply emptying looked like nothing happened.
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
@@ -161,7 +165,7 @@ export default function AddressesPage() {
       return;
     }
     if (!pin) {
-      setMapMessage("Toque em ver no mapa e ajuste o ponto antes de salvar.");
+      setMapMessage("Falta marcar o ponto no mapa. Toque em Ver no mapa e confira o ponto antes de salvar.");
       return;
     }
     const payload = {
@@ -195,15 +199,15 @@ export default function AddressesPage() {
       <Text style={s.muted}>Com o CEP, preenchemos rua, bairro e cidade. Os textos em cinza são só exemplos.</Text>
       <Field label="Identificação" value={form.label} onChangeText={(value) => setField("label", value)} placeholder="Ex.: Casa ou Trabalho" />
       <Field label="DESTINATÁRIO" value={form.recipientName} onChangeText={(value) => setField("recipientName", value)} onBlur={leave("recipientName")} error={shown("recipientName")} placeholder="Nome de quem recebe" autoComplete="name" />
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1 }}><Field label="RUA" value={form.street} onChangeText={(value) => setField("street", value)} onBlur={leave("street")} error={shown("street")} placeholder="Ex.: Rua das Flores" /></View>
-        <View style={{ width: 96 }}><Field label="NÚMERO" value={form.number} onChangeText={(value) => setField("number", value)} onBlur={leave("number")} error={shown("number")} placeholder="Ex.: 100" /></View>
+      <View style={{ flexDirection: stackFields ? "column" : "row", gap: 10 }}>
+        <View style={{ flex: stackFields ? undefined : 1 }}><Field label="RUA" value={form.street} onChangeText={(value) => setField("street", value)} onBlur={leave("street")} error={shown("street")} placeholder="Ex.: Rua das Flores" /></View>
+        <View style={{ width: stackFields ? undefined : 96 }}><Field label="NÚMERO" value={form.number} onChangeText={(value) => setField("number", value)} onBlur={leave("number")} error={shown("number")} placeholder="Ex.: 100" /></View>
       </View>
       <Field label="COMPLEMENTO" value={form.complement} onChangeText={(value) => setField("complement", value)} placeholder="Apartamento, bloco ou referência" />
       <Field label="BAIRRO" value={form.neighborhood} onChangeText={(value) => setField("neighborhood", value)} onBlur={leave("neighborhood")} error={shown("neighborhood")} placeholder="Ex.: Centro" />
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1 }}><Field label="CIDADE" value={form.city} onChangeText={(value) => setField("city", value)} onBlur={leave("city")} error={shown("city")} placeholder="Ex.: São Paulo" /></View>
-        <View style={{ width: 90 }}><Field label="UF" value={form.state} onChangeText={(value) => setField("state", value.slice(0, 2))} onBlur={leave("state")} error={shown("state")} placeholder="Ex.: SP" autoCapitalize="characters" /></View>
+      <View style={{ flexDirection: stackFields ? "column" : "row", gap: 10 }}>
+        <View style={{ flex: stackFields ? undefined : 1 }}><Field label="CIDADE" value={form.city} onChangeText={(value) => setField("city", value)} onBlur={leave("city")} error={shown("city")} placeholder="Ex.: São Paulo" /></View>
+        <View style={{ width: stackFields ? undefined : 90 }}><Field label="UF" value={form.state} onChangeText={(value) => setField("state", value.slice(0, 2))} onBlur={leave("state")} error={shown("state")} placeholder="Ex.: SP" autoCapitalize="characters" /></View>
       </View>
       <Text style={s.muted}>Toque em ver no mapa. Se o ponto não ficar no lugar certo, arraste ele antes de salvar.</Text>
       {pin ? (
@@ -221,6 +225,10 @@ export default function AddressesPage() {
         <Text accessibilityLiveRegion="polite" style={{ color: theme.success, fontSize: 13, fontWeight: "800" }}>
           {savedNotice}
         </Text>
+      ) : null}
+      {/* Says what is still missing before the tap, not only after it (R2-27). */}
+      {!pin && !mapMessage && Object.keys(fieldErrors).length === 0 ? (
+        <Text style={s.muted}>Falta só marcar o ponto no mapa: toque em Ver no mapa.</Text>
       ) : null}
       <OutlineButton title={locating ? "Procurando no mapa..." : "Ver no mapa"} onPress={() => void locate()} />
       <PrimaryButton title={isSaving ? "Salvando..." : editingId ? "Salvar endereço" : "Adicionar endereço"} onPress={() => void submit()} disabled={isSaving || locating} />
@@ -242,8 +250,8 @@ export default function AddressesPage() {
         <Text style={s.muted}>{address.neighborhood} · {address.city}/{address.state} · {address.postalCode}</Text>
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
           <OutlineButton title="Editar" onPress={() => startEdit(address)} />
-          {!address.isDefault ? <Pressable onPress={() => setDefault.mutate({ addressId: address.id })}><Text style={{ color: theme.ink, fontWeight: "900", padding: 12 }}>Definir padrão</Text></Pressable> : null}
-          <Pressable onPress={() => confirmDelete(address.id)}><Text style={{ color: theme.primary, fontWeight: "900", padding: 12 }}>Excluir</Text></Pressable>
+          {!address.isDefault ? <Pressable onPress={() => setDefault.mutate({ addressId: address.id })} accessibilityLabel={`Definir ${address.label} como padrão`} style={{ minHeight: 48, justifyContent: "center" }}><Text style={{ color: theme.ink, fontWeight: "900", paddingHorizontal: 12 }}>Definir padrão</Text></Pressable> : null}
+          <Pressable onPress={() => confirmDelete(address.id)} accessibilityLabel={`Excluir ${address.label}`} style={{ minHeight: 48, justifyContent: "center" }}><Text style={{ color: theme.primary, fontWeight: "900", paddingHorizontal: 12 }}>Excluir</Text></Pressable>
         </View>
       </View>)}
     </Card>

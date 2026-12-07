@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type TextInputProps,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -359,6 +360,10 @@ export function Row({
   >;
 }) {
   const { theme } = useAppPreferences();
+  const { width, fontScale } = useWindowDimensions();
+  // Narrow screen or large text: the decorative icon gives its room to the
+  // text, so words such as "Disponível" are not broken in the middle (R2-28).
+  const compact = (width > 0 && width < 340) || fontScale > 1.3;
   if (actions) {
     return (
       <View style={[s.row, s.rowWithActions, { backgroundColor: theme.card, borderColor: theme.line }]}>
@@ -375,11 +380,13 @@ export function Row({
       // Title and explanation read with a pause between them (not "Meus pedidosAcompanhe…").
       accessibilityLabel={onPress ? rowAccessibilityLabel(title, subtitle) : undefined}
       {...accessibility}
-      style={[s.row, { backgroundColor: theme.card, borderColor: theme.line }, bare ? s.rowBare : null]}
+      style={[s.row, { backgroundColor: theme.card, borderColor: theme.line }, bare ? s.rowBare : null, compact ? { gap: 8, paddingHorizontal: 12 } : null]}
     >
-      <View style={[s.icon, { backgroundColor: theme.primarySoft }]}>
-        <MaterialIcons name={icon} size={20} color={theme.ink} />
-      </View>
+      {compact ? null : (
+        <View style={[s.icon, { backgroundColor: theme.primarySoft }]}>
+          <MaterialIcons name={icon} size={20} color={theme.ink} />
+        </View>
+      )}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[s.rowTitle, { color: theme.ink }]}>{title}</Text>
         {subtitle ? <Text style={[s.muted, { color: theme.muted }]}>{subtitle}</Text> : null}
