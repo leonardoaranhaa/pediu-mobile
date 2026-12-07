@@ -191,15 +191,15 @@ export default function AddressesPage() {
   return <Page title="Meus endereços" eyebrow="SUA CONTA" back>
     <Card>
       <Text style={s.sectionTitle}>{editingId ? "Editar endereço" : "Adicionar endereço"}</Text>
-      <Field label="CEP" value={form.postalCode} onChangeText={changeCep} onBlur={leave("postalCode")} error={form.postalCode ? shown("postalCode") : triedSave ? fieldErrors.postalCode : undefined} placeholder="Só os 8 números" keyboardType="number-pad" />
+      <Field label="CEP" value={form.postalCode} onChangeText={changeCep} onBlur={leave("postalCode")} error={form.postalCode ? shown("postalCode") : triedSave ? fieldErrors.postalCode : undefined} placeholder="Ex.: 01310-100" keyboardType="number-pad" />
       <Text style={s.muted}>Com o CEP, preenchemos rua, bairro e cidade. Os textos em cinza são só exemplos.</Text>
       <Field label="Identificação" value={form.label} onChangeText={(value) => setField("label", value)} placeholder="Ex.: Casa ou Trabalho" />
-      <Field label="DESTINATÁRIO" value={form.recipientName} onChangeText={(value) => setField("recipientName", value)} onBlur={leave("recipientName")} error={shown("recipientName")} placeholder="Nome de quem recebe" autoComplete="name" />
+      <Field label="DESTINATÁRIO" value={form.recipientName} onChangeText={(value) => setField("recipientName", value)} onBlur={leave("recipientName")} error={shown("recipientName")} placeholder="Ex.: Maria Souza" autoComplete="name" />
       <View style={{ flexDirection: "row", gap: 10 }}>
         <View style={{ flex: 1 }}><Field label="RUA" value={form.street} onChangeText={(value) => setField("street", value)} onBlur={leave("street")} error={shown("street")} placeholder="Ex.: Rua das Flores" /></View>
         <View style={{ width: 96 }}><Field label="NÚMERO" value={form.number} onChangeText={(value) => setField("number", value)} onBlur={leave("number")} error={shown("number")} placeholder="Ex.: 100" /></View>
       </View>
-      <Field label="COMPLEMENTO" value={form.complement} onChangeText={(value) => setField("complement", value)} placeholder="Apartamento, bloco ou referência" />
+      <Field label="COMPLEMENTO" value={form.complement} onChangeText={(value) => setField("complement", value)} placeholder="Ex.: Apto 12, bloco B (se tiver)" />
       <Field label="BAIRRO" value={form.neighborhood} onChangeText={(value) => setField("neighborhood", value)} onBlur={leave("neighborhood")} error={shown("neighborhood")} placeholder="Ex.: Centro" />
       <View style={{ flexDirection: "row", gap: 10 }}>
         <View style={{ flex: 1 }}><Field label="CIDADE" value={form.city} onChangeText={(value) => setField("city", value)} onBlur={leave("city")} error={shown("city")} placeholder="Ex.: São Paulo" /></View>
