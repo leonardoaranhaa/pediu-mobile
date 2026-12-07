@@ -106,6 +106,7 @@ import { homeAddressLine } from "@/lib/home-address";
 import { homeCategorySearch, matchesHomeCategory } from "@/lib/home-stores";
 import { cardElevation, FOOD_ASSETS } from "@/lib/pediu-tokens";
 import { DiscoverFeed } from "@/components/home/discover-feed";
+import { AddressPickerSheet } from "@/components/home/address-picker-sheet";
 import { HomeTour } from "@/components/home-tour";
 import { CustomerDock } from "@/components/customer-dock";
 import { useCoachTarget } from "@/lib/coach-marks";
@@ -116,12 +117,18 @@ import { storeCancelLine } from "@/shared/order-cancel";
 import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
 import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
 import { useDismissOnBack } from "@/hooks/use-dismiss-on-back";
+import { useWebBackToHome } from "@/hooks/use-web-back-to-home";
 import { sellerStoreStatus } from "@/lib/store-status";
+import {
+  CONTENT_MAX_WIDTH,
+  contentMaxWidth,
+  isWideWindow,
+  PHONE_COLUMN_WIDTH,
+  SELLER_MAX_WIDTH,
+} from "@/lib/content-width";
 
 // The app colors of the active theme (accent, neutrals, surfaces).
 const COLORS = PEDIU;
-/** The merchant panel is used on counter tablets: wider than the customer's phone column. */
-const SELLER_MAX_WIDTH = 760;
 
 type Product = {
   id: number;
@@ -207,6 +214,8 @@ const CATEGORIES = [
 export default function HomeScreen() {
   const { user, nameConfirmed, isAuthenticated, refresh: refreshAuth } = useAuth();
   const insets = useSafeAreaInsets();
+  // Phones keep the phone column; tablets and computers get the shared one (QA R2-79).
+  const customerColumn = contentMaxWidth(useWindowDimensions(), PHONE_COLUMN_WIDTH);
   const {
     theme,
     customization,
@@ -352,6 +361,9 @@ export default function HomeScreen() {
           : "hungry",
     );
   };
+  // Web: the browser's back on Pedidos or Perfil returns to Início instead of
+  // closing the app, as Android's back button already does (QA R1-50).
+  useWebBackToHome(role === "customer" && customerTab !== "discover", () => changeCustomerTab("discover"));
   const changeSellerTab = (
     nextTab: "home" | "orders" | "catalog" | "clients" | "settings",
   ) => {
@@ -363,14 +375,14 @@ export default function HomeScreen() {
       void storeOrdersQuery.refetch();
       void customerOrdersQuery.refetch();
     },
-    onError: (error) => notify(friendlyUserMessage(error.message)),
+    onError: (error) => notify(friendlyUserMessage(error.message), "info"),
   });
   // The customer's cancel: offline it fails at once instead of waiting and
   // cancelling later by itself (QA R2-84).
   const cancelCustomerOrderMutation = trpc.pediu.orders.status.useMutation({
     networkMode: "always",
     onSuccess: () => void customerOrdersQuery.refetch(),
-    onError: (error) => notify(friendlyUserMessage(error.message)),
+    onError: (error) => notify(friendlyUserMessage(error.message), "info"),
   });
   const cancelCustomerOrder = (orderId: number) => {
     if (!onlineManager.isOnline()) {
@@ -479,7 +491,7 @@ export default function HomeScreen() {
       void clientsQuery.refetch();
       notify("Venda registrada com sucesso");
     },
-    onError: (error) => notify(friendlyUserMessage(error.message)),
+    onError: (error) => notify(friendlyUserMessage(error.message), "info"),
   });
   const addLedgerMutation = trpc.pediu.ledger.add.useMutation();
   const createClientMutation = trpc.pediu.clients.create.useMutation({
@@ -487,21 +499,21 @@ export default function HomeScreen() {
       void clientsQuery.refetch();
       notify("Cliente salvo no relacionamento");
     },
-    onError: (error) => notify(friendlyUserMessage(error.message)),
+    onError: (error) => notify(friendlyUserMessage(error.message), "info"),
   });
   const setClientLimitMutation = trpc.pediu.credit.setLimit.useMutation({
     onSuccess: () => {
       void clientsQuery.refetch();
       notify("Limite de fiado atualizado");
     },
-    onError: (error) => notify(friendlyUserMessage(error.message)),
+    onError: (error) => notify(friendlyUserMessage(error.message), "info"),
   });
   const blockClientMutation = trpc.pediu.credit.block.useMutation({
     onSuccess: () => {
       void clientsQuery.refetch();
       notify("Status do cliente atualizado");
     },
-    onError: (error) => notify(friendlyUserMessage(error.message)),
+    onError: (error) => notify(friendlyUserMessage(error.message), "info"),
   });
   const registerPushMutation = trpc.pediu.notifications.register.useMutation();
   const markNotificationMutation =
@@ -530,21 +542,21 @@ export default function HomeScreen() {
       void storeProductsQuery.refetch();
       notify("Produto salvo no catálogo");
     },
-    onError: (error) => notify(friendlyUserMessage(error.message)),
+    onError: (error) => notify(friendlyUserMessage(error.message), "info"),
   });
   const updateProductAvailabilityMutation =
     trpc.pediu.products.availability.useMutation({
       onSuccess: () => {
         void storeProductsQuery.refetch();
       },
-      onError: (error) => notify(friendlyUserMessage(error.message)),
+      onError: (error) => notify(friendlyUserMessage(error.message), "info"),
     });
   const updateStoreMutation = trpc.pediu.stores.update.useMutation({
     onSuccess: () => {
       void storeQuery.refetch();
       notify("Configurações da loja atualizadas");
     },
-    onError: (error) => notify(friendlyUserMessage(error.message)),
+    onError: (error) => notify(friendlyUserMessage(error.message), "info"),
   });
   // Opening or closing the store takes effect on the tap, not on "Salvar configurações".
   const storeOpenMutation = trpc.pediu.stores.update.useMutation({
@@ -556,7 +568,7 @@ export default function HomeScreen() {
           : "Loja fechada. Ninguém consegue pedir até você abrir.",
       );
     },
-    onError: (error) => notify(friendlyUserMessage(error.message)),
+    onError: (error) => notify(friendlyUserMessage(error.message), "info"),
   });
   const setStoreOpen = (isOpen: boolean) => {
     if (storeOpenMutation.isPending) return;
@@ -567,7 +579,7 @@ export default function HomeScreen() {
       void storeQuery.refetch();
       notify("Loja reaberta. Os clientes já podem pedir.");
     },
-    onError: (error) => notify(friendlyUserMessage(error.message)),
+    onError: (error) => notify(friendlyUserMessage(error.message), "info"),
   });
   // The store refuses an order only after saying why (R2-05).
   const [refusingOrder, setRefusingOrder] = useState<{
@@ -641,6 +653,10 @@ export default function HomeScreen() {
   const [newProductDescription, setNewProductDescription] = useState("");
   const [productExtras, setProductExtras] = useState<ProductExtras>({});
   const [notice, setNotice] = useState("");
+  // A failure or a heads-up is not a success: the toast shows a neutral icon for those.
+  const [noticeTone, setNoticeTone] = useState<"success" | "info">("success");
+  // Web: "Entregar em" opens the saved addresses and the typed address form (QA R2-32).
+  const [addressPickerOpen, setAddressPickerOpen] = useState(false);
   const [pixPaymentPending, setPixPaymentPending] = useState(false);
   const [locationLabel, setLocationLabel] = useState("Usar minha localização");
   const [locationAddress, setLocationAddress] = useState("");
@@ -783,7 +799,7 @@ export default function HomeScreen() {
   }, [isAuthenticated, registerPushMutation]);
 
   const notifyWithHaptic = async (message: string, success = true) => {
-    notify(message);
+    notify(message, success ? "success" : "info");
     if (Platform.OS !== "web") {
       await Haptics.notificationAsync(
         success
@@ -809,8 +825,8 @@ export default function HomeScreen() {
   const requestLocation = async () => {
     setLocationLoading(true);
     if (Platform.OS === "web") {
-      setLocationLabel("Localização disponível no app");
-      notify("Abra o Pediu no celular para usar o GPS");
+      // No GPS in the browser: choose a saved address or type one instead.
+      setAddressPickerOpen(true);
       setLocationLoading(false);
       return;
     }
@@ -905,7 +921,8 @@ export default function HomeScreen() {
     [customerOrdersQuery.data],
   );
 
-  const notify = (message: string) => {
+  const notify = (message: string, tone: "success" | "info" = "success") => {
+    setNoticeTone(tone);
     setNotice(message);
     setTimeout(() => setNotice(""), 2400);
   };
@@ -942,7 +959,7 @@ export default function HomeScreen() {
       options,
     });
     if (!result.ok) {
-      notify(result.error ?? "Não foi possível adicionar o produto");
+      notify(result.error ?? "Não foi possível adicionar o produto", "info");
       return;
     }
     setSelectedProduct(null);
@@ -1028,7 +1045,7 @@ export default function HomeScreen() {
   const shareStoreCatalog = async () => {
     const store = storeQuery.data;
     if (!store) {
-      notify("Cadastre sua loja antes de divulgar");
+      notify("Cadastre sua loja antes de divulgar", "info");
       return;
     }
     const products = sellerProducts
@@ -1044,7 +1061,7 @@ export default function HomeScreen() {
       await Share.share({ message, title: `Catálogo ${store.name}` });
       notify("Catálogo pronto para compartilhar");
     } catch {
-      notify("Não foi possível abrir o compartilhamento");
+      notify("Não foi possível abrir o compartilhamento", "info");
     }
   };
 
@@ -1056,7 +1073,7 @@ export default function HomeScreen() {
       !newProductName.trim() ||
       !/^\d+(\.\d{1,2})?$/.test(price)
     ) {
-      notify("Informe nome, categoria e um preço válido");
+      notify("Informe nome, categoria e um preço válido", "info");
       return;
     }
     createProductMutation.mutate({
@@ -1260,7 +1277,7 @@ export default function HomeScreen() {
           styles.appShell,
           { opacity: screenOpacity, backgroundColor: theme.canvas },
           // The store runs on a counter tablet: use the room instead of a phone-wide column.
-          role === "seller" ? { maxWidth: SELLER_MAX_WIDTH } : null,
+          { maxWidth: role === "seller" ? SELLER_MAX_WIDTH : customerColumn },
         ]}
       >
         {role !== "customer" ? <FloatingDecorations /> : null}
@@ -1282,6 +1299,7 @@ export default function HomeScreen() {
                 styles.scrollContent,
                 {
                   width: "100%",
+                  maxWidth: customerColumn,
                   // Room for the bag bar too, so it never covers the last card.
                   paddingBottom:
                     scrollPaddingForFloatingBar(insets.bottom, Platform.OS) +
@@ -1525,9 +1543,22 @@ export default function HomeScreen() {
 
         {notice ? (
           <View style={styles.toast}>
-            <MaterialIcons name="check-circle" size={18} color={COLORS.white} />
+            <MaterialIcons
+              name={noticeTone === "success" ? "check-circle" : "info-outline"}
+              size={18}
+              color={COLORS.white}
+            />
             <Text style={styles.toastText}>{notice}</Text>
           </View>
+        ) : null}
+
+        {Platform.OS === "web" && role === "customer" ? (
+          <AddressPickerSheet
+            visible={addressPickerOpen}
+            onClose={() => setAddressPickerOpen(false)}
+            addresses={customerAddressesQuery.data ?? []}
+            signedIn={isAuthenticated}
+          />
         ) : null}
 
         <Modal
@@ -2089,6 +2120,9 @@ function ProductModal({
   onAdd: (options: CartOption[], unitPrice: string) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { theme } = useAppPreferences();
+  // Tablets and computers: a centered window instead of an edge-to-edge sheet (QA R2-31).
+  const dialog = isWideWindow(useWindowDimensions());
   const detail = trpc.pediu.marketplace.detail.useQuery({ productId: product.id });
   // Nothing starts selected: the customer picks every add-on themselves.
   const [selected, setSelected] = useState<OptionSelection>({});
@@ -2116,8 +2150,16 @@ function ProductModal({
     onAdd(options, unitPrice);
   };
   return (
-    <View style={styles.modalBackdrop}>
-      <View style={[styles.sheet, styles.sheetTall, { paddingBottom: bottomSafeInset(insets.bottom, Platform.OS) }]}>
+    <View style={[styles.modalBackdrop, dialog && styles.modalBackdropDialog]}>
+      <View
+        style={[
+          styles.sheet,
+          styles.sheetTall,
+          // Always the opaque theme surface: nothing from the home shows through.
+          { backgroundColor: theme.card, opacity: 1, paddingBottom: bottomSafeInset(insets.bottom, Platform.OS) },
+          dialog && styles.sheetDialog,
+        ]}
+      >
         <ScrollView
           style={styles.sheetScroll}
           contentContainerStyle={styles.sheetContent}
@@ -2144,12 +2186,17 @@ function ProductModal({
             <Text style={styles.muted}>{product.name}</Text>
           ) : null}
           <Text style={styles.muted}>
-            {product.distance} ·{" "}
-            {detail.data?.storeOpen === false
-              ? (detail.data.nextOpenLabel ?? "Fechada no momento")
-              : product.available
-                ? "disponível agora"
-                : "Esgotado"}
+            {/* No stray "·" when the distance is unknown. */}
+            {[
+              product.distance,
+              detail.data?.storeOpen === false
+                ? (detail.data.nextOpenLabel ?? "Fechada no momento")
+                : product.available
+                  ? "Disponível agora"
+                  : "Esgotado",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </Text>
           <Text style={styles.modalDescription}>
             {product.adDescription ||
@@ -2212,7 +2259,7 @@ function ProductModal({
             </Text>
             <MaterialIcons name="add" size={19} color={COLORS.white} />
           </PediuPressable>
-          <PediuPressable style={styles.textButton} onPress={onClose}>
+          <PediuPressable style={[styles.textButton, { minHeight: 48, justifyContent: "center" }]} onPress={onClose}>
             <Text style={styles.textButtonLabel}>Voltar</Text>
           </PediuPressable>
         </ScrollView>
@@ -4397,6 +4444,18 @@ const styles = themedStyleSheet(() => ({
   sheetScroll: { flexShrink: 1 },
   sheetContent: { paddingBottom: 8 },
   sheetTall: { maxHeight: "92%", width: "100%", overflow: "hidden" },
+  /** Tablets and computers: the sheet becomes a centered window. */
+  modalBackdropDialog: {
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+    backgroundColor: "rgba(18, 38, 44, 0.55)",
+  },
+  sheetDialog: {
+    maxWidth: CONTENT_MAX_WIDTH,
+    maxHeight: "88%",
+    borderRadius: 32,
+  },
   sheetHandle: {
     alignSelf: "center",
     width: 42,

@@ -900,6 +900,8 @@ export default function CheckoutScreen() {
               key={method}
               onPress={() => setPaymentMethod(method)}
               style={{
+                // Same basis for every option: the two in a row always match (QA R2-79).
+                flexBasis: "46%",
                 minWidth: "46%",
                 flexGrow: 1,
                 minHeight: 58,

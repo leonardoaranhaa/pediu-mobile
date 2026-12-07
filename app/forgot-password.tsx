@@ -53,6 +53,17 @@ export default function ForgotPasswordScreen() {
     );
   }
 
+  const submitReset = () => {
+    // The button stays tappable: a tap with something missing says what.
+    setTriedReset(true);
+    if (reset.isPending || errors.email || errors.code || errors.password) return;
+    reset.mutate({
+      email: email.trim(),
+      code: code.trim(),
+      nextPassword: password,
+    });
+  };
+
   return (
     <Page title="Nova senha" eyebrow="SEGURANÇA" back>
       <Card>
@@ -109,6 +120,10 @@ export default function ForgotPasswordScreen() {
           error={shown("password")}
           secureTextEntry
           autoCapitalize="none"
+          autoComplete="new-password"
+          returnKeyType="go"
+          // Enter on a computer changes the password, like the button (QA R2-80).
+          onSubmitEditing={submitReset}
         />
         {shown("password") ? null : <Text style={s.muted}>A senha precisa ter pelo menos 8 caracteres.</Text>}
         {triedReset && errors.email ? (
@@ -120,16 +135,7 @@ export default function ForgotPasswordScreen() {
         <PrimaryButton
           title={reset.isPending ? "Trocando..." : "Trocar senha"}
           disabled={reset.isPending}
-          onPress={() => {
-            // The button stays tappable: a tap with something missing says what.
-            setTriedReset(true);
-            if (errors.email || errors.code || errors.password) return;
-            reset.mutate({
-              email: email.trim(),
-              code: code.trim(),
-              nextPassword: password,
-            });
-          }}
+          onPress={submitReset}
         />
         <OutlineButton title="Voltar para entrar" onPress={() => router.replace("/login")} />
       </Card>

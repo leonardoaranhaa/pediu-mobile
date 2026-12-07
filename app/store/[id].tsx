@@ -1,7 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
 import { useLocalSearchParams, router } from "expo-router";
-import { Image, Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { Image, Platform, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Pressable } from "@/components/pressable";
 import { StoreReviews } from "@/components/store-reviews";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,6 +14,7 @@ import { bottomSafeInset } from "@/lib/screen-space";
 import { useCart } from "@/providers/cart-provider";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { trpc } from "@/lib/trpc";
+import { contentMaxWidth } from "@/lib/content-width";
 
 const T = THEMED_TOKENS;
 
@@ -54,6 +55,8 @@ export default function StoreScreen() {
   const cart = useCart();
   const PAGE = useAppPreferences().theme.canvas;
   const insets = useSafeAreaInsets();
+  // Tablets and computers: the same centered column as the other screens (QA R2-79).
+  const column = contentMaxWidth(useWindowDimensions());
   const [category, setCategory] = useState("Tudo");
   const [menuQuery, setMenuQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -113,6 +116,7 @@ export default function StoreScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: PAGE }}>
+    <View style={{ flex: 1, width: "100%", maxWidth: column, alignSelf: "center" }}>
       <ScrollView
         stickyHeaderIndices={[1]}
         // The bag bar (button plus the minimum-order line) must not cover the last product.
@@ -344,6 +348,7 @@ export default function StoreScreen() {
           </Pressable>
         </View>
       ) : null}
+    </View>
     </View>
   );
 }

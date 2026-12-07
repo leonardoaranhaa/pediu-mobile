@@ -23,6 +23,11 @@ export default function LoginScreen() {
       router.replace(takeAuthReturn() as never);
     },
   });
+  const canSubmit = !login.isPending && email.trim().length >= 3 && password.length >= 1;
+  // Enter on a computer (or Go on the keyboard) signs in, like the button (QA R2-80).
+  const submit = () => {
+    if (canSubmit) login.mutate({ email: email.trim(), password });
+  };
 
   return (
     <Page
@@ -41,13 +46,13 @@ export default function LoginScreen() {
       </View>
       <Card>
         <Text style={s.sectionTitle}>Entrar</Text>
-        <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
-        <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
+        <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" returnKeyType="next" onSubmitEditing={submit} />
+        <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" returnKeyType="go" onSubmitEditing={submit} />
         {login.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{userFacingError(login.error)}</Text> : null}
         <PrimaryButton
           title={login.isPending ? "Entrando..." : "Entrar"}
-          disabled={login.isPending || email.trim().length < 3 || password.length < 1}
-          onPress={() => login.mutate({ email: email.trim(), password })}
+          disabled={!canSubmit}
+          onPress={submit}
         />
         <OutlineButton title="Criar uma conta" onPress={() => router.push("/register")} />
         <Text accessibilityRole="button" onPress={() => router.push("/forgot-password")} style={{ color: PEDIU.coral, fontWeight: "800", textAlign: "center", paddingVertical: 15, lineHeight: 18 }}>
@@ -56,7 +61,7 @@ export default function LoginScreen() {
       </Card>
       <View style={{ backgroundColor: theme.primarySoft, borderRadius: 18, padding: 15, flexDirection: "row", gap: 10 }}>
         <MaterialIcons name="lock" size={19} color={PEDIU.coral} />
-        <Text style={[s.muted, { flex: 1 }]}>Use uma senha que só você conhece. Neste celular guardamos o acesso, e você pode encerrá-lo quando sair.</Text>
+        <Text style={[s.muted, { flex: 1 }]}>Use uma senha que só você conhece. Neste aparelho guardamos o acesso, e você pode encerrá-lo quando sair.</Text>
       </View>
     </Page>
   );
