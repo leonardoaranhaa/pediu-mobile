@@ -125,10 +125,11 @@ export function HomeStoreCards({
             >
               <StoreLogo store={store} />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "800", fontSize: 16, color: store.open ? PEDIU_TOKENS.text : PEDIU_TOKENS.muted }}>
+                {/* Two lines, so large text shows the whole name instead of "Loja Sim…" (R2-28). */}
+                <Text numberOfLines={2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "800", fontSize: 16, color: store.open ? PEDIU_TOKENS.text : PEDIU_TOKENS.muted }}>
                   {store.name}
                 </Text>
-                <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, color: PEDIU_TOKENS.muted }}>
+                <Text numberOfLines={2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, color: PEDIU_TOKENS.muted }}>
                   {details}
                 </Text>
                 {!store.open && store.nextOpenLabel ? (

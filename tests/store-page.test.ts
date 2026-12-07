@@ -16,7 +16,8 @@ describe("store page header", () => {
     ).toEqual({
       badge: "Aberta",
       closed: false,
-      timeLabel: "Cerca de 30 min",
+      // Same range as the home cards (R2-77).
+      timeLabel: prepEstimateLabel(30),
       feeLabel: "Entrega R$ 5,00",
       minOrderLabel: "Pedido mínimo R$ 20,00",
       closedNote: null,

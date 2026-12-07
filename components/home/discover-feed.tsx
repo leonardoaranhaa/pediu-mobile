@@ -228,11 +228,14 @@ export function DiscoverFeed({
   hasFast?: boolean;
 }) {
   const stores = groupHomeStores(products);
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const PEDIU_TOKENS = useThemedTokens();
   const rowWidth = Math.min(width, 430) - 32;
   const dishes = products.filter((item) => item.available !== false && item.storeOpen !== false && priceValue(item.price) > 0).slice(0, 8);
   const dishWidth = dishes.length > 1 ? Math.round(rowWidth * 0.82) : rowWidth;
+  // Large text or a narrow screen: the photo goes above the text, so the dish
+  // and store names get the card's whole width instead of "X-Bur…" (R2-28).
+  const stackDish = fontScale > 1.15 || dishWidth - 24 - 84 - 12 < 150;
   const addressRef = useCoachTarget("home.address");
   const searchRef = useCoachTarget("home.search");
   const categoriesRef = useCoachTarget("home.categories");
@@ -437,13 +440,13 @@ export function DiscoverFeed({
               <PediuPressable
                 key={dish.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${dish.name}, ${dish.store}, ${money(dish.price)}`}
+                accessibilityLabel={[dish.name, dish.store, prepEstimateLabel(dish.prepMinutes), money(dish.price)].filter(Boolean).join(", ")}
                 onPress={() => onOpenProduct?.(dish.id)}
                 style={[
                   {
                     width: dishWidth,
-                    flexDirection: "row",
-                    gap: 12,
+                    flexDirection: stackDish ? "column" : "row",
+                    gap: stackDish ? 8 : 12,
                     padding: 12,
                     borderRadius: PEDIU_TOKENS.radius.lg,
                     borderWidth: 1,
@@ -453,18 +456,18 @@ export function DiscoverFeed({
                   cardElevation("rest"),
                 ]}
               >
-                <View style={{ width: 84, height: 84, borderRadius: 14, overflow: "hidden", backgroundColor: PEDIU_TOKENS.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
+                <View style={{ width: stackDish ? "100%" : 84, height: 84, borderRadius: 14, overflow: "hidden", backgroundColor: PEDIU_TOKENS.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
                   {dish.imageUrl ? (
-                    <Image source={{ uri: dish.imageUrl }} style={{ width: 84, height: 84 }} />
+                    <Image source={{ uri: dish.imageUrl }} style={{ width: "100%", height: 84 }} resizeMode="cover" />
                   ) : (
                     <MaterialIcons name="restaurant" size={30} color="#C8AE95" />
                   )}
                 </View>
-                <View style={{ flex: 1, minWidth: 0, justifyContent: "center", gap: 3 }}>
-                  <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 16, color: PEDIU_TOKENS.text }}>
+                <View style={{ flex: stackDish ? undefined : 1, minWidth: 0, justifyContent: "center", gap: 3 }}>
+                  <Text numberOfLines={2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 16, color: PEDIU_TOKENS.text }}>
                     {dish.name}
                   </Text>
-                  <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, color: PEDIU_TOKENS.muted }}>
+                  <Text numberOfLines={2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, color: PEDIU_TOKENS.muted }}>
                     {[dish.store, prepEstimateLabel(dish.prepMinutes)].filter(Boolean).join(" · ")}
                   </Text>
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2 }}>
@@ -500,7 +503,7 @@ export function DiscoverFeed({
               <PediuPressable
                 accessibilityRole="button"
                 onPress={() => onCategory("")}
-                style={{ minHeight: 44, borderRadius: 999, paddingHorizontal: 18, justifyContent: "center", backgroundColor: PEDIU_TOKENS.primarySoft }}
+                style={{ minHeight: 48, borderRadius: 999, paddingHorizontal: 18, justifyContent: "center", backgroundColor: PEDIU_TOKENS.primarySoft }}
               >
                 <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", color: PEDIU_TOKENS.primary }}>Ver tudo</Text>
               </PediuPressable>
