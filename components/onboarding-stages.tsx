@@ -45,8 +45,9 @@ export function stagePalette(id: StageId, theme: AppTheme): StagePalette {
     id === "acompanhe"
       ? theme.text
       : id === "venda"
-        ? readableOn(theme.canvas, ["#8A5300", theme.highlight], theme.primary)
-        : theme.primary;
+        ? readableOn(theme.canvas, ["#8A5300", theme.highlight], theme.text)
+        : // "PEÇA" / "SEU PEDIU" in the palette colour only when it reads on the page (R2-25).
+          readableOn(theme.canvas, [theme.primary], theme.text);
   return {
     background,
     fg,

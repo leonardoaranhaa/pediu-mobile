@@ -2,12 +2,13 @@ import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FlatList,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
+  ScrollView,
   Text,
   View,
   useWindowDimensions,
@@ -29,8 +30,11 @@ import { useAppPreferences } from "@/lib/app-preferences";
 import { routeAfterWelcome, setAuthIntent } from "@/lib/guest-access";
 import {
   ONBOARDING_COMPLETE_VALUE,
+  ONBOARDING_PAGE_KEY,
   ONBOARDING_STORAGE_KEY,
+  parseOnboardingPage,
   rememberOnboardingComplete,
+  serializeOnboardingPage,
 } from "@/lib/onboarding-gate";
 import { ONBOARDING_SLIDES, type OnboardingSlide } from "@/lib/onboarding-content";
 import { isDarkTheme, withAlpha } from "@/lib/app-preferences-core";
@@ -74,19 +78,58 @@ function Segment({
 export default function OnboardingScreen() {
   const { theme, customization, updateCustomization } = useAppPreferences();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
   // Fallbacks cover the first static web paint, before the window is measured.
   const width = windowWidth || 375;
   // Top bar: 36dp of margins, about 76dp for "Pular" and its gap, 6dp between bars.
   const segmentWidth = (width - 36 - 76 - 6 * (SLIDES.length - 1)) / SLIDES.length;
   const height = windowHeight || 812;
-  // The illustration takes what the copy and buttons leave, between 280 and 470 dp,
-  // so small phones keep the text and buttons on screen.
-  const stageHeight = Math.round(Math.min(Math.max(height - 400, 280), 470));
+  // The illustration takes what the copy and buttons leave. Large text needs
+  // more room for the copy, so the drawing shrinks (down to 200 dp); tablets
+  // let it grow so no big empty band sits between the text and the buttons.
+  const textScale = Math.min(Math.max(fontScale || 1, 1), 2);
+  const tablet = width >= 600 && height >= 900;
+  const stageHeight = Math.round(
+    Math.min(
+      Math.max(height - 400 * textScale, textScale > 1.15 || height < 640 ? 200 : 280),
+      tablet ? height * 0.58 : 470,
+    ),
+  );
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<"stories" | "where">("stories");
   const [asking, setAsking] = useState(false);
+  // The saved page is read before the stories show, so they open where the
+  // person stopped instead of on page 1 (R2-78).
+  const [restored, setRestored] = useState(false);
+  const [pageHeight, setPageHeight] = useState(0);
   const listRef = useRef<FlatList<OnboardingSlide>>(null);
+
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem(ONBOARDING_PAGE_KEY)
+      .catch(() => null)
+      .then((value) => {
+        if (!active) return;
+        const saved = parseOnboardingPage(value, SLIDES.length);
+        if (saved === "where") {
+          setIndex(SLIDES.length - 1);
+          setPhase("where");
+        } else if (saved != null) {
+          setIndex(saved);
+        }
+        setRestored(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    void AsyncStorage.setItem(ONBOARDING_PAGE_KEY, serializeOnboardingPage(phase === "where" ? "where" : index)).catch(
+      () => undefined,
+    );
+  }, [index, phase, restored]);
 
   const slide = SLIDES[index];
   const palette = stagePalette(slide.id as StageId, theme);
@@ -101,6 +144,7 @@ export default function OnboardingScreen() {
   const finish = useCallback(async (target: string = routeAfterWelcome()) => {
     rememberOnboardingComplete();
     await AsyncStorage.setItem(ONBOARDING_STORAGE_KEY, ONBOARDING_COMPLETE_VALUE).catch(() => undefined);
+    await AsyncStorage.removeItem(ONBOARDING_PAGE_KEY).catch(() => undefined);
     router.replace(target as never);
   }, []);
 
@@ -141,7 +185,14 @@ export default function OnboardingScreen() {
 
   const renderItem = useCallback(
     ({ item, index: itemIndex }: ListRenderItemInfo<OnboardingSlide>) => (
-      <View style={{ width }}>
+      // Each page scrolls on its own: with large text the explanation stays
+      // reachable above the buttons instead of hidden under them (R2-25).
+      <ScrollView
+        style={{ width, height: pageHeight || undefined }}
+        contentContainerStyle={{ paddingBottom: 12 }}
+        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
+      >
         <OnboardingStage
           // Remount when the story becomes visible so its pieces pop in again.
           key={itemIndex === index ? `on-${item.id}` : `off-${item.id}`}
@@ -160,15 +211,21 @@ export default function OnboardingScreen() {
           </Text>
           <Text style={[styles.body, { color: theme.muted }]}>{item.body}</Text>
         </View>
-      </View>
+      </ScrollView>
     ),
-    [customization, index, stageHeight, theme, width],
+    [customization, index, pageHeight, stageHeight, theme, width],
   );
+
+  if (!restored) return <View style={[styles.root, { backgroundColor: theme.canvas }]} />;
 
   if (phase === "where") {
     const web = Platform.OS === "web";
     return (
-      <View style={[styles.root, styles.where, { backgroundColor: theme.canvas, paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+      // Scrolls when large text makes the page taller than the screen.
+      <ScrollView
+        style={[styles.root, { backgroundColor: theme.canvas }]}
+        contentContainerStyle={[styles.where, { flexGrow: 1, backgroundColor: theme.canvas, paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
+      >
         <StatusBar style={isDarkTheme(theme) ? "light" : "dark"} />
         <Pressable
           onPress={() => setPhase("stories")}
@@ -224,7 +281,7 @@ export default function OnboardingScreen() {
             </Pressable>
           ) : null}
         </View>
-      </View>
+      </ScrollView>
     );
   }
 
@@ -244,7 +301,10 @@ export default function OnboardingScreen() {
         decelerationRate="fast"
         onMomentumScrollEnd={onMomentumScrollEnd}
         getItemLayout={(_, itemIndex) => ({ length: width, offset: width * itemIndex, index: itemIndex })}
-        style={{ flexGrow: 0 }}
+        // Opens on the saved page, and on the last story when coming back from "Onde você quer receber?".
+        initialScrollIndex={index}
+        onLayout={(event) => setPageHeight(Math.round(event.nativeEvent.layout.height))}
+        style={{ flex: 1 }}
       />
 
       <View

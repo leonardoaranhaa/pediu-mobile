@@ -1,5 +1,22 @@
 export const ONBOARDING_STORAGE_KEY = "pediu:onboarding-complete";
 export const ONBOARDING_COMPLETE_VALUE = "1";
+/** The welcome page the person was on, so reopening the app does not restart it (R2-78). */
+export const ONBOARDING_PAGE_KEY = "pediu:onboarding-page";
+
+/** A story index, or "where" for the closing "Onde você quer receber?" page. */
+export type OnboardingPage = number | "where";
+
+export function serializeOnboardingPage(page: OnboardingPage): string {
+  return page === "where" ? "where" : String(page);
+}
+
+/** The saved page, or null when there is none or it no longer exists. */
+export function parseOnboardingPage(value: string | null | undefined, slideCount: number): OnboardingPage | null {
+  if (value === "where") return "where";
+  if (!value || !/^\d+$/.test(value)) return null;
+  const index = Number(value);
+  return index > 0 && index < slideCount ? index : null;
+}
 
 const EXEMPT_PATHS = new Set([
   "/onboarding",
