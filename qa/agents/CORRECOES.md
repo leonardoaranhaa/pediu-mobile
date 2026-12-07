@@ -3,9 +3,27 @@
 Rastreador de cada achado dos agentes de QA: situação, commit da correção e observações.
 Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens **Corrigido** da sua área (veja o RUNBOOK) e avisam se algo voltou.
 
-Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Voltou (R2)** (estava corrigido e a rodada 2 viu o problema de novo) · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
+Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Voltou (R2)** / **Voltou (R3)** (estava corrigido e a rodada seguinte viu o problema de novo) · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
 
-Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+Rodada 3: 0 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 5 pendentes, de 5. Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+
+## Rodada 3 (reverificação sobre a versão com as correções da rodada 2)
+
+Relatórios completos em `.qa/reports/rodada-3/` (um por persona). As personas 11 e 12 rodaram sobre o commit 19eb3fe, antes da junção das frentes F (acessibilidade) e H (tablet/desktop) em 59adcb7; itens dessas frentes que elas viram como pendentes já estão no branch e serão reconferidos pelas personas 06 e 07.
+
+| ID | Sev. | Achado | Visto por | Situação | Correção | Observação |
+|---|---|---|---|---|---|---|
+| R3-01 | P2 | "Exportar meus dados" não traz CNH, placa, veículo, PIX, área, horários nem fotos do entregador (termos e privacidade) | 12 | Pendente | | Direito de acesso da LGPD e formulário de Segurança dos dados do Play. |
+| R3-02 | P2 | Leitor de tela não diz qual veículo nem qual motivo da denúncia está escolhido (cadastro do motoboy / denunciar avaliação) | 12 | Pendente | | Visto antes da junção da frente F (2112a7f, aria-pressed); conferir a folha de denúncia, que é nova. |
+| R3-03 | P3 | Com letra grande, o topo da central do motoboy cobre as abas Ofertas e Conta (central do entregador) | 12 | Pendente | | |
+| R3-04 | P3 | Configurações do motoboy mostram Endereços e Pediu Pay de cliente (configurações) | 12 | Pendente | | |
+| R3-05 | P3 | Textos: "0" solto em Ganhos, "R$" quebrado, aviso do cadastro não fala da caixa de termos, denúncia sem "Recebemos", CNH corta 12º dígito calado, apresentação não fala de entregar (vários) | 12 | Pendente | | |
+
+### Reverificação (rodada 3)
+
+| Persona | Itens reconferidos | Confirmados | Parciais | Voltaram | Observação |
+|---|---|---|---|---|---|
+| 12-motoboy-novo | 15 | 13 | 2 | 0 | R2-54 parcial só porque a aprovação sem documentos não foi tentada (coberta pelo smoke de CI); R1-18 parcial pela seleção de chips, que a frente F já mudou. |
 
 ## Rodada 2 (11 personas: 02–09, 11, 12, 14, sobre a versão corrigida)
 
