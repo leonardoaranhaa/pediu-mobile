@@ -117,7 +117,13 @@ import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
 import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
 import { useDismissOnBack } from "@/hooks/use-dismiss-on-back";
 import { sellerStoreStatus } from "@/lib/store-status";
-import { contentMaxWidth, PHONE_COLUMN_WIDTH, SELLER_MAX_WIDTH } from "@/lib/content-width";
+import {
+  CONTENT_MAX_WIDTH,
+  contentMaxWidth,
+  isWideWindow,
+  PHONE_COLUMN_WIDTH,
+  SELLER_MAX_WIDTH,
+} from "@/lib/content-width";
 
 // The app colors of the active theme (accent, neutrals, surfaces).
 const COLORS = PEDIU;
@@ -2091,6 +2097,9 @@ function ProductModal({
   onAdd: (options: CartOption[], unitPrice: string) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { theme } = useAppPreferences();
+  // Tablets and computers: a centered window instead of an edge-to-edge sheet (QA R2-31).
+  const dialog = isWideWindow(useWindowDimensions());
   const detail = trpc.pediu.marketplace.detail.useQuery({ productId: product.id });
   // Nothing starts selected: the customer picks every add-on themselves.
   const [selected, setSelected] = useState<OptionSelection>({});
@@ -2118,8 +2127,16 @@ function ProductModal({
     onAdd(options, unitPrice);
   };
   return (
-    <View style={styles.modalBackdrop}>
-      <View style={[styles.sheet, styles.sheetTall, { paddingBottom: bottomSafeInset(insets.bottom, Platform.OS) }]}>
+    <View style={[styles.modalBackdrop, dialog && styles.modalBackdropDialog]}>
+      <View
+        style={[
+          styles.sheet,
+          styles.sheetTall,
+          // Always the opaque theme surface: nothing from the home shows through.
+          { backgroundColor: theme.card, opacity: 1, paddingBottom: bottomSafeInset(insets.bottom, Platform.OS) },
+          dialog && styles.sheetDialog,
+        ]}
+      >
         <ScrollView
           style={styles.sheetScroll}
           contentContainerStyle={styles.sheetContent}
@@ -2146,12 +2163,17 @@ function ProductModal({
             <Text style={styles.muted}>{product.name}</Text>
           ) : null}
           <Text style={styles.muted}>
-            {product.distance} ·{" "}
-            {detail.data?.storeOpen === false
-              ? (detail.data.nextOpenLabel ?? "Fechada no momento")
-              : product.available
-                ? "disponível agora"
-                : "Esgotado"}
+            {/* No stray "·" when the distance is unknown. */}
+            {[
+              product.distance,
+              detail.data?.storeOpen === false
+                ? (detail.data.nextOpenLabel ?? "Fechada no momento")
+                : product.available
+                  ? "Disponível agora"
+                  : "Esgotado",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </Text>
           <Text style={styles.modalDescription}>
             {product.adDescription ||
@@ -2214,7 +2236,7 @@ function ProductModal({
             </Text>
             <MaterialIcons name="add" size={19} color={COLORS.white} />
           </PediuPressable>
-          <PediuPressable style={styles.textButton} onPress={onClose}>
+          <PediuPressable style={[styles.textButton, { minHeight: 48, justifyContent: "center" }]} onPress={onClose}>
             <Text style={styles.textButtonLabel}>Voltar</Text>
           </PediuPressable>
         </ScrollView>
@@ -4399,6 +4421,18 @@ const styles = themedStyleSheet(() => ({
   sheetScroll: { flexShrink: 1 },
   sheetContent: { paddingBottom: 8 },
   sheetTall: { maxHeight: "92%", width: "100%", overflow: "hidden" },
+  /** Tablets and computers: the sheet becomes a centered window. */
+  modalBackdropDialog: {
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+    backgroundColor: "rgba(18, 38, 44, 0.55)",
+  },
+  sheetDialog: {
+    maxWidth: CONTENT_MAX_WIDTH,
+    maxHeight: "88%",
+    borderRadius: 32,
+  },
   sheetHandle: {
     alignSelf: "center",
     width: 42,
