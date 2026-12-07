@@ -1,7 +1,8 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Image,
+  Platform,
   ScrollView,
   Text,
   TextInput,
@@ -19,7 +20,7 @@ import { groupHomeStores, prepEstimateLabel, priceValue, type HomeStoreCard } fr
 import { cardElevation, FOOD_THUMBS, PEDIU_TOKENS as BASE_TOKENS } from "@/lib/pediu-tokens";
 import { useThemedTokens } from "@/lib/themed-tokens";
 import { trpc } from "@/lib/trpc";
-import { contentMaxWidth, PHONE_COLUMN_WIDTH } from "@/lib/content-width";
+import { contentMaxWidth, isWideWindow, PHONE_COLUMN_WIDTH } from "@/lib/content-width";
 
 type Category = {
   label: string;
@@ -179,6 +180,177 @@ function PromoCarousel({ banners, width }: { banners: Banner[]; width: number })
           ))}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+type DishCard = Product;
+
+/** Pixels a press may travel before it counts as a drag instead of a tap. */
+const DRAG_SLOP = 8;
+
+/**
+ * "Pratos perto de você". On a computer the row has no touch drag: arrows move
+ * it a card at a time, and a mouse drag over a card no longer opens it (QA R2-81).
+ */
+function DishCarousel({
+  title,
+  dishes,
+  dishWidth,
+  onOpen,
+}: {
+  title: string;
+  dishes: DishCard[];
+  dishWidth: number;
+  onOpen: (productId: number) => void;
+}) {
+  const PEDIU_TOKENS = useThemedTokens();
+  const windowSize = useWindowDimensions();
+  const scrollRef = useRef<ScrollView>(null);
+  const offset = useRef(0);
+  const viewport = useRef(0);
+  const content = useRef(0);
+  const [edges, setEdges] = useState({ start: true, end: false });
+  const dragStart = useRef<number | null>(null);
+  const dragMoved = useRef(false);
+  const web = Platform.OS === "web";
+  const arrows = web && isWideWindow(windowSize) && dishes.length > 1;
+  const step = dishWidth + 12;
+
+  const updateEdges = () => {
+    const start = offset.current <= 4;
+    const end = offset.current + viewport.current >= content.current - 4;
+    setEdges((current) => (current.start === start && current.end === end ? current : { start, end }));
+  };
+  const scrollBy = (delta: number) => {
+    const max = Math.max(0, content.current - viewport.current);
+    const next = Math.min(max, Math.max(0, offset.current + delta));
+    scrollRef.current?.scrollTo({ x: next, animated: true });
+  };
+  const startDrag = (pageX: number | undefined) => {
+    if (!web) return;
+    dragStart.current = typeof pageX === "number" ? pageX : null;
+    dragMoved.current = false;
+  };
+  /** True when the pointer moved between press and release: a drag, not a tap. */
+  const endDrag = (pageX: number | undefined) => {
+    if (!web) return false;
+    const start = dragStart.current;
+    if (start != null && typeof pageX === "number") {
+      dragStart.current = null;
+      dragMoved.current = Math.abs(pageX - start) > DRAG_SLOP;
+    }
+    return dragMoved.current;
+  };
+
+  const arrow = (direction: -1 | 1) => {
+    const disabled = direction < 0 ? edges.start : edges.end;
+    return (
+      <PediuPressable
+        accessibilityRole="button"
+        accessibilityLabel={direction < 0 ? "Ver pratos anteriores" : "Ver mais pratos"}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={() => scrollBy(direction * step)}
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: 24,
+          borderWidth: 1,
+          borderColor: PEDIU_TOKENS.line,
+          backgroundColor: PEDIU_TOKENS.surfaceElevated,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: disabled ? 0.4 : 1,
+        }}
+      >
+        <MaterialIcons name={direction < 0 ? "chevron-left" : "chevron-right"} size={26} color={PEDIU_TOKENS.text} />
+      </PediuPressable>
+    );
+  };
+
+  return (
+    <View style={{ gap: 12 }}>
+      {arrows ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <SectionTitle>{title}</SectionTitle>
+          </View>
+          {arrow(-1)}
+          {arrow(1)}
+        </View>
+      ) : (
+        <SectionTitle>{title}</SectionTitle>
+      )}
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 12, paddingBottom: 6 }}
+        scrollEventThrottle={32}
+        onScroll={(event) => {
+          offset.current = event.nativeEvent.contentOffset.x;
+          if (arrows) updateEdges();
+        }}
+        onLayout={(event) => {
+          viewport.current = event.nativeEvent.layout.width;
+          if (arrows) updateEdges();
+        }}
+        onContentSizeChange={(width) => {
+          content.current = width;
+          if (arrows) updateEdges();
+        }}
+      >
+        {dishes.map((dish) => (
+          <PediuPressable
+            key={dish.id}
+            accessibilityRole="button"
+            accessibilityLabel={`${dish.name}, ${dish.store}, ${money(dish.price)}`}
+            onPressIn={(event) => startDrag(event.nativeEvent.pageX)}
+            onPressOut={(event) => endDrag(event.nativeEvent.pageX)}
+            onPress={(event) => {
+              // A mouse drag over a card is not a click (QA R2-81).
+              if (endDrag(event.nativeEvent.pageX)) return;
+              onOpen(dish.id);
+            }}
+            style={[
+              {
+                width: dishWidth,
+                flexDirection: "row",
+                gap: 12,
+                padding: 12,
+                borderRadius: PEDIU_TOKENS.radius.lg,
+                borderWidth: 1,
+                borderColor: PEDIU_TOKENS.line,
+                backgroundColor: PEDIU_TOKENS.surfaceElevated,
+              },
+              cardElevation("rest"),
+            ]}
+          >
+            <View style={{ width: 84, height: 84, borderRadius: 14, overflow: "hidden", backgroundColor: PEDIU_TOKENS.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
+              {dish.imageUrl ? (
+                <Image source={{ uri: dish.imageUrl }} style={{ width: 84, height: 84 }} />
+              ) : (
+                <MaterialIcons name="restaurant" size={30} color="#C8AE95" />
+              )}
+            </View>
+            <View style={{ flex: 1, minWidth: 0, justifyContent: "center", gap: 3 }}>
+              <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 16, color: PEDIU_TOKENS.text }}>
+                {dish.name}
+              </Text>
+              <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, color: PEDIU_TOKENS.muted }}>
+                {[dish.store, prepEstimateLabel(dish.prepMinutes)].filter(Boolean).join(" · ")}
+              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2 }}>
+                <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 16, color: PEDIU_TOKENS.text }}>{money(dish.price)}</Text>
+                <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: PEDIU_TOKENS.primary, alignItems: "center", justifyContent: "center" }}>
+                  <MaterialIcons name="add" size={20} color={PEDIU_TOKENS.primaryFg} />
+                </View>
+              </View>
+            </View>
+          </PediuPressable>
+        ))}
+      </ScrollView>
     </View>
   );
 }
@@ -432,54 +604,12 @@ export function DiscoverFeed({
       ) : null}
 
       {!loading && !error && dishes.length ? (
-        <View style={{ gap: 12 }}>
-          <SectionTitle>{active ? `${active.label} perto de você` : "Pratos perto de você"}</SectionTitle>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingBottom: 6 }}>
-            {dishes.map((dish) => (
-              <PediuPressable
-                key={dish.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${dish.name}, ${dish.store}, ${money(dish.price)}`}
-                onPress={() => onOpenProduct?.(dish.id)}
-                style={[
-                  {
-                    width: dishWidth,
-                    flexDirection: "row",
-                    gap: 12,
-                    padding: 12,
-                    borderRadius: PEDIU_TOKENS.radius.lg,
-                    borderWidth: 1,
-                    borderColor: PEDIU_TOKENS.line,
-                    backgroundColor: PEDIU_TOKENS.surfaceElevated,
-                  },
-                  cardElevation("rest"),
-                ]}
-              >
-                <View style={{ width: 84, height: 84, borderRadius: 14, overflow: "hidden", backgroundColor: PEDIU_TOKENS.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
-                  {dish.imageUrl ? (
-                    <Image source={{ uri: dish.imageUrl }} style={{ width: 84, height: 84 }} />
-                  ) : (
-                    <MaterialIcons name="restaurant" size={30} color="#C8AE95" />
-                  )}
-                </View>
-                <View style={{ flex: 1, minWidth: 0, justifyContent: "center", gap: 3 }}>
-                  <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 16, color: PEDIU_TOKENS.text }}>
-                    {dish.name}
-                  </Text>
-                  <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, color: PEDIU_TOKENS.muted }}>
-                    {[dish.store, prepEstimateLabel(dish.prepMinutes)].filter(Boolean).join(" · ")}
-                  </Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2 }}>
-                    <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 16, color: PEDIU_TOKENS.text }}>{money(dish.price)}</Text>
-                    <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: PEDIU_TOKENS.primary, alignItems: "center", justifyContent: "center" }}>
-                      <MaterialIcons name="add" size={20} color={PEDIU_TOKENS.primaryFg} />
-                    </View>
-                  </View>
-                </View>
-              </PediuPressable>
-            ))}
-          </ScrollView>
-        </View>
+        <DishCarousel
+          title={active ? `${active.label} perto de você` : "Pratos perto de você"}
+          dishes={dishes}
+          dishWidth={dishWidth}
+          onOpen={(id) => onOpenProduct?.(id)}
+        />
       ) : null}
 
       {loading ? <HomeSkeleton /> : null}
