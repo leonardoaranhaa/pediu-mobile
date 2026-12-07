@@ -668,13 +668,33 @@ async function main() {
 
     const clubUse = await orderWithCoupon(clubCode.toLowerCase(), "club-order");
     assert.equal(clubUse.quote.couponCode, clubCode);
+    // A used-up coupon keeps the quote (no discount, reason beside the field,
+    // QA R2-20); placing the order with it is still refused.
+    const usedUpQuote = await callTrpc<any>(
+      "pediu.checkout.quote",
+      pickupWithCoupon(clubCode),
+      customerToken,
+      "query",
+    );
+    assert.match(String(usedUpQuote.couponError ?? ""), /limite de usos/i);
+    assert.equal(usedUpQuote.couponCode ?? null, null);
+    assert.equal(usedUpQuote.discount, "0.00");
     await expectRejected(
       () =>
         callTrpc(
-          "pediu.checkout.quote",
-          pickupWithCoupon(clubCode),
+          "pediu.orders.create",
+          {
+            idempotencyKey: `${idempotencyPrefix}-club-order-again`,
+            storeId,
+            total: usedUpQuote.total,
+            paymentMethod: "cash",
+            fulfillmentMode: "pickup",
+            fulfillment: "standard",
+            tipAmount: 0,
+            couponCode: clubCode,
+            items: [{ productId, quantity: 1, unitPrice: "0.01" }],
+          },
           customerToken,
-          "query",
         ),
       /limite de usos/i,
     );

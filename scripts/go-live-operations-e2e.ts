@@ -247,9 +247,21 @@ async function main() {
       "POST",
     );
     assert.equal(profile.status, "pending");
+    // Approving without the documents is refused unless the admin confirms it
+    // (QA R2-54); this smoke courier has none, so it takes the explicit override.
+    await assert.rejects(
+      () =>
+        callTrpc(
+          "admin.courierReview",
+          { profileId: profile.id, status: "approved" },
+          adminToken,
+          "POST",
+        ),
+      /documentos/i,
+    );
     const reviewed = await callTrpc<{ status: string }>(
       "admin.courierReview",
-      { profileId: profile.id, status: "approved" },
+      { profileId: profile.id, status: "approved", allowMissingDocuments: true },
       adminToken,
       "POST",
     );

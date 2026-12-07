@@ -457,7 +457,8 @@ async function runCourier(index: number) {
 
   await new Promise<void>((resolve) => {
     adminQueue.push(async () => {
-      await call("admin.courierReview", { profileId: profile.id, status: "approved" }, { token: adminToken, mutation: true });
+      // Simulated couriers send no document photos, so the admin override is explicit (QA R2-54).
+      await call("admin.courierReview", { profileId: profile.id, status: "approved", allowMissingDocuments: true }, { token: adminToken, mutation: true });
       bump("admin:courierApproved");
       resolve();
     });
