@@ -2299,6 +2299,22 @@ function ProductModal({
   );
 }
 
+/** The "?" in My orders opens Help: it looked like a button and did nothing (QA R3-72). */
+function OrdersHelpButton() {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Ajuda com pedidos"
+      onPress={() => router.push("/help")}
+      style={{ minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" }}
+    >
+      <View style={styles.avatar}>
+        <Text style={styles.avatarText}>?</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 function CustomerOrders({
   orders,
   loading,
@@ -2351,9 +2367,7 @@ function CustomerOrders({
       <>
         <View style={styles.simpleHeader}>
           <Text style={[styles.pageTitle, t.title]}>Meus pedidos</Text>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>?</Text>
-          </View>
+          <OrdersHelpButton />
         </View>
         <View style={styles.emptyState}>
           <Text style={[styles.emptyTitle, t.text]}>
@@ -2375,9 +2389,7 @@ function CustomerOrders({
     <>
       <View style={styles.simpleHeader}>
         <Text style={[styles.pageTitle, t.title]}>Meus pedidos</Text>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>?</Text>
-        </View>
+        <OrdersHelpButton />
       </View>
       {loading ? (
         <View style={styles.emptyState}>
