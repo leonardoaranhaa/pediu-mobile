@@ -28,6 +28,7 @@ import { useIsOnline } from "@/hooks/use-is-online";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { confirmSignOut } from "@/lib/confirm";
 import {
+  collectOnDeliveryCopy,
   collectsOnDelivery,
   courierRequestNotice,
   deliveryConfirmationGap,
@@ -99,6 +100,12 @@ type VehicleType = "bike" | "moto" | "car";
 type CourierOffer = inferRouterOutputs<AppRouter>["pediu"]["courier"]["offers"][number];
 
 function offerPaymentLine(offer: CourierOffer) {
+  const collect = collectOnDeliveryCopy({
+    paymentMethod: offer.paymentMethod,
+    total: offer.orderTotal,
+    changeFor: offer.changeFor,
+  });
+  if (collect) return collect.offer;
   return offer.paymentMethod === "card_credit"
     ? "Crédito na entrega · maquininha"
     : offer.paymentMethod === "card_debit"
@@ -1036,7 +1043,16 @@ export default function CourierHomePage() {
   const cardOnDelivery =
     current?.paymentMethod === "card_credit" || current?.paymentMethod === "card_debit";
   const collectOnDelivery = collectsOnDelivery(current?.paymentMethod);
-  const paymentLine = cashOrder
+  const collectCopy = current
+    ? collectOnDeliveryCopy({
+        paymentMethod: current.paymentMethod,
+        total: current.order.total,
+        changeFor: current.order.changeFor,
+      })
+    : null;
+  const paymentLine = collectCopy
+    ? collectCopy.offer
+    : cashOrder
     ? `Dinheiro${current?.order.changeFor ? ` · troco para ${formatMoney(current.order.changeFor)}` : ""}`
     : current?.paymentMethod === "card_credit"
       ? "Crédito na entrega · maquininha"
@@ -1454,7 +1470,9 @@ export default function CourierHomePage() {
                   <ChecklistItem
                     done={cashReceived}
                     label={
-                      cardOnDelivery
+                      collectCopy
+                        ? collectCopy.door
+                        : cardOnDelivery
                         ? "2. Passe o cartão na maquininha e marque abaixo"
                         : `2. Receba o dinheiro${current.order.changeFor ? ` (troco para ${formatMoney(current.order.changeFor)})` : ""} e marque abaixo`
                     }

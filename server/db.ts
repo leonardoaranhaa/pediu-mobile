@@ -5324,6 +5324,9 @@ export async function listPendingDeliveryOffers(courierUserId: number) {
       isFlash: orders.isFlash,
       deliveryFee: orders.deliveryFeeSnapshot,
       tipAmount: orders.tipAmount,
+      // What the courier charges at the door in cash or card (QA R3-58).
+      orderTotal: orders.total,
+      changeFor: orders.changeFor,
       paymentMethod: sql<string | null>`(
         SELECT ${payments.method} FROM ${payments}
         WHERE ${payments.orderId} = ${orders.id}

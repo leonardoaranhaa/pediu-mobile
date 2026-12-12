@@ -1,9 +1,44 @@
 // Relative on purpose: vitest resolves this file without the "@/" alias.
 import { friendlyUserMessage } from "./user-message";
+import { formatMoney } from "../shared/pilot-ops";
 
 /** Payment the courier takes at the door (cash, or card on the courier's machine). */
 export function collectsOnDelivery(method: string | null | undefined): boolean {
   return method === "cash" || method === "card_credit" || method === "card_debit";
+}
+
+/**
+ * How much the courier charges at the door, the same number the customer and
+ * the store see (QA R3-58). `offer` is the short line on the offer and the
+ * ride card; `door` is the checklist step. Null when nothing is charged there.
+ */
+export function collectOnDeliveryCopy(input: {
+  paymentMethod: string | null | undefined;
+  total: string | number | null | undefined;
+  changeFor?: string | number | null;
+}): { offer: string; door: string } | null {
+  if (!collectsOnDelivery(input.paymentMethod)) return null;
+  const total = Number(input.total);
+  if (!Number.isFinite(total) || total <= 0) return null;
+  if (input.paymentMethod === "cash") {
+    const paid = Number(input.changeFor);
+    const change = Number.isFinite(paid) ? Math.round((paid - total) * 100) / 100 : 0;
+    if (change > 0) {
+      return {
+        offer: `Dinheiro · cobrar ${formatMoney(total)} · troco de ${formatMoney(change)}`,
+        door: `2. Cobre ${formatMoney(total)}. O cliente paga com ${formatMoney(paid)}: devolva ${formatMoney(change)} de troco e marque abaixo`,
+      };
+    }
+    return {
+      offer: `Dinheiro · cobrar ${formatMoney(total)} · sem troco`,
+      door: `2. Cobre ${formatMoney(total)} em dinheiro (sem troco) e marque abaixo`,
+    };
+  }
+  const kind = input.paymentMethod === "card_credit" ? "crédito" : "débito";
+  return {
+    offer: `${kind === "crédito" ? "Crédito" : "Débito"} na entrega · passe ${formatMoney(total)} na maquininha`,
+    door: `2. Passe ${formatMoney(total)} no ${kind} na maquininha e marque abaixo`,
+  };
 }
 
 export type DeliveryConfirmationGap = {
