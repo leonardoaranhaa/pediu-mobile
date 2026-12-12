@@ -1,7 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
-import { Text, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import { Card, Page, s } from "@/components/pediu-page";
 import { PediuPressable } from "@/components/pediu-motion";
 import { useAppPreferences } from "@/lib/app-preferences";
@@ -110,6 +110,9 @@ export function LegalLinkRow({
   accessibilityLabel?: string;
 }) {
   const { theme } = useAppPreferences();
+  // Large text: the decorative icon gives its room to the text, so the date does not
+  // break in the middle ("30/11/202" + "6") (QA R3-70).
+  const largeText = useWindowDimensions().fontScale > 1.15;
   return (
     <PediuPressable
       accessibilityRole="link"
@@ -117,9 +120,11 @@ export function LegalLinkRow({
       onPress={() => openLegalPage(route)}
       style={[s.row, { backgroundColor: theme.card, borderColor: theme.line, minHeight: 56 }]}
     >
-      <View style={[s.icon, { backgroundColor: theme.primarySoft }]}>
-        <MaterialIcons name={icon} size={20} color={theme.ink} />
-      </View>
+      {largeText ? null : (
+        <View style={[s.icon, { backgroundColor: theme.primarySoft }]}>
+          <MaterialIcons name={icon} size={20} color={theme.ink} />
+        </View>
+      )}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={[s.rowTitle, { color: theme.ink }]}>{title}</Text>
         {status}

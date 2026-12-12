@@ -196,7 +196,8 @@ export default function CartPage() {
               <TextInput
                 value={item.note ?? ""}
                 onChangeText={(note) => updateNote(cartLineKey(item), note)}
-                placeholder="Observação para este item (opcional)"
+                // Short enough to show whole with large text (QA R3-70); the label names the item.
+                placeholder="Observação (opcional)"
                 accessibilityLabel={`Observação para ${item.name} (opcional)`}
                 placeholderTextColor={PEDIU.placeholder}
                 style={{

@@ -553,7 +553,8 @@ export function DiscoverFeed({
         <TextInput
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder="Buscar comida, loja ou mercado"
+          // Large text: a placeholder that fits instead of "Buscar comida, loja ou m" (QA R3-70).
+          placeholder={largeText ? "Buscar no Pediu" : "Buscar comida, loja ou mercado"}
           placeholderTextColor={PEDIU_TOKENS.placeholder}
           style={{ flex: 1, minWidth: 0, alignSelf: "stretch", minHeight: 48, marginLeft: 10, color: PEDIU_TOKENS.text, fontSize: 15, fontFamily: PEDIU_TOKENS.fontBody }}
           returnKeyType="search"

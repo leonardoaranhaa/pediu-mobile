@@ -39,7 +39,8 @@ export function OptionGroupPicker({
       {group.choices.map((choice) => {
         const on = chosen.includes(choice.id);
         const delta = Number(choice.priceDelta);
-        const price = delta > 0 ? ` · + R$ ${delta.toFixed(2).replace(".", ",")}` : "";
+        // No-break spaces keep "+ R$ 3,00" on one line with large text (QA R3-70).
+        const price = delta > 0 ? ` · +\u00a0R$\u00a0${delta.toFixed(2).replace(".", ",")}` : "";
         const icon = multiple
           ? on ? "check-box" : "check-box-outline-blank"
           : on ? "radio-button-checked" : "radio-button-unchecked";

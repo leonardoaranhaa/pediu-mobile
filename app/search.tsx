@@ -59,6 +59,7 @@ export default function SearchScreen() {
   const [showPrice, setShowPrice] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
   const { fontScale } = useWindowDimensions();
+  const largeText = fontScale > 1.15;
   // The home sends the typed term as ?q=, so the first search must already use it.
   const [filters, setFilters] = useState({
     query: initialQuery.trim(),
@@ -401,9 +402,9 @@ export default function SearchScreen() {
           ]}
         >
           {item.imageData ? (
-            <Image source={{ uri: item.imageData }} style={styles.resultImg} />
+            <Image source={{ uri: item.imageData }} style={[styles.resultImg, largeText && styles.resultImgSmall]} />
           ) : (
-            <View style={[styles.resultImg, { alignItems: "center", justifyContent: "center", backgroundColor: PEDIU_TOKENS.canvas }]}>
+            <View style={[styles.resultImg, largeText && styles.resultImgSmall, { alignItems: "center", justifyContent: "center", backgroundColor: PEDIU_TOKENS.canvas }]}>
               <MaterialIcons name={productIconName(item.category, item.storeKind)} size={28} color={PEDIU_TOKENS.muted} />
             </View>
           )}
@@ -416,11 +417,14 @@ export default function SearchScreen() {
             </Text>
             <Text style={styles.resultPrice}>{price}</Text>
           </View>
-          <MaterialIcons
-            name="chevron-right"
-            size={22}
-            color={PEDIU_TOKENS.subtle}
-          />
+          {/* Large text: the arrow and a smaller photo leave the name room for its two lines (QA R3-70). */}
+          {largeText ? null : (
+            <MaterialIcons
+              name="chevron-right"
+              size={22}
+              color={PEDIU_TOKENS.subtle}
+            />
+          )}
         </Pressable>
         );
       })}
@@ -598,6 +602,7 @@ const makeStyles = (PEDIU_TOKENS: ThemedTokens) => ({
     padding: 10,
   },
   resultImg: { width: 64, height: 64, borderRadius: 16 },
+  resultImgSmall: { width: 48, height: 48, borderRadius: 12 },
   resultName: {
     color: PEDIU_TOKENS.text,
     fontSize: 14,
