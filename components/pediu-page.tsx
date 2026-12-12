@@ -140,24 +140,27 @@ export function Page({
   const columnWidth = pageMaxWidth(windowSize, pathname);
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
-    <View
-      style={[
-        s.root,
-        {
-          backgroundColor: theme.canvas,
-          paddingTop: insets.top,
-          paddingBottom: systemBottom,
-        },
-        columnWidth ? { width: "100%", maxWidth: columnWidth, alignSelf: "center" } : null,
-      ]}
-    >
-      {/* Clipped in their own layer so the orbs never widen the screen. */}
+      {/* Clipped in their own layer so the orbs never widen the screen. They sit on the
+          whole window, not the column, so a wide screen does not cut them in a straight
+          line at the column edge (QA R3-77). */}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
         <View style={[s.backgroundOrb, s.backgroundOrbOne, { backgroundColor: theme.primarySoft }]} />
         <View
           style={[s.backgroundOrb, s.backgroundOrbTwo, { backgroundColor: theme.iconBackground, opacity: 0.35 }]}
         />
       </View>
+    <View
+      style={[
+        s.root,
+        {
+          // See-through: the canvas and the orbs are drawn by the window layer above.
+          backgroundColor: "transparent",
+          paddingTop: insets.top,
+          paddingBottom: systemBottom,
+        },
+        columnWidth ? { width: "100%", maxWidth: columnWidth, alignSelf: "center" } : null,
+      ]}
+    >
       <ScrollView
         ref={scrollRef}
         keyboardShouldPersistTaps="handled"
