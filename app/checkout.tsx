@@ -679,7 +679,12 @@ export default function CheckoutScreen() {
               {appliedCouponCode}: {couponError.replace(/\.?$/, ".")}
             </Text>
             <Text style={s.muted}>
-              Confira o código e toque em Aplicar, ou siga sem cupom. O pedido não tem desconto enquanto isso.
+              {/* The hint matches the reason: the code is right when the bag is short (QA R3-39). */}
+              {quote.data?.couponErrorKind === "minimum"
+                ? "Ponha mais itens na sacola e o cupom entra sozinho, ou siga sem cupom. O pedido não tem desconto enquanto isso."
+                : quote.data?.couponErrorKind === "usage"
+                  ? "Use outro cupom ou siga sem cupom. O pedido não tem desconto enquanto isso."
+                  : "Confira o código e toque em Aplicar, ou siga sem cupom. O pedido não tem desconto enquanto isso."}
             </Text>
             <Pressable onPress={removeCoupon} style={checkoutStyles.textButton}>
               <Text style={{ color: PEDIU.coral, fontWeight: "900" }}>Seguir sem cupom</Text>

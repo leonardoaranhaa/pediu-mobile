@@ -184,12 +184,12 @@ describe("Club coupon at checkout", () => {
   it("lists the customer's own Club coupons", async () => {
     const issued = generateClubCouponCode();
     const owned = vi.spyOn(db, "listOwnedCoupons").mockResolvedValue([
-      { code: issued, type: "fixed", value: "5.00", expiresAt: null },
+      { code: issued, type: "fixed", value: "5.00", minSubtotal: "0.00", maxDiscount: null, expiresAt: null },
     ]);
 
     await expect(
       appRouter.createCaller({ user: customer } as any).pediu.loyalty.coupons(),
-    ).resolves.toEqual([{ code: issued, type: "fixed", value: "5.00", expiresAt: null }]);
+    ).resolves.toEqual([{ code: issued, type: "fixed", value: "5.00", minSubtotal: "0.00", maxDiscount: null, expiresAt: null }]);
     expect(owned).toHaveBeenCalledWith(customer.id);
   });
 });

@@ -899,6 +899,9 @@ export const appRouter = router({
           // on screen (without the discount) and the reason goes next to the
           // coupon field (QA R2-20). orders.create still refuses it.
           let couponError: string | undefined;
+          // What the customer can do about it: fix the code, add to the bag,
+          // or use another coupon (QA R3-39).
+          let couponErrorKind: "code" | "minimum" | "usage" | undefined;
           if (input.couponCode) {
             const coupon = await db.getCouponByCode(input.couponCode);
             const calculation = calculateCouponDiscount(coupon, subtotal);
@@ -910,10 +913,13 @@ export const appRouter = router({
                     await db.countCouponUsesForUser(coupon.id, ctx.user.id),
                   )
                 : null;
-            if (!calculation.valid)
+            if (!calculation.valid) {
               couponError = calculation.reason ?? "Cupom inválido";
-            else if (usageRejection) couponError = usageRejection;
-            else {
+              couponErrorKind = calculation.refusal ?? "code";
+            } else if (usageRejection) {
+              couponError = usageRejection;
+              couponErrorKind = "usage";
+            } else {
               couponCode = calculation.code;
               discount = calculation.discount;
             }
@@ -938,6 +944,7 @@ export const appRouter = router({
             cardDebit: ops.cardDebitEnabled,
             couponCode,
             couponError,
+            couponErrorKind,
             discount,
             total: (
               subtotal +

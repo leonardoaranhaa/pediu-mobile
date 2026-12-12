@@ -7200,6 +7200,9 @@ export async function listOwnedCoupons(userId: number, limit = 20) {
       code: coupons.code,
       type: coupons.type,
       value: coupons.value,
+      // "Seus cupons" says the minimum and the cap, like Vantagens (QA R3-39).
+      minSubtotal: coupons.minSubtotal,
+      maxDiscount: coupons.maxDiscount,
       expiresAt: coupons.expiresAt,
     })
     .from(coupons)
