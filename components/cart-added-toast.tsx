@@ -38,7 +38,7 @@ export function CartAddedToast() {
     <View
       pointerEvents="box-none"
       style={[
-        { position: "absolute", left: 0, right: 0, alignItems: "center", zIndex: 50 },
+        { position: "absolute", left: 0, right: 0, paddingHorizontal: 16, alignItems: "center", zIndex: 50 },
         // The Search keeps its title and field at the top, so the notice sits above
         // its tab bar instead of covering them (QA R3-43).
         overSearch
@@ -50,9 +50,9 @@ export function CartAddedToast() {
       <View
         accessibilityLiveRegion="polite"
         style={{
-          marginHorizontal: 16,
+          // Centered, so on tablets and computers it lines up with the page column (QA R3-75).
+          width: "100%",
           maxWidth: 520,
-          alignSelf: "stretch",
           flexDirection: "row",
           // With large text "Ver sacola" moves under the message instead of
           // squeezing it to one word per line (R2-75).
