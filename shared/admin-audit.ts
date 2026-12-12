@@ -27,6 +27,7 @@ const ENTITY_LABELS: Record<string, string> = {
   platform_settings: "Configuração de IA",
   generated_ad: "Anúncio",
   review: "Avaliação",
+  user: "Conta",
 };
 
 const TICKET_STATUS: Record<string, string> = {
@@ -119,6 +120,12 @@ function headline(entry: AuditEntryInput, metadata: Record<string, unknown>) {
       return `${who} retirada após denúncia`;
     case "review_kept":
       return `${who} mantida após denúncia`;
+    case "password_reset_issued": {
+      const email = text(metadata.email);
+      const name = text(entry.entityName);
+      const account = name && email && name !== email ? `${name} (${email})` : email ?? who;
+      return `Código de nova senha gerado para ${account}`;
+    }
     default:
       return `${who}: ação registrada`;
   }

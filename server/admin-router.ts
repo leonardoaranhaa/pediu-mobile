@@ -76,8 +76,9 @@ export const adminRouter = router({
   issuePasswordReset: adminProcedure
     .input(z.object({ email: z.string().trim().email().max(320) }))
     .mutation(async ({ ctx, input }) => {
+      let issued: Awaited<ReturnType<typeof issuePasswordReset>>;
       try {
-        return await issuePasswordReset({
+        issued = await issuePasswordReset({
           email: input.email,
           createdByUserId: ctx.user.id,
         });
@@ -90,6 +91,15 @@ export const adminRouter = router({
               : "Não foi possível gerar o código.",
         });
       }
+      // A code opens someone else's account: the trail says who made it, for whom.
+      await db.createAdminAuditLog({
+        actorId: ctx.user.id,
+        action: "password_reset_issued",
+        entityType: "user",
+        entityId: issued.userId,
+        metadata: JSON.stringify({ email: issued.email, expiresAt: issued.expiresAt }),
+      });
+      return { code: issued.code, expiresAt: issued.expiresAt, email: issued.email };
     }),
 
   stores: adminProcedure

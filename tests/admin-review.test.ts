@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appRouter } from "../server/routers";
 import * as db from "../server/db";
+import * as passwordAuth from "../server/password-auth";
 import { describeAuditEntry } from "../shared/admin-audit";
 import { courierDocumentGaps, reviewReasonError } from "../shared/admin-review";
 
@@ -158,6 +159,35 @@ describe("Admin reviews say why and refuse unsafe approvals", () => {
     expect(list).toHaveBeenCalledWith(50, 0, "pending");
     await caller().admin.stores({ limit: 50, offset: 0 });
     expect(list).toHaveBeenLastCalledWith(50, 0, undefined);
+  });
+
+  it("records each password reset code in the audit trail (QA R3-18)", async () => {
+    vi.spyOn(passwordAuth, "issuePasswordReset").mockResolvedValue({
+      code: "12345678",
+      expiresAt: "2026-12-12T15:30:00.000Z",
+      userId: 42,
+      email: "maria@test.local",
+    });
+    const audit = vi.spyOn(db, "createAdminAuditLog").mockResolvedValue(1);
+    await expect(caller().admin.issuePasswordReset({ email: "maria@test.local" })).resolves.toEqual({
+      code: "12345678",
+      expiresAt: "2026-12-12T15:30:00.000Z",
+      email: "maria@test.local",
+    });
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({ actorId: 1, action: "password_reset_issued", entityType: "user", entityId: 42 }),
+    );
+    expect(auditMetadata(audit)).not.toHaveProperty("code");
+    const view = describeAuditEntry({
+      action: "password_reset_issued",
+      entityType: "user",
+      entityId: 42,
+      metadata: JSON.stringify(auditMetadata(audit)),
+      actorName: "Admin Simulação",
+      entityName: "Maria",
+    });
+    expect(view.title).toBe("Código de nova senha gerado para Maria (maria@test.local)");
+    expect(view.detail).toContain("Por Admin Simulação");
   });
 
   it("opens one order with its items for the team", async () => {

@@ -1348,10 +1348,11 @@ export async function listAdminAuditLogs(
         .from(courierProfiles)
         .where(inArray(courierProfiles.id, courierIds))
     : [];
-  const [actors, storeNames, courierNames] = await Promise.all([
+  const [actors, storeNames, courierNames, accountNames] = await Promise.all([
     adminUserNames(rows.map((row) => row.actorId)),
     adminStoreNames(idsOf("store")),
     adminUserNames(courierUsers.map((row) => row.userId)),
+    adminUserNames(idsOf("user")),
   ]);
   const courierUserByProfile = new Map(courierUsers.map((row) => [row.id, row.userId]));
   return rows.map((row) => {
@@ -1361,6 +1362,7 @@ export async function listAdminAuditLogs(
       const userId = courierUserByProfile.get(row.entityId);
       entityName = userId ? courierNames.get(userId) ?? null : null;
     }
+    if (row.entityId && row.entityType === "user") entityName = accountNames.get(row.entityId) ?? null;
     return { ...row, actorName: actors.get(row.actorId) ?? null, entityName };
   });
 }
