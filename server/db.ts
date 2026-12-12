@@ -559,6 +559,7 @@ export async function exportUserData(userId: number) {
     consents,
     tickets,
     paymentPreferences,
+    courierProfileRows,
   ] = await Promise.all([
     db
       .select(EXPORTED_PROFILE_COLUMNS)
@@ -594,10 +595,19 @@ export async function exportUserData(userId: number) {
       .from(customerPaymentPreferences)
       .where(eq(customerPaymentPreferences.userId, userId))
       .limit(1),
+    // A courier's sign-up: CNH, plate, vehicle, PIX, area, hours and the
+    // document photos (data URLs or links) are personal data too (R3-01).
+    db
+      .select()
+      .from(courierProfiles)
+      .where(eq(courierProfiles.userId, userId))
+      .limit(1),
   ]);
   if (!profile[0]) throw new Error("User profile not found");
   const paymentPreference: CustomerPaymentPreferences | null =
     paymentPreferences.length > 0 ? paymentPreferences[0] : null;
+  const courierProfile: CourierProfile | null =
+    courierProfileRows.length > 0 ? courierProfileRows[0] : null;
   return {
     exportedAt: new Date().toISOString(),
     profile: profile[0],
@@ -607,6 +617,7 @@ export async function exportUserData(userId: number) {
     consents,
     supportTickets: tickets,
     paymentPreferences: paymentPreference,
+    courierProfile,
   };
 }
 

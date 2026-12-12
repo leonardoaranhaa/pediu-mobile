@@ -113,7 +113,7 @@ export default function PrivacyScreen() {
     </Card>
     <Card>
       <Text style={titleStyle}>Exportar meus dados</Text>
-      <Text style={mutedStyle}>Mostra um resumo do que o Pediu guarda sobre você e gera um arquivo com tudo: perfil (com telefone), endereços, pedidos, avisos, consentimentos e chamados.</Text>
+      <Text style={mutedStyle}>Mostra um resumo do que o Pediu guarda sobre você e gera um arquivo com tudo: perfil (com telefone), endereços, pedidos, avisos, consentimentos e chamados. Para entregadores, também CNH, placa, veículo, chave PIX, área, horários e as fotos dos documentos.</Text>
       <PrimaryButton title={exportData.isFetching ? "Preparando..." : exportData.data ? "Atualizar resumo" : "Ver meus dados"} onPress={() => { setExportNotice(null); void exportData.refetch(); }} disabled={exportData.isFetching} />
       {exportData.error ? <Text accessibilityLiveRegion="polite" style={{ color: theme.danger, fontSize: 13, fontWeight: "700" }}>{userFacingError(exportData.error)}</Text> : null}
       {exportData.data ? <View style={{ gap: 6 }}>

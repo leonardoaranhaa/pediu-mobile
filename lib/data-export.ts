@@ -9,7 +9,22 @@ type Exported = {
   consents: { kind?: string; version?: string }[];
   supportTickets: unknown[];
   paymentPreferences: { pixEnabled?: number; cardEnabled?: number; cashEnabled?: number } | null;
+  courierProfile?: ExportedCourier | null;
 };
+
+type ExportedCourier = {
+  vehicleType?: string | null;
+  vehiclePlate?: string | null;
+  documentNumber?: string | null;
+  pixKey?: string | null;
+  workArea?: string | null;
+  workHours?: string | null;
+  documentPhoto?: string | null;
+  vehiclePhoto?: string | null;
+  selfiePhoto?: string | null;
+};
+
+const VEHICLE_LABELS: Record<string, string> = { bike: "Bicicleta", moto: "Moto", car: "Carro" };
 
 export type ExportLine = { label: string; value: string };
 
@@ -22,6 +37,31 @@ function when(value: Date | string | null | undefined) {
   if (!value) return "—";
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("pt-BR");
+}
+
+function filled(value: string | null | undefined, empty = "Não informado") {
+  return value?.trim() || empty;
+}
+
+/** A courier's sign-up, line by line; the photos themselves (or their links) go in the file (R3-01). */
+function courierLines(courier: ExportedCourier): ExportLine[] {
+  const photos = [
+    courier.documentPhoto ? "CNH" : null,
+    courier.vehiclePhoto ? "veículo" : null,
+    courier.selfiePhoto ? "selfie" : null,
+  ].filter(Boolean);
+  return [
+    { label: "Veículo", value: (courier.vehicleType && VEHICLE_LABELS[courier.vehicleType]) || "Não informado" },
+    { label: "Placa", value: filled(courier.vehiclePlate, "Não informada") },
+    { label: "CNH", value: filled(courier.documentNumber, "Não informada") },
+    { label: "Chave PIX", value: filled(courier.pixKey, "Não informada") },
+    { label: "Área de entrega", value: filled(courier.workArea, "Não informada") },
+    { label: "Horários", value: filled(courier.workHours) },
+    {
+      label: "Fotos dos documentos",
+      value: photos.length ? `${photos.length} no arquivo (${photos.join(", ")})` : "Nenhuma",
+    },
+  ];
 }
 
 /** One line per kind of data the file carries, in plain words. */
@@ -41,6 +81,7 @@ export function dataExportSummary(data: Exported): ExportLine[] {
     { label: "Consentimentos", value: count(data.consents, "registro", "registros") },
     { label: "Chamados de suporte", value: count(data.supportTickets, "chamado", "chamados") },
     { label: "Formas de pagamento ligadas", value: methods.length ? methods.join(", ") : "Padrão do app" },
+    ...(data.courierProfile ? courierLines(data.courierProfile) : []),
   ];
 }
 

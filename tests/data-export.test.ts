@@ -23,6 +23,36 @@ describe("data export for people (R2-36)", () => {
     expect(JSON.stringify(lines)).not.toMatch(/openId|createdAt/);
   });
 
+  it("adds a courier's CNH, plate, vehicle, PIX, area, hours and photos (R3-01)", () => {
+    const courier = {
+      ...EXPORT,
+      courierProfile: {
+        vehicleType: "moto",
+        vehiclePlate: "ABC1D23",
+        documentNumber: "12345678901",
+        pixKey: "ana@exemplo.com",
+        workArea: "Centro",
+        workHours: "18h às 23h",
+        documentPhoto: "https://cdn.exemplo.com/cnh.jpg",
+        vehiclePhoto: "data:image/jpeg;base64,AAAA",
+        selfiePhoto: null,
+      },
+    };
+    const lines = Object.fromEntries(dataExportSummary(courier).map((line) => [line.label, line.value]));
+    expect(lines["Veículo"]).toBe("Moto");
+    expect(lines.Placa).toBe("ABC1D23");
+    expect(lines.CNH).toBe("12345678901");
+    expect(lines["Chave PIX"]).toBe("ana@exemplo.com");
+    expect(lines["Área de entrega"]).toBe("Centro");
+    expect(lines["Horários"]).toBe("18h às 23h");
+    expect(lines["Fotos dos documentos"]).toBe("2 no arquivo (CNH, veículo)");
+    expect(JSON.parse(dataExportFileText(courier)).courierProfile.documentPhoto).toBe("https://cdn.exemplo.com/cnh.jpg");
+  });
+
+  it("leaves the courier lines out for customers", () => {
+    expect(dataExportSummary({ ...EXPORT, courierProfile: null }).some((line) => line.label === "CNH")).toBe(false);
+  });
+
   it("names the file by day and keeps every field in it", () => {
     expect(dataExportFileName(EXPORT.exportedAt)).toBe("pediu-meus-dados-2026-12-06.json");
     expect(JSON.parse(dataExportFileText(EXPORT)).profile.phone).toBe("(11) 98765-4321");
