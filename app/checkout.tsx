@@ -512,7 +512,7 @@ export default function CheckoutScreen() {
             </Text>
             <PrimaryButton
               title="Cadastrar endereço"
-              onPress={() => router.push("/account/addresses")}
+              onPress={() => router.push({ pathname: "/account/addresses", params: { from: "checkout" } })}
             />
           </>
         ) : null}
@@ -977,12 +977,12 @@ export default function CheckoutScreen() {
           {addresses.data?.length ? (
             <OutlineButton
               title="Adicionar ou corrigir endereço"
-              onPress={() => router.push("/account/addresses")}
+              onPress={() => router.push({ pathname: "/account/addresses", params: { from: "checkout" } })}
             />
           ) : (
             <PrimaryButton
               title="Cadastrar endereço"
-              onPress={() => router.push("/account/addresses")}
+              onPress={() => router.push({ pathname: "/account/addresses", params: { from: "checkout" } })}
             />
           )}
           <Text style={s.muted}>
