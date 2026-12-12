@@ -5,7 +5,7 @@ Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens 
 
 Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Voltou (R2)** / **Voltou (R3)** (estava corrigido e a rodada seguinte viu o problema de novo) · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
 
-Rodada 3: 31 corrigidos, 1 parciais, 0 voltaram, 0 em andamento, 32 pendentes, de 64. Rodada 2: 99 corrigidos, 4 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+Rodada 3: 31 corrigidos, 1 parciais, 0 voltaram, 0 em andamento, 41 pendentes, de 73. Rodada 2: 98 corrigidos, 5 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
 
 ## Rodada 3 (reverificação sobre a versão com as correções da rodada 2)
 
@@ -56,9 +56,9 @@ Relatórios das personas 11 e 12 ficaram em `.qa/reports/rodada-3/` e se perdera
 | R3-41 | P3 | A sacola não considera o cupom salvo e a conferência do checkout perde as opções do item (sacola / checkout) | 04, 15 | Pendente | |  |
 | R3-42 | P2 | No modo claro, o rótulo "IDENTIDADE DO APLICATIVO" em Aparência quase some: contraste 2,08:1 no Pôr do sol e 1,8:1 no Clássico (aparência) | 02 | Pendente | | Único rótulo de seção sem color: theme.muted (app/account/settings.tsx:85). No escuro está ok. |
 | R3-43 | P3 | O aviso "foram para a sacola" cobre o título e o campo da Busca (busca) | 02 | Pendente | |  |
-| R3-44 | P3 | Em Meus pedidos a barra de progresso diz "Pendente" enquanto o selo diz "Aguardando PIX" (pedidos) | 02 | Pendente | |  |
+| R3-44 | P3 | Em Meus pedidos a barra de progresso diz "Pendente" enquanto o selo diz "Aguardando PIX" (pedidos) | 02, 06 | Pendente | |  |
 | R3-45 | P3 | A tela do PIX mostra um ✓ de concluído antes do pagamento (pagamento PIX) | 02 | Pendente | |  |
-| R3-46 | P3 | Com fonte 1,4×, o endereço e a frase do Início cortam com "…" (início) | 02 | Pendente | |  |
+| R3-46 | P3 | Com fonte 1,4×, o endereço e a frase do Início cortam com "…" (início) | 02, 06 | Pendente | |  |
 | R3-47 | P1 | Pedido duplicado com internet ruim: o pedido é criado mas a resposta se perde, o checkout diz "Seu pedido ainda não foi enviado" e, ao voltar à sacola ou recarregar e confirmar de novo, a loja recebe dois pedidos iguais (checkout) | 08 | Pendente | | A chave de idempotência (checkoutKey(), app/checkout.tsx:41) fica só no useState (linha 71) e não é guardada com pagamento, gorjeta e troco. Ficando na tela e tocando de novo, não duplica. |
 | R3-48 | P1 | Sem conta, "Adicionar ao pedido" na folha do produto da home não faz nada: o pedido de login abre atrás da folha e as escolhas se perdem ao fechá-la (início) | 08 | Pendente | | Pela página da loja (/product/3) funciona. |
 | R3-49 | P2 | Toque duplo atravessa a folha que está fechando: o segundo toque em Adicionar cai na aba Pedidos; uma vez o segundo "Pular" da abertura abriu Notificações (início / abertura) | 08 | Pendente | |  |
@@ -77,11 +77,21 @@ Relatórios das personas 11 e 12 ficaram em `.qa/reports/rodada-3/` e se perdera
 | R3-62 | P3 | "Cheguei na loja" do motoboy fica atrás da barra de abas (central do entregador) | 15 | Pendente | | Deixa o R3-14 parcial. |
 | R3-63 | P3 | "Avaliar pedido" continua aparecendo depois de avaliar (pedidos) | 15 | Pendente | |  |
 | R3-64 | P3 | Mapa do motoboy: o aviso de falha fala em "salvar" e o botão "Mover o mapa" tem 44 dp (central do entregador) | 15 | Pendente | |  |
+| R3-65 | P2 | Meus pedidos com fonte grande: o selo "Pedido recebido" passa da borda do cartão e da tela, os rótulos da barra de etapas grudam ("PendenteAceitoPreparando…") e a barra não tem papel nem valor para o leitor de tela (pedidos) | 06 | Pendente | |  |
+| R3-66 | P2 | Lista de lojas do Início corta a taxa em "Entrega R$ …" com fonte grande, nas 5 lojas, no claro e no escuro (início) | 06 | Pendente | | O leitor de tela lê o valor certo. Deixa o R2-28 parcial. |
+| R3-67 | P2 | Barra "Ver sacola": nome da loja com contraste 2,72:1 (11 px, branco a 80% sobre o rosa) e cortado em "Loja Simu…" (sacola) | 06 | Pendente | |  |
+| R3-68 | P2 | Na apresentação, "Pular" fica meio coberto pela foto da pizza com fonte grande (apresentação) | 06 | Pendente | |  |
+| R3-69 | P3 | Abas Início e Perfil com 46–47 dp de largura com fonte 1,5× (barra de abas) | 06 | Pendente | |  |
+| R3-70 | P3 | Textos e instruções cortados com fonte grande: data dos Termos, troco, observação, busca, preço do adicional (vários) | 06 | Pendente | |  |
+| R3-71 | P3 | Leitor de tela perde contexto: erro sem aria-describedby, grupo "Ponto da carne" sem nome, campo só de leitura que repete o endereço no checkout, status sem aviso falado (vários) | 06 | Pendente | |  |
+| R3-72 | P3 | "?" amarelo em Meus pedidos parece botão, mas não faz nada (pedidos) | 06 | Pendente | |  |
+| R3-73 | P3 | Sugestões para baixa visão, como "Mostrar senha" (login / cadastro) | 06 | Pendente | | Melhoria. |
 
 ### Reverificação (rodada 3)
 
 | Persona | Itens reconferidos | Confirmados | Parciais | Voltaram | Observação |
 |---|---|---|---|---|---|
+| 06-cliente-acessibilidade | 25 | 24 | 1 | 0 | R2-28 parcial (R3-66). Confirmados os da frente F e do cliente, inclusive R2-39, R1-18 (lado do cliente), R1-38/R3-26, R3-02 e R3-32. Play: 69 auditorias, sem rótulo/papel faltando, crash ou 5xx; os 33 alvos pequenos são as abas Início/Perfil (R3-69). Leitor de tela lido no navegador, não com TalkBack. Também viu R3-44 e R3-46. Relatório em `qa/reports/rodada-3/06-cliente-acessibilidade.md`. |
 | 15-ponta-a-ponta | 21 | 19 | 2 | 0 | R2-65 parcial (R3-59) e R3-14 parcial (R3-62). Três telas em tempo real (0–6 s) em todas as etapas, inclusive cancelamento e recusa. Contêiner reiniciou no meio e tudo foi refeito na base nova; pontos do Clube gravados direto no banco. Não verificados: excluir conta, privacidade, R1-03, R1-50, R2-84 e R3-09 a R3-12. Relatório em `qa/reports/rodada-3/15-ponta-a-ponta.md`. |
 | 03-cliente-assistente | 9 | 8 | 1 | 0 | R2-16 parcial: "Repetir último pedido" responde, mas o Confirmar dá 500 (R3-52). Confirmados R2-17, R2-18, R2-61 a R2-64, R1-31 e R1-14 (Ajuda sem o chat). R2-62 só no web. O contêiner reiniciou no meio; conta e endereço recriados pela API local. Relatório em `qa/reports/rodada-3/03-cliente-assistente.md`. |
 | 08-cliente-impaciente | 15 | 15 | 0 | 0 | R2-33/R1-16, R2-34, R2-35, R2-84 a R2-88, R1-17, R1-34, R1-50, R1-52, P-10, R1-04. R2-86 confirmado pela página do produto (a folha da home quebra antes: R3-48). Internet ruim simulada cortando a resposta da criação do pedido; pedidos de teste #12–#16 cancelados no fim. Relatório em `qa/reports/rodada-3/08-cliente-impaciente.md`. |
@@ -126,7 +136,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-25 | P2 | Apresentação com fonte grande esconde o texto de cada página (onboarding) | 06 | Corrigido | 60c9e25 | Cada página da apresentação rola sozinha e o desenho encolhe com fonte grande; os botões não cobrem mais a frase. |
 | R2-26 | P2 | Entregar em no topo da home não faz nada no web (home) | 06 | Corrigido | 3a9409c, 1927a96 | No web, "Entregar em" abre a escolha de endereço salvo ou "Digitar um endereço" (Meus endereços). |
 | R2-27 | P2 | Adicionar endereço fica apagado sem dizer o que falta (endereços) | 06 | Corrigido | 42913d4 | Com os campos certos aparece "Falta só marcar o ponto no mapa" antes do toque, e o toque diz o mesmo. |
-| R2-28 | P2 | Textos cortados ou quebrados no meio com fonte grande (home/pagamentos/endereços) | 06 | Corrigido | 3a9409c, 42913d4 | Cartões de prato põem a foto em cima e dão 2 linhas ao nome; linhas sem ícone com fonte grande; Rua/Número e Cidade/UF empilham. |
+| R2-28 | P2 | Textos cortados ou quebrados no meio com fonte grande (home/pagamentos/endereços) | 06 | Parcial | 3a9409c, 42913d4 | Cartões de prato põem a foto em cima e dão 2 linhas ao nome; linhas sem ícone com fonte grande; Rua/Número e Cidade/UF empilham. Rodada 3: pratos, endereços e pagamentos ok, mas a taxa na lista de lojas do Início corta em "Entrega R$ …" (R3-66). |
 | R2-29 | P2 | Botões de gorjeta estreitos (checkout) | 06 | Corrigido | fb0d32e | Gorjetas com 48 dp e no mínimo 76 de largura; com fonte grande vão para a linha de baixo em vez de quebrar o valor. |
 | R2-30 | P2 | Dica da home: Pular sobre as bolinhas e Próximo com contraste baixo (home) | 06 | Corrigido | bada947 | As bolinhas da dica ficam numa linha própria, acima de Pular/Próximo; o contraste do Próximo já vinha da frente E. |
 | R2-31 | P2 | Folha do prato translúcida e com largura total em tablet/desktop (início/folha do prato) | 07 | Corrigido | 9b4e689 | Em tablet e computador a folha do prato vira uma janela centralizada de até 600 px, opaca na cor do tema; o "Voltar" tem 48 dp e sumiu o "·" sobrando. |
