@@ -49,6 +49,26 @@ describe("data export for people (R2-36)", () => {
     expect(JSON.parse(dataExportFileText(courier)).courierProfile.documentPhoto).toBe("https://cdn.exemplo.com/cnh.jpg");
   });
 
+  it("carries notification choices, Clube, coupons, reviews and messages (QA R3-27)", () => {
+    const full = {
+      ...EXPORT,
+      notificationPreferences: { orderUpdates: 1, supportMessages: 1, promotions: 0, pushEnabled: 0 },
+      loyalty: { account: { points: 120 }, history: [{}, {}] },
+      couponsUsed: [{}],
+      reviews: [{}, {}, {}],
+      orderChatMessages: [{}, {}],
+      supportTicketMessages: [],
+    };
+    const lines = Object.fromEntries(dataExportSummary(full).map((line) => [line.label, line.value]));
+    expect(lines["Notificações"]).toBe("Avisos de pedidos, suporte · push desligado");
+    expect(lines["Clube Pediu"]).toBe("120 pontos · 2 movimentos");
+    expect(lines["Cupons usados"]).toBe("1 cupom");
+    expect(lines["Avaliações"]).toBe("3 avaliações");
+    expect(lines["Mensagens dos pedidos"]).toBe("2 mensagens");
+    expect(lines["Mensagens dos chamados"]).toBe("Nenhum");
+    expect(JSON.parse(dataExportFileText(full)).notificationPreferences.pushEnabled).toBe(0);
+  });
+
   it("leaves the courier lines out for customers", () => {
     expect(dataExportSummary({ ...EXPORT, courierProfile: null }).some((line) => line.label === "CNH")).toBe(false);
   });

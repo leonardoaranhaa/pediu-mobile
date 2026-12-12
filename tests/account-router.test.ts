@@ -57,7 +57,7 @@ describe("Pediu account and privacy contract", () => {
   });
 
   it("exports only the authenticated user's data package", async () => {
-    const exportData = vi.spyOn(db, "exportUserData").mockResolvedValue({ exportedAt: new Date().toISOString(), profile, addresses: [], orders: [], notifications: [], consents: [], supportTickets: [], paymentPreferences: null, courierProfile: null });
+    const exportData = vi.spyOn(db, "exportUserData").mockResolvedValue({ exportedAt: new Date().toISOString(), profile, addresses: [], orders: [], notifications: [], consents: [], supportTickets: [], paymentPreferences: null, courierProfile: null, notificationPreferences: null, loyalty: { account: null, history: [] }, couponsUsed: [], reviews: [], orderChatMessages: [], supportTicketMessages: [], accountPreferences: null });
 
     const caller = appRouter.createCaller({ user } as any);
     const result = await caller.pediu.experience.privacy.export();
