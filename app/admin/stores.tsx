@@ -97,6 +97,10 @@ export default function AdminStoresPage() {
                     : " · Aprovada"}
               </Text>
 
+              {store.approvalStatus === "rejected" && store.reviewReason ? (
+                <Text style={s.muted}>Motivo informado: {store.reviewReason}</Text>
+              ) : null}
+
               <Text style={[s.label, { marginTop: 10 }]}>ANÁLISE</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {store.approvalStatus !== "approved" ? (

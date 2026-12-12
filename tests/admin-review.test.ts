@@ -161,6 +161,20 @@ describe("Admin reviews say why and refuse unsafe approvals", () => {
     expect(list).toHaveBeenLastCalledWith(50, 0, undefined);
   });
 
+  it("lists a refused store with the reason the team gave (QA R3-20)", async () => {
+    vi.spyOn(db, "listAdminStores").mockResolvedValue([{ id: 7, name: "Lanchonete" }] as any);
+    vi.spyOn(db, "attachStoreOps").mockImplementation(async (rows: any[]) =>
+      rows.map((row) => ({ ...row, approvalStatus: "rejected" })) as any,
+    );
+    const reasons = vi
+      .spyOn(db, "attachStoreReviewReasons")
+      .mockImplementation(async (rows: any[]) => rows.map((row) => ({ ...row, reviewReason: "Cardápio sem preços" })));
+    await expect(caller().admin.stores({ limit: 50, offset: 0 })).resolves.toMatchObject([
+      { id: 7, approvalStatus: "rejected", reviewReason: "Cardápio sem preços" },
+    ]);
+    expect(reasons).toHaveBeenCalledWith([{ id: 7, name: "Lanchonete", approvalStatus: "rejected" }]);
+  });
+
   it("records each password reset code in the audit trail (QA R3-18)", async () => {
     vi.spyOn(passwordAuth, "issuePasswordReset").mockResolvedValue({
       code: "12345678",

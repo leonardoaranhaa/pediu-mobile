@@ -109,8 +109,10 @@ export const adminRouter = router({
       }),
     )
     .query(async ({ input }) =>
-      db.attachStoreOps(
-        await db.listAdminStores(input.limit, input.offset, input.approval),
+      db.attachStoreReviewReasons(
+        await db.attachStoreOps(
+          await db.listAdminStores(input.limit, input.offset, input.approval),
+        ),
       ),
     ),
 

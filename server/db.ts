@@ -1384,6 +1384,42 @@ export async function listAdminAuditLogs(
   });
 }
 
+/**
+ * The reason the team gave when it refused each rejected store, so the admin
+ * list shows it without opening the audit trail (QA R3-20).
+ */
+export async function attachStoreReviewReasons<
+  T extends { id: number; approvalStatus: StoreApprovalStatus },
+>(rows: T[]): Promise<Array<T & { reviewReason: string | null }>> {
+  const rejected = rows.filter((row) => row.approvalStatus === "rejected").map((row) => row.id);
+  const reasons = new Map<number, string | null>();
+  const db = await getDb();
+  if (db && rejected.length) {
+    const logs = await db
+      .select({ entityId: adminAuditLogs.entityId, metadata: adminAuditLogs.metadata })
+      .from(adminAuditLogs)
+      .where(
+        and(
+          eq(adminAuditLogs.action, "store_reviewed"),
+          eq(adminAuditLogs.entityType, "store"),
+          inArray(adminAuditLogs.entityId, rejected),
+        ),
+      )
+      .orderBy(desc(adminAuditLogs.createdAt), desc(adminAuditLogs.id));
+    for (const log of logs) {
+      if (log.entityId === null || reasons.has(log.entityId)) continue;
+      let reason: unknown = null;
+      try {
+        reason = log.metadata ? JSON.parse(log.metadata).reason : null;
+      } catch {
+        reason = null;
+      }
+      reasons.set(log.entityId, typeof reason === "string" && reason.trim() ? reason.trim() : null);
+    }
+  }
+  return rows.map((row) => ({ ...row, reviewReason: reasons.get(row.id) ?? null }));
+}
+
 /** The team's last decision about a store, with the reason it gave. */
 export async function getLatestStoreReview(
   storeId: number,
