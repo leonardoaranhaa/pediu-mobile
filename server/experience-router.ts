@@ -452,10 +452,12 @@ export const experienceRouter = router({
         );
         const store = await data.getStoreById(order.storeId);
         const now = new Date();
+        const offerState = await data.deliveryOfferStateForOrder(input.orderId, now);
         return {
           orderId: input.orderId,
           status: order.status,
           assignment: assignment ?? null,
+          offerState,
           latestLocation: latestLocation ?? null,
           storePoint:
             store?.latitude && store.longitude

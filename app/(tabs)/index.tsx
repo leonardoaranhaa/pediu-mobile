@@ -113,6 +113,7 @@ import { useCoachTarget } from "@/lib/coach-marks";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
 import { PEDIU } from "@/components/pediu-page";
 import { openingHoursProblem, saleSplit } from "@/shared/pilot-ops";
+import { defaultProductCategory, productEmoji } from "@/lib/catalog-copy";
 import { storeCancelLine } from "@/shared/order-cancel";
 import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
 import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
@@ -540,7 +541,8 @@ export default function HomeScreen() {
     onSuccess: () => {
       setNewProductName("");
       setNewProductPrice("");
-      setNewProductCategory("Doces");
+      // Next product starts empty; opening the sheet fills the store's usual category.
+      setNewProductCategory("");
       setNewProductDescription("");
       setShowAddProduct(false);
       void storeProductsQuery.refetch();
@@ -653,7 +655,7 @@ export default function HomeScreen() {
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [newProductName, setNewProductName] = useState("");
   const [newProductPrice, setNewProductPrice] = useState("");
-  const [newProductCategory, setNewProductCategory] = useState("Doces");
+  const [newProductCategory, setNewProductCategory] = useState("");
   const [newProductDescription, setNewProductDescription] = useState("");
   const [productExtras, setProductExtras] = useState<ProductExtras>({});
   const [notice, setNotice] = useState("");
@@ -884,16 +886,7 @@ export default function HomeScreen() {
         adHeadline: product.adHeadline,
         adDescription: product.adDescription,
         adOfferLabel: product.adOfferLabel,
-        emoji:
-          product.category === "Lanches"
-            ? "🍔"
-            : product.category === "Pizza"
-              ? "🍕"
-              : product.category === "Doces"
-                ? "🍰"
-                : product.category === "Serviços"
-                  ? "🛠️"
-                  : "🍽️",
+        emoji: productEmoji(product.category, product.storeKind),
         available: Boolean(product.available),
         storeOpen: product.storeOpen,
         nextOpenLabel: product.nextOpenLabel,
@@ -1034,12 +1027,8 @@ export default function HomeScreen() {
         category: product.category,
         description: product.description,
         imageUrl: product.imageData,
-        emoji:
-          product.category === "Lanches"
-            ? "🍔"
-            : product.category === "Serviços"
-              ? "🛠️"
-              : "🍰",
+        // By category: the cake only for sweets (QA R3-14).
+        emoji: productEmoji(product.category, storeQuery.data?.kind),
         available: Boolean(product.available),
         deliveryFee: "0.00",
       })),
@@ -1492,7 +1481,12 @@ export default function HomeScreen() {
                 <SellerCatalog
                   products={sellerProducts}
                   loading={storeProductsQuery.isLoading}
-                  onAdd={() => setShowAddProduct(true)}
+                  onAdd={() => {
+                    // The store's usual category, not a fixed "Doces" (QA R3-14).
+                    if (!newProductCategory.trim())
+                      setNewProductCategory(defaultProductCategory(storeProductsQuery.data));
+                    setShowAddProduct(true);
+                  }}
                   onEdit={(productId) =>
                     router.push({
                       pathname: "/seller/catalog",
@@ -1760,7 +1754,7 @@ export default function HomeScreen() {
                   accessibilityLabel="Categoria"
                   value={newProductCategory}
                   onChangeText={setNewProductCategory}
-                  placeholder="Ex.: Doces"
+                  placeholder="Ex.: Lanches, Pizza, Doces"
                   placeholderTextColor={COLORS.placeholder}
                   style={styles.input}
                 />

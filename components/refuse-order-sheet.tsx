@@ -118,7 +118,16 @@ export function RefuseOrderSheet({
               onPress={() => onConfirm(reason)}
               style={[styles.confirm, !ready && styles.disabled]}
             >
-              <Text style={styles.confirmText}>{busy ? "Recusando..." : "Recusar pedido"}</Text>
+              {/* Off until a reason is chosen: say what is missing instead of a faded "Recusar" (QA R3-14). */}
+              <Text style={styles.confirmText}>
+                {busy
+                  ? "Recusando..."
+                  : !choice
+                    ? "Escolha um motivo"
+                    : !reason
+                      ? "Escreva o motivo"
+                      : "Recusar pedido"}
+              </Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={onClose} style={styles.keep}>
               <Text style={styles.keepText}>Voltar sem recusar</Text>

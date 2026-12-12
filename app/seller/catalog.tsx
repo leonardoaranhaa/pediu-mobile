@@ -25,6 +25,7 @@ import {
   MARKET_CATEGORY_SUGGESTIONS,
   MERCHANT_CATEGORY_SUGGESTIONS,
   catalogPlaceholder,
+  defaultProductCategory,
 } from "@/lib/catalog-copy";
 import { formatCatalogPrice, SALE_UNITS, SALE_UNIT_LABELS, suggestedSaleUnitForCategory, type SaleUnit } from "@/shared/market-units";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
@@ -65,7 +66,9 @@ export default function SellerCatalogPage() {
 
   const unitOptions = useMemo(() => SALE_UNITS, []);
   const categorySuggestions = isMarket ? MARKET_CATEGORY_SUGGESTIONS : MERCHANT_CATEGORY_SUGGESTIONS;
-  const defaultCategory = categorySuggestions[0];
+  // The store's usual category; empty for the first product, so the owner picks
+  // one instead of keeping a wrong guess like "Lanches" (QA R3-14).
+  const defaultCategory = defaultProductCategory(products.data);
 
   useEffect(() => {
     if (store.data?.id && !category.trim() && !editingId) setCategory(defaultCategory);

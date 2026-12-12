@@ -5073,6 +5073,26 @@ export async function expireAndReofferDeliveryOffers(
   });
 }
 
+/**
+ * Whether the store's courier call for an order is still out: "none" (never
+ * called), "live" (an offer can still be accepted) or "lapsed" (every offer
+ * expired or was turned down). Lets Entregas say a call ran out instead of
+ * still showing "Oferta enviada" (QA R3-14).
+ */
+export async function deliveryOfferStateForOrder(
+  orderId: number,
+  now = new Date(),
+): Promise<"none" | "live" | "lapsed"> {
+  const db = await getDb();
+  if (!db) return "none";
+  const rows = await db
+    .select({ status: deliveryOffers.status, expiresAt: deliveryOffers.expiresAt })
+    .from(deliveryOffers)
+    .where(eq(deliveryOffers.orderId, orderId));
+  if (!rows.length) return "none";
+  return hasLiveOffer(rows, now) ? "live" : "lapsed";
+}
+
 export async function listPendingDeliveryOffers(courierUserId: number) {
   const db = await getDb();
   if (!db) return [];

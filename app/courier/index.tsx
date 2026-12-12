@@ -1215,8 +1215,10 @@ export default function CourierHomePage() {
           onPress={() => void Linking.openSettings()}
         />
       ) : null}
-      {/* Offers tab only: on Conta they pushed "Minha conta" under the tab bar. */}
-      {tab === "offers" ? (
+      {/* Offers tab only: on Conta they pushed "Minha conta" under the tab bar.
+          Hidden while an offer is on screen: they pushed its "Aceitar" under the
+          tab bar at 360x740 (QA R3-14); the count is in "Ofertas", the total in Ganhos. */}
+      {tab === "offers" && !offers.data?.length ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
           <OpsMetric value={offers.data?.length ?? 0} label="no radar" dark />
           <OpsMetric value={formatMoney(earned)} label="no total" />
