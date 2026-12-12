@@ -409,6 +409,7 @@ export default function SellerHomePage() {
         status={storeStatus.label}
         statusIcon="storefront"
         statusTone={storeStatus.tone}
+        statusSwitch={{ label: "Loja aberta", checked: storeStatus.label === "Aberta" }}
         onStatusPress={
           storeStatus.canToggle
             ? () => updateStore.mutate({ isOpen: !Boolean(store.data?.isOpen) })

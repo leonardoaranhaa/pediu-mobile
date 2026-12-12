@@ -451,6 +451,7 @@ export default function SellerCatalogPage() {
                   accessibilityRole="switch"
                   accessibilityLabel={`${product.name} disponível`}
                   accessibilityState={{ checked: Boolean(product.available) }}
+                  aria-checked={Boolean(product.available)}
                   onPress={() => availability.mutate({ productId: product.id, available: !product.available })}
                   style={CATALOG_ACTION}
                 >

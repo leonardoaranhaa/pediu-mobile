@@ -25,7 +25,6 @@ import {
   ScrollView,
   Share,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -3142,22 +3141,11 @@ function SellerCatalog({
                 accessibilityRole="switch"
                 accessibilityLabel={`${product.name} disponível`}
                 accessibilityState={{ checked: product.available }}
+                aria-checked={product.available}
                 style={styles.catalogAction}
                 onPress={() => onToggle(product.id, !product.available)}
               >
-                <View
-                  style={[
-                    styles.stockSwitch,
-                    product.available && styles.stockSwitchOn,
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.stockKnob,
-                      product.available && styles.stockKnobOn,
-                    ]}
-                  />
-                </View>
+                <SwitchKnob on={product.available} />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -3189,6 +3177,25 @@ function SellerCatalog({
         <MaterialIcons name="share" size={22} color={COLORS.coral} />
       </Pressable>
     </>
+  );
+}
+
+/**
+ * The drawn on/off pill of a switch row. Decorative only: the row around it is
+ * the switch (role, name, checked state and the 48dp target), so the pill is
+ * hidden from TalkBack and the web and cannot be focused on its own.
+ */
+function SwitchKnob({ on }: { on: boolean }) {
+  return (
+    <View
+      pointerEvents="none"
+      aria-hidden
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.stockSwitch, on && styles.stockSwitchOn]}
+    >
+      <View style={[styles.stockKnob, on && styles.stockKnobOn]} />
+    </View>
   );
 }
 
@@ -3520,6 +3527,7 @@ function SellerSettings({
             accessibilityRole="switch"
             accessibilityLabel="Delivery"
             accessibilityState={{ checked: deliveryEnabled }}
+            aria-checked={deliveryEnabled}
             onPress={() => setDeliveryEnabled((value) => !value)}
             style={styles.settingsRow}
           >
@@ -3536,18 +3544,13 @@ function SellerSettings({
                 Só aceita pedidos dentro do raio configurado
               </Text>
             </View>
-            <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-              <Switch
-                value={deliveryEnabled}
-                trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
-                thumbColor={deliveryEnabled ? COLORS.coral : COLORS.muted}
-              />
-            </View>
+            <SwitchKnob on={deliveryEnabled} />
           </Pressable>
           <Pressable
             accessibilityRole="switch"
             accessibilityLabel="Retirada na loja"
             accessibilityState={{ checked: pickupEnabled }}
+            aria-checked={pickupEnabled}
             onPress={() => setPickupEnabled((value) => !value)}
             style={styles.settingsRow}
           >
@@ -3558,13 +3561,7 @@ function SellerSettings({
               <Text style={styles.cardTitle}>Retirada na loja</Text>
               <Text style={styles.muted}>Pedido sem taxa e sem entregador</Text>
             </View>
-            <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-              <Switch
-                value={pickupEnabled}
-                trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
-                thumbColor={pickupEnabled ? COLORS.coral : COLORS.muted}
-              />
-            </View>
+            <SwitchKnob on={pickupEnabled} />
           </Pressable>
         </View>
         <Text style={styles.fieldLabel}>RAIO DO DELIVERY</Text>
@@ -3626,6 +3623,7 @@ function SellerSettings({
           accessibilityRole="switch"
           accessibilityLabel="Loja aberta"
           accessibilityState={{ checked: isOpen, busy: pendingOpen !== undefined }}
+          aria-checked={isOpen}
           style={styles.settingsRow}
           disabled={pendingOpen !== undefined}
           onPress={() => onSetOpen(!isOpen)}
@@ -3655,9 +3653,7 @@ function SellerSettings({
                   : "Ninguém consegue pedir agora. Toque para abrir: vale na hora."}
             </Text>
           </View>
-          <View style={[styles.stockSwitch, isOpen && styles.stockSwitchOn]}>
-            <View style={[styles.stockKnob, isOpen && styles.stockKnobOn]} />
-          </View>
+          <SwitchKnob on={isOpen} />
         </Pressable>
         <Text style={styles.fieldLabel}>COMO COBRAR A ENTREGA</Text>
         <View style={{ flexDirection: "row", gap: 8 }}>
@@ -4838,6 +4834,7 @@ const styles = themedStyleSheet(() => ({
   settingsRow: {
     flexDirection: "row",
     alignItems: "center",
+    minHeight: 48,
     gap: 12,
     backgroundColor: COLORS.card,
     padding: 14,
