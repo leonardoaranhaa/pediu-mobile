@@ -15,7 +15,7 @@ import { OrdersOfflineNotice, useOrdersOffline } from "@/components/orders-offli
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Page, PEDIU, s } from "@/components/pediu-page";
 import { CustomerDock } from "@/components/customer-dock";
-import { SEARCH_QUICK_CATEGORIES } from "@/lib/catalog-copy";
+import { productIconName, SEARCH_QUICK_CATEGORIES } from "@/lib/catalog-copy";
 import { useThemedTokens, type ThemedTokens } from "@/lib/themed-tokens";
 import { trpc } from "@/lib/trpc";
 import { formatCatalogPrice } from "@/shared/market-units";
@@ -369,9 +369,26 @@ export default function SearchScreen() {
         <Text style={s.muted}>Busque um prato, produto ou loja — ou escolha uma categoria local.</Text>
       ) : null}
 
-      {products.map((item) => (
+      {products.map((item) => {
+        const meta = [
+          item.storeName,
+          item.available === 0
+            ? "Esgotado"
+            : item.storeOpen === false
+              ? item.nextOpenLabel || "Fechada no momento"
+              : item.storeKind === "market"
+                ? "Mercado"
+                : item.category,
+          item.flashEnabled ? "Flash" : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        const price = formatCatalogPrice(item.price, item.saleUnit, item.packSize);
+        return (
         <Pressable
           key={item.id}
+          // Read with pauses, not "Pizza margherita (Loja 2)Loja 2 · PizzaR$ 42,00" (QA R3-37).
+          accessibilityLabel={`${item.name}. ${meta}. ${price}`}
           onPress={() =>
             router.push({
               pathname: "/product/[id]",
@@ -387,7 +404,7 @@ export default function SearchScreen() {
             <Image source={{ uri: item.imageData }} style={styles.resultImg} />
           ) : (
             <View style={[styles.resultImg, { alignItems: "center", justifyContent: "center", backgroundColor: PEDIU_TOKENS.canvas }]}>
-              <MaterialIcons name="restaurant" size={28} color={PEDIU_TOKENS.muted} />
+              <MaterialIcons name={productIconName(item.category, item.storeKind)} size={28} color={PEDIU_TOKENS.muted} />
             </View>
           )}
           <View style={{ flex: 1, gap: 3 }}>
@@ -395,19 +412,9 @@ export default function SearchScreen() {
               {item.name}
             </Text>
             <Text style={styles.resultMeta} numberOfLines={2}>
-              {item.storeName} ·{" "}
-              {item.available === 0
-                ? "Esgotado"
-                : item.storeOpen === false
-                  ? item.nextOpenLabel || "Fechada no momento"
-                  : item.storeKind === "market"
-                    ? "Mercado"
-                    : item.category}
-              {item.flashEnabled ? " · Flash" : ""}
+              {meta}
             </Text>
-            <Text style={styles.resultPrice}>
-              {formatCatalogPrice(item.price, item.saleUnit, item.packSize)}
-            </Text>
+            <Text style={styles.resultPrice}>{price}</Text>
           </View>
           <MaterialIcons
             name="chevron-right"
@@ -415,7 +422,8 @@ export default function SearchScreen() {
             color={PEDIU_TOKENS.subtle}
           />
         </Pressable>
-      ))}
+        );
+      })}
 
       {productsQuery.data?.hasMore ? (
         <Pressable

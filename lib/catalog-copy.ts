@@ -63,6 +63,20 @@ export function productEmoji(category: string | null | undefined, storeKind?: st
 }
 
 /**
+ * The icon drawn for a product without a photo: a basket in a market and a
+ * leaf for produce, not the fork and knife of a restaurant (QA R3-37).
+ */
+export function productIconName(
+  category: string | null | undefined,
+  storeKind?: string | null,
+): "eco" | "shopping-basket" | "build" | "restaurant" {
+  if (/hortifruti|fruta|verdura|legume/.test(folded(category))) return "eco";
+  if (storeKind === "market") return "shopping-basket";
+  if (storeKind === "service") return "build";
+  return "restaurant";
+}
+
+/**
  * The category a new product starts with: the one the store uses most, so a
  * burger place does not get "Doces" (QA R3-14). Empty when the store has no
  * product yet, so the owner picks one instead of keeping a wrong guess.

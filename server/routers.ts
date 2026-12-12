@@ -608,6 +608,7 @@ export const appRouter = router({
           return {
             id: store.id,
             name: store.name,
+            kind: store.kind,
             logoData: store.logoData,
             deliveryFee: store.deliveryFee,
             minOrder: store.minOrder,

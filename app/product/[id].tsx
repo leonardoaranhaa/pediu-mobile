@@ -20,7 +20,7 @@ import { formatMoney } from "@/shared/pilot-ops";
 import { announceCartAdded, cartAddedMessage } from "@/lib/cart-feedback";
 import { addOrOfferBagSwap } from "@/lib/cart-swap";
 import { rememberProductDraft, takeProductDraft } from "@/lib/product-draft";
-import { productEmoji } from "@/lib/catalog-copy";
+import { productEmoji, productIconName } from "@/lib/catalog-copy";
 
 export default function ProductDetailPage() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -184,7 +184,7 @@ export default function ProductDetailPage() {
           <Image source={{ uri: product.imageData }} style={{ width: "100%", height: 180, borderRadius: 18 }} />
         ) : (
           <View style={{ width: "100%", height: 180, borderRadius: 18, backgroundColor: PEDIU.coralSoft, alignItems: "center", justifyContent: "center" }}>
-            <MaterialIcons name="restaurant" size={42} color={PEDIU.coral} />
+            <MaterialIcons name={productIconName(product.category, detail.storeKind)} size={42} color={PEDIU.coral} />
           </View>
         )}
         <Text style={s.sectionTitle}>{product.name}</Text>

@@ -180,7 +180,12 @@ import {
 import { isTrackingCapturedAtAcceptable } from "./domain/tracking";
 import { isUniqueConstraintError } from "./domain/idempotency";
 import { planOptionSync } from "./domain/option-sync";
-import { foldedColumn, searchLikePattern } from "./domain/search-text";
+import {
+  foldedColumn,
+  looseFoldedColumn,
+  looseSearchLikePattern,
+  searchLikePattern,
+} from "./domain/search-text";
 import { planCourierProfileEdit, type CourierProfileEdit } from "./domain/courier-profile";
 import {
   COUPON_ALREADY_USED_REASON,
@@ -2847,8 +2852,10 @@ export async function searchAvailableProducts(
   if (input.query?.trim()) {
     // Accent-insensitive: "acai" finds "Açaí" (R2-22).
     const pattern = searchLikePattern(input.query);
+    // Sound-alike too: "piza" finds "Pizza", "arros" finds "Arroz" (QA R3-37).
+    const loose = looseSearchLikePattern(input.query);
     filters.push(
-      sql`(${foldedColumn(products.name)} LIKE ${pattern} OR ${foldedColumn(products.category)} LIKE ${pattern} OR ${foldedColumn(stores.name)} LIKE ${pattern})`,
+      sql`(${foldedColumn(products.name)} LIKE ${pattern} OR ${foldedColumn(products.category)} LIKE ${pattern} OR ${foldedColumn(stores.name)} LIKE ${pattern} OR ${looseFoldedColumn(products.name)} LIKE ${loose} OR ${looseFoldedColumn(products.category)} LIKE ${loose} OR ${looseFoldedColumn(stores.name)} LIKE ${loose})`,
     );
   }
   if (prices.minPrice !== undefined)

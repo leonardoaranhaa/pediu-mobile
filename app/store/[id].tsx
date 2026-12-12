@@ -15,6 +15,7 @@ import { useCart } from "@/providers/cart-provider";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { trpc } from "@/lib/trpc";
 import { isNetworkError } from "@/lib/user-message";
+import { productIconName } from "@/lib/catalog-copy";
 import { contentMaxWidth } from "@/lib/content-width";
 
 const T = THEMED_TOKENS;
@@ -288,7 +289,7 @@ export default function StoreScreen() {
                     {product.imageData ? (
                       <Image source={{ uri: product.imageData }} style={{ width: 96, height: 96 }} />
                     ) : (
-                      <MaterialIcons name="restaurant" size={30} color={T.muted} />
+                      <MaterialIcons name={productIconName(product.category, store.kind)} size={30} color={T.muted} />
                     )}
                   </View>
                   {product.available ? (

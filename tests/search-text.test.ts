@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { foldedColumn } from "../server/domain/search-text";
+import { foldedColumn, looseFoldedColumn } from "../server/domain/search-text";
 import {
   SEARCH_FOLD_FROM,
   SEARCH_FOLD_TO,
   foldSearchText,
+  looseSearchLikePattern,
+  looseSearchText,
   matchesSearch,
   searchLikePattern,
 } from "../shared/search-text";
@@ -41,5 +43,37 @@ describe("accent-insensitive search (R2-22)", () => {
     const query = new PgDialect().sqlToQuery(sql`${foldedColumn(sql.raw('"name"'))} LIKE ${searchLikePattern("açaí")}`);
     expect(query.sql).toBe('translate(lower("name"), $1, $2) LIKE $3');
     expect(query.params).toEqual([SEARCH_FOLD_FROM, SEARCH_FOLD_TO, "%acai%"]);
+  });
+});
+
+describe("sound-alike search (QA R3-37)", () => {
+  it("finds common typing slips", () => {
+    expect(matchesSearch("Pizza margherita", "piza")).toBe(true);
+    expect(matchesSearch("Arroz branco", "arros")).toBe(true);
+    expect(matchesSearch("X-Burguer", "hambúrguer")).toBe(true);
+    expect(matchesSearch("X-Burguer", "burger")).toBe(true);
+    expect(matchesSearch("Refrigerante", "suco")).toBe(false);
+  });
+
+  it("folds both sides the same way", () => {
+    expect(looseSearchText("Pizza")).toBe("pisa");
+    expect(looseSearchText("Arroz")).toBe("aros");
+    expect(looseSearchText("X-Burguer")).toBe("x-burger");
+    expect(looseSearchLikePattern("piza")).toBe("%pisa%");
+  });
+
+  it("runs the same steps in SQL", () => {
+    const query = new PgDialect().sqlToQuery(sql`${looseFoldedColumn(sql.raw('"name"'))}`);
+    expect(query.sql).toBe(
+      "replace(regexp_replace(regexp_replace(translate(lower(\"name\"), $1, $2), $3, $4, 'g'), $5, $6, 'g'), 'hamburg', 'burg')",
+    );
+    expect(query.params).toEqual([
+      `${SEARCH_FOLD_FROM}zyk`,
+      `${SEARCH_FOLD_TO}sic`,
+      "(.)\\1+",
+      "\\1",
+      "gu([ei])",
+      "g\\1",
+    ]);
   });
 });
