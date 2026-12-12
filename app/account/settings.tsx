@@ -82,7 +82,8 @@ export default function SettingsPage() {
       </Card>
 
       <Card>
-        <Text style={s.label}>IDENTIDADE DO APLICATIVO</Text>
+        {/* Theme color like the other section labels: the fixed one faded in light mode (QA R3-42). */}
+        <Text style={[s.label, { color: theme.muted }]}>IDENTIDADE DO APLICATIVO</Text>
         <Row
           icon="language"
           title="Idioma"
