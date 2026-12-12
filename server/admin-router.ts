@@ -456,7 +456,17 @@ export const adminRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      const before = await db.getPlatformSettings();
       const settings = await db.updatePlatformSettings(input);
+      // The trail says what changed: "preço do crédito de R$ 1,00 para R$ 0,50".
+      const changes: Record<string, { from: string; to: string }> = {};
+      for (const key of Object.keys(input) as (keyof typeof input)[]) {
+        const from = before[key] == null ? "" : String(before[key]);
+        const to = String(input[key]);
+        const same =
+          key === "creditPrice" ? Number(from) === Number(to) : from === to;
+        if (!same) changes[key] = { from, to };
+      }
       await db.createAdminAuditLog({
         actorId: ctx.user.id,
         action: "ai_settings_updated",
@@ -465,9 +475,11 @@ export const adminRouter = router({
         metadata: JSON.stringify({
           textModel: input.textModel,
           imageModel: input.imageModel,
+          imageQuality: input.imageQuality,
           speechModel: input.speechModel,
           creditPrice: input.creditPrice,
           dailyCap: input.dailyCap,
+          changes,
         }),
       });
       return settings;
