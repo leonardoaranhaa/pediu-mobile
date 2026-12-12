@@ -439,6 +439,12 @@ export default function CheckoutScreen() {
     );
 
   const quotedTotal = quote.data ? Number(quote.data.total) : estimatedTotal;
+  // A new account has no address yet: say what to do at the top, not an
+  // error about "this address" (QA R3-34).
+  const needsFirstAddress =
+    effectiveFulfillmentMode === "delivery" &&
+    addresses.isSuccess &&
+    addresses.data.length === 0;
   const deliverySummary = deliverySummaryCopy({
     mode: effectiveFulfillmentMode,
     isFlash: quote.data?.isFlash,
@@ -464,7 +470,9 @@ export default function CheckoutScreen() {
     ? `Tire da sacola o que esgotou: ${unavailableItems.map((item) => item.name).join(", ")}.`
     : !online || quoteOffline
       ? "Sem conexão com a internet. Seu pedido ainda não foi enviado; confirme quando a conexão voltar."
-      : effectiveFulfillmentMode === "delivery" && !addressId
+      : needsFirstAddress
+        ? "Cadastre um endereço de entrega para confirmar."
+        : effectiveFulfillmentMode === "delivery" && !addressId
         ? "Escolha um endereço de entrega para confirmar."
         : quote.isError
           ? userFacingError(quote.error)
@@ -490,7 +498,18 @@ export default function CheckoutScreen() {
             <OutlineButton title="Tentar de novo" onPress={() => void quote.refetch()} />
           </>
         ) : null}
-        {quote.isError && !quoteOffline ? (
+        {needsFirstAddress ? (
+          <>
+            <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.ink, fontSize: 15, fontWeight: "800" }}>
+              Cadastre um endereço de entrega para ver a taxa e fechar o pedido.
+            </Text>
+            <PrimaryButton
+              title="Cadastrar endereço"
+              onPress={() => router.push("/account/addresses")}
+            />
+          </>
+        ) : null}
+        {quote.isError && !quoteOffline && !needsFirstAddress ? (
           <>
             <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.danger, fontSize: 14, fontWeight: "800" }}>
               {userFacingError(quote.error)}
