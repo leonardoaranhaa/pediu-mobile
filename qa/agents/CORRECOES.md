@@ -5,7 +5,7 @@ Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens 
 
 Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Voltou (R2)** / **Voltou (R3)** (estava corrigido e a rodada seguinte viu o problema de novo) · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
 
-Rodada 3: 32 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 1 pendentes, de 33. Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+Rodada 3: 32 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 6 pendentes, de 38. Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
 
 ## Rodada 3 (reverificação sobre a versão com as correções da rodada 2)
 
@@ -46,11 +46,17 @@ Relatórios das personas 11 e 12 ficaram em `.qa/reports/rodada-3/` e se perdera
 | R3-31 | P3 | Reabrir o app perde o endereço que estava sendo digitado (meus endereços) | 09 | Corrigido | 38fabca | Endereço sendo digitado, edição em andamento e o ponto ficam guardados no aparelho por conta por um dia; somem ao salvar ou cancelar. |
 | R3-32 | P3 | Com fonte grande, o exemplo do telefone fica cortado (dados pessoais) | 09 | Corrigido | b00e3f0 | "Com DDD" foi para o rótulo e o exemplo é só "Ex.: (11) 98765-4321", em Dados pessoais e Criar conta. |
 | R3-33 | P3 | Mapa depende do unpkg; sem ele fica cinza com erro "L is not defined" (endereço) | 09 | Corrigido | 92959cc | Incerto, ambiente: o sandbox bloqueia unpkg, BrasilAPI, ViaCEP e Nominatim; a persona simulou CEP e geocodificação no navegador do teste. Vale embutir o Leaflet no bundle em vez do CDN. Leaflet 1.9.4 embutido na página do mapa (components/leaflet-assets.ts, gerado por scripts/vendor-leaflet.mjs, licença BSD no cabeçalho); sem os tiles, um aviso sobre o mapa diz que ele não carregou. |
+| R3-34 | P2 | Cliente sem nenhum endereço salvo abre o fechamento com erro vermelho "Este endereço ainda não tem um ponto no mapa… salve de novo" e um "Tentar de novo" que não faz nada; "Cadastrar endereço" fica três telas abaixo (checkout) | 05 | Pendente | | O servidor manda o mesmo motivo para endereço sem ponto e para nenhum endereço (server/domain/serviceability.ts:159). Conferir se o R3-24 piorou o caso. |
+| R3-35 | P2 | Item vendido por kg aparece como unidade: produto sem "kg" nem meio quilo, sacola "R$ 6,90 cada", fechamento "2 × Banana prata" e a barra conta quilos como itens (18 itens) (produto / sacola / checkout) | 05 | Pendente | | A busca mostra "/ kg". |
+| R3-36 | P3 | Trocar a sacola apaga tudo sem dizer quanto se perde e sem desfazer (sacola) | 05 | Pendente | |  |
+| R3-37 | P3 | Busca não tolera erro de digitação e cartões de mercado usam ícone de talher (busca) | 05 | Pendente | |  |
+| R3-38 | P3 | Depois de cadastrar o endereço vindo do fechamento, o app fica em Meus endereços em vez de voltar ao fechamento (endereço / checkout) | 05 | Pendente | |  |
 
 ### Reverificação (rodada 3)
 
 | Persona | Itens reconferidos | Confirmados | Parciais | Voltaram | Observação |
 |---|---|---|---|---|---|
+| 05-cliente-mercado-busca | 14 | 14 | 0 | 0 | Inclui a parte da busca do R2-60 e o R3-33 (mapa embutido). Rodou num Metro próprio na :8082 enquanto o da :8081 estava parado. Relatório em `qa/reports/rodada-3/05-cliente-mercado-busca.md`. |
 | 12-motoboy-novo | 15 | 13 | 2 | 0 | R2-54 parcial só porque a aprovação sem documentos não foi tentada (coberta pelo smoke de CI); R1-18 parcial pela seleção de chips, que a frente F já mudou. |
 | 09-cliente-conta-privacidade | 18 | 16 | 1 | 1 | R1-14 voltou (R3-25); R1-38 parcial (R3-26). R2-39 e R2-36 confirmados na área do cliente. CEP, mapa e geocodificação simulados no navegador do teste (sandbox bloqueia esses serviços). Relatório em `qa/reports/rodada-3/09-cliente-conta-privacidade.md`. |
 | 14-admin | 11 | 10 | 1 | 0 | R2-102 parcial, sem mudança desde a rodada 2: o admin ainda cai na Home de cliente ao entrar e o rascunho do suporte some ao reabrir. Relatório em `qa/reports/rodada-3/14-admin.md`. |
