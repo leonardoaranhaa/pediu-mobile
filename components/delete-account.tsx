@@ -7,6 +7,7 @@ import { Card, Field, OutlineButton, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { confirmAction, showMessage } from "@/lib/confirm";
+import { deleteAccountCopy, openOrderCount } from "@/lib/delete-account-copy";
 import { userFacingError } from "@/lib/user-message";
 import { trpc } from "@/lib/trpc";
 
@@ -19,9 +20,22 @@ const DELETED_MESSAGE =
  * saying the account is gone.
  */
 export function DeleteAccount() {
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const { theme } = useAppPreferences();
   const [open, setOpen] = useState(false);
+  // A store owner also loses the store: say so, and wait for open orders (QA R3-09).
+  const isMerchant = user?.role === "merchant" || Boolean(user?.roles?.includes("merchant"));
+  const store = trpc.pediu.stores.mine.useQuery(undefined, { enabled: open && isMerchant });
+  const storeOrders = trpc.pediu.orders.storeMine.useQuery(undefined, {
+    enabled: open && isMerchant && Boolean(store.data?.id),
+    refetchInterval: open ? 15_000 : false,
+  });
+  const hasStore = isMerchant && Boolean(store.data);
+  const copy = deleteAccountCopy({
+    isMerchant: hasStore,
+    storeName: store.data?.name,
+    openStoreOrders: openOrderCount(storeOrders.data),
+  });
   const [password, setPassword] = useState("");
   const [tried, setTried] = useState(false);
   const closeAccount = trpc.pediu.account.profile.close.useMutation({
@@ -35,11 +49,10 @@ export function DeleteAccount() {
 
   const ask = () => {
     setTried(true);
-    if (passwordProblem) return;
+    if (passwordProblem || copy.blocked) return;
     void confirmAction({
-      title: "Excluir sua conta?",
-      message:
-        "A conta sai do Pediu e o e-mail pode ser usado numa conta nova. Pedidos antigos continuam no histórico, sem os seus dados. Para usar outro papel, crie uma conta nova.",
+      title: hasStore ? "Excluir sua conta e a loja?" : "Excluir sua conta?",
+      message: copy.confirm,
       confirmText: "Excluir",
       cancelText: "Manter conta",
       destructive: true,
@@ -70,9 +83,12 @@ export function DeleteAccount() {
   return (
     <Card>
       <Text style={s.sectionTitle}>Excluir minha conta</Text>
-      <Text style={s.muted}>
-        A conta sai do Pediu na hora. Pedidos antigos continuam no histórico, sem os seus dados.
-      </Text>
+      <Text style={s.muted}>{copy.intro}</Text>
+      {copy.blocked ? (
+        <Text accessibilityLiveRegion="polite" style={{ color: theme.danger, fontWeight: "700" }}>
+          {copy.blocked}
+        </Text>
+      ) : null}
       <Field
         label="Senha"
         value={password}
@@ -90,13 +106,14 @@ export function DeleteAccount() {
       <PediuPressable
         accessibilityRole="button"
         accessibilityLabel={closeAccount.isPending ? "Excluindo..." : "Excluir minha conta"}
-        accessibilityState={{ disabled: closeAccount.isPending }}
-        disabled={closeAccount.isPending}
+        accessibilityHint={copy.blocked ?? undefined}
+        accessibilityState={{ disabled: closeAccount.isPending || Boolean(copy.blocked) }}
+        disabled={closeAccount.isPending || Boolean(copy.blocked)}
         onPress={ask}
         style={[
           s.primary,
           { backgroundColor: theme.danger, shadowColor: theme.danger },
-          closeAccount.isPending ? { opacity: 0.5, shadowOpacity: 0, elevation: 0 } : null,
+          closeAccount.isPending || copy.blocked ? { opacity: 0.5, shadowOpacity: 0, elevation: 0 } : null,
         ]}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
