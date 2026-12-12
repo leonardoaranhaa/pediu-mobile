@@ -101,6 +101,14 @@ describe("saved checkout choices (R2-19, R2-34)", () => {
   it("is kept per account", () => {
     expect(checkoutDraftKey(20)).not.toBe(checkoutDraftKey(21));
   });
+
+  it("keeps the order key so a lost answer is not sent as a new order (R3-47)", () => {
+    expect(
+      parseCheckoutDraft(saved({ idempotencyKey: "checkout-1-abc12345" }), 7, now)?.idempotencyKey,
+    ).toBe("checkout-1-abc12345");
+    expect(parseCheckoutDraft(saved({ idempotencyKey: "short" }), 7, now)?.idempotencyKey).toBeUndefined();
+    expect(parseCheckoutDraft(saved({}), 7, now)?.idempotencyKey).toBeUndefined();
+  });
 });
 
 describe("store order actions offline (QA R3-10)", () => {

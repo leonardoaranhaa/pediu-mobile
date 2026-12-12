@@ -14,6 +14,12 @@ export type CheckoutDraft = {
   fulfillment: "standard" | "flash";
   fulfillmentMode: "delivery" | "pickup";
   changeFor: string;
+  /**
+   * The key sent with "Confirmar pedido". Kept with the choices so leaving the
+   * screen or reloading after a lost answer sends the same key, and the
+   * server answers with the order it already created (QA R3-47).
+   */
+  idempotencyKey?: string;
   savedAt: number;
 };
 
@@ -51,6 +57,12 @@ export function parseCheckoutDraft(
     fulfillment: value.fulfillment === "flash" ? "flash" : "standard",
     fulfillmentMode: value.fulfillmentMode === "pickup" ? "pickup" : "delivery",
     changeFor: typeof value.changeFor === "string" ? value.changeFor.slice(0, 12) : "",
+    idempotencyKey:
+      typeof value.idempotencyKey === "string" &&
+      value.idempotencyKey.trim().length >= 8 &&
+      value.idempotencyKey.length <= 160
+        ? value.idempotencyKey.trim()
+        : undefined,
     savedAt: value.savedAt,
   };
 }

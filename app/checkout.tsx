@@ -150,43 +150,86 @@ export default function CheckoutScreen() {
   // "always": offline the request fails at once and the screen says so,
   // instead of waiting in silence and sending the order later (R2-33).
   const createPix = trpc.pediu.payments.createPix.useMutation({ networkMode: "always" });
+  const utils = trpc.useUtils();
+  // The order was created (now or by an earlier tap whose answer was lost):
+  // set up the PIX, then leave the checkout for the success screen.
+  const finishOrder = async (result: {
+    orderId: number;
+    paymentId: number | null;
+    total?: string;
+  }) => {
+    let paymentId = result.paymentId;
+    if (paymentMethod === "pix" && result.paymentId) {
+      try {
+        const pixCharge = await createPix.mutateAsync({
+          orderId: result.orderId,
+        });
+        paymentId = pixCharge.paymentId;
+      } catch {
+        // The idempotent order key lets the customer safely retry PIX setup.
+        submittingRef.current = false;
+        return;
+      }
+    }
+    if (navigatedRef.current) return;
+    navigatedRef.current = true;
+    checkoutDraft.clear();
+    clear();
+    router.dismissAll();
+    router.push({
+      pathname: "/order/success",
+      params: {
+        orderId: String(result.orderId),
+        paymentId: paymentId ? String(paymentId) : "",
+        total: result.total ?? quote.data?.total ?? "",
+      },
+    });
+  };
+  // When the answer to "Confirmar pedido" is lost, or the checkout comes back
+  // with the key of an earlier attempt, ask the server whether that order
+  // exists before letting the customer send it again (QA R3-47).
+  const [recovery, setRecovery] = useState<{
+    reason: "lost" | "resume";
+    state: "checking" | "not_found";
+  } | null>(null);
   const createOrder = trpc.pediu.orders.create.useMutation({
     networkMode: "always",
-    onError: () => {
+    onError: (error) => {
       submittingRef.current = false;
+      if (isNetworkError(error)) setRecovery({ reason: "lost", state: "checking" });
     },
-    onSuccess: async (result) => {
-      let paymentId = result.paymentId;
-      if (paymentMethod === "pix" && result.paymentId) {
-        try {
-          const pixCharge = await createPix.mutateAsync({
-            orderId: result.orderId,
-          });
-          paymentId = pixCharge.paymentId;
-        } catch {
-          // The idempotent order key lets the customer safely retry PIX setup.
-          submittingRef.current = false;
-          return;
-        }
-      }
-      if (navigatedRef.current) return;
-      navigatedRef.current = true;
-      checkoutDraft.clear();
-      clear();
-      router.dismissAll();
-      router.push({
-        pathname: "/order/success",
-        params: {
-          orderId: String(result.orderId),
-          paymentId: paymentId ? String(paymentId) : "",
-          total: quote.data?.total ?? "",
-        },
-      });
-    },
+    onSuccess: (result) => finishOrder(result),
   });
   useEffect(() => {
-    if (!idempotencyKey) setIdempotencyKey(checkoutKey());
-  }, [idempotencyKey]);
+    if (recovery?.state !== "checking" || !idempotencyKey) return;
+    let active = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      utils.pediu.orders.byCheckoutKey
+        .fetch({ idempotencyKey }, { staleTime: 0 })
+        .then((placed) => {
+          if (!active) return;
+          if (placed) {
+            void finishOrder(placed);
+            return;
+          }
+          setRecovery((current) =>
+            current?.reason === "lost" ? { reason: "lost", state: "not_found" } : null,
+          );
+        })
+        .catch(() => {
+          // Still no connection: ask again in a moment.
+          if (active) retry = setTimeout(check, 5000);
+        });
+    };
+    check();
+    return () => {
+      active = false;
+      if (retry) clearTimeout(retry);
+    };
+    // finishOrder reads the latest screen state; the check runs once per attempt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idempotencyKey, recovery?.state, recovery?.reason]);
 
   // Choices saved on this device (payment, tip, coupon...) come back after a
   // reload or a trip to the bag (QA R2-19, R2-34). A coupon in the link wins.
@@ -200,11 +243,17 @@ export default function CheckoutScreen() {
       setFulfillment(saved.fulfillment);
       setFulfillmentMode(saved.fulfillmentMode);
       setChangeFor(saved.changeFor);
+      if (saved.idempotencyKey) {
+        setIdempotencyKey(saved.idempotencyKey);
+        setRecovery({ reason: "resume", state: "checking" });
+      }
       if (saved.couponCode && !params.coupon) {
         setCouponCode(saved.couponCode);
         setAppliedCouponCode(saved.couponCode);
       }
     }
+    // A new key only once the saved one is known, so a reload never trades it.
+    if (!saved?.idempotencyKey) setIdempotencyKey(checkoutKey());
     setDraftReady(true);
   }, [checkoutDraft.draft, checkoutDraft.loaded, draftReady, params.coupon]);
   const saveDraft = checkoutDraft.save;
@@ -217,8 +266,9 @@ export default function CheckoutScreen() {
       fulfillment,
       fulfillmentMode,
       changeFor,
+      idempotencyKey: idempotencyKey || undefined,
     });
-  }, [appliedCouponCode, changeFor, draftReady, fulfillment, fulfillmentMode, paymentMethod, saveDraft, tipAmount]);
+  }, [appliedCouponCode, changeFor, draftReady, fulfillment, fulfillmentMode, idempotencyKey, paymentMethod, saveDraft, tipAmount]);
 
   // A coupon passed in the link is applied once, so removing or editing it sticks.
   const linkedCoupon = useRef("");
@@ -295,12 +345,19 @@ export default function CheckoutScreen() {
   };
 
   const submit = () => {
-    if (submittingRef.current || createOrder.isPending || createPix.isPending) return;
+    if (
+      submittingRef.current ||
+      createOrder.isPending ||
+      createPix.isPending ||
+      recovery?.state === "checking"
+    )
+      return;
     if (!online) {
       setSubmitNotice(OFFLINE_ORDER_NOTICE);
       return;
     }
     setSubmitNotice("");
+    setRecovery(null);
     if (
       unavailableItems.length > 0 ||
       !items.length ||
@@ -391,7 +448,17 @@ export default function CheckoutScreen() {
     couponAccepted && normalizedCouponInput === appliedCouponCode,
   );
   const offlineOrderError = Boolean(createOrder.error && isNetworkError(createOrder.error));
-  const offlineNotice = submitNotice || (offlineOrderError ? OFFLINE_ORDER_NOTICE : "");
+  // The request left the phone: it may have reached the store, so the screen
+  // checks before saying it was not sent (QA R3-47).
+  const lostAnswerNotice =
+    recovery?.reason === "lost"
+      ? recovery.state === "checking"
+        ? "A conexão caiu antes da resposta. Conferindo se o pedido chegou à loja..."
+        : "O pedido não chegou à loja. Toque em Confirmar pedido de novo."
+      : "";
+  const offlineNotice =
+    submitNotice || lostAnswerNotice || (offlineOrderError ? OFFLINE_ORDER_NOTICE : "");
+  const checkingPlacedOrder = recovery?.state === "checking";
   // Why "Confirmar pedido" cannot be tapped, said right above it (QA R2-82, R2-01).
   const blockedReason = unavailableItems.length
     ? `Tire da sacola o que esgotou: ${unavailableItems.map((item) => item.name).join(", ")}.`
@@ -1002,7 +1069,9 @@ export default function CheckoutScreen() {
         ) : null}
         <PrimaryButton
           title={
-            createOrder.isPending
+            checkingPlacedOrder
+              ? "Conferindo pedido..."
+              : createOrder.isPending
               ? "Criando pedido..."
               : createPix.isPending
                 ? "Gerando PIX..."
@@ -1010,6 +1079,7 @@ export default function CheckoutScreen() {
           }
           onPress={submit}
           disabled={
+            checkingPlacedOrder ||
             createOrder.isPending ||
             createPix.isPending ||
             quote.isFetching ||

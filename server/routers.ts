@@ -1750,6 +1750,25 @@ export const appRouter = router({
             input?.offset ?? 0,
           );
         }),
+      // When the answer to "Confirmar pedido" is lost, the checkout asks with
+      // its saved key whether the order was created before sending it again
+      // (QA R3-47). Only the customer's own orders.
+      byCheckoutKey: protectedProcedure
+        .input(z.object({ idempotencyKey: z.string().trim().min(8).max(160) }))
+        .query(async ({ ctx, input }) => {
+          const order = await db.getOrderByIdempotencyKey(
+            ctx.user.id,
+            normalizeIdempotencyKey(input.idempotencyKey),
+          );
+          if (!order) return null;
+          const payment = await db.getPaymentForOrder(order.id, ctx.user.id);
+          return {
+            orderId: order.id,
+            paymentId: payment?.id ?? null,
+            status: order.status,
+            total: String(order.total),
+          };
+        }),
       get: protectedProcedure
         .input(z.object({ orderId: z.number().int().positive() }))
         .query(async ({ ctx, input }) => {
