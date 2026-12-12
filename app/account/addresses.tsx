@@ -68,7 +68,12 @@ export default function AddressesPage() {
   const [touched, setTouched] = useState<Partial<Record<keyof AddressFieldErrors, boolean>>>({});
   const [triedSave, setTriedSave] = useState(false);
 
-  const hasFormChanges = useMemo(() => Object.values(form).some((value) => value.trim().length > 0), [form]);
+  // Compared with the empty form, which starts with "Casa": counting that as a
+  // change hid "Endereço salvo" right after every save (QA R3-26).
+  const hasFormChanges = useMemo(
+    () => (Object.keys(form) as (keyof AddressForm)[]).some((field) => form[field].trim() !== EMPTY_FORM[field]),
+    [form],
+  );
   const isSaving = create.isPending || update.isPending;
   const error = create.error ?? update.error ?? remove.error ?? setDefault.error;
 
@@ -109,6 +114,7 @@ export default function AddressesPage() {
       .catch(() => undefined);
   };
   const startEdit = (address: NonNullable<typeof addresses.data>[number]) => {
+    setSavedNotice(null);
     setEditingId(address.id);
     setForm({
       label: address.label,
