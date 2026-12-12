@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { accessibleStateProps, rowAccessibilityLabel } from "../lib/accessible-state";
 
@@ -67,5 +68,22 @@ describe("rowAccessibilityLabel (R2-76)", () => {
     expect(rowAccessibilityLabel("Precisa de ajuda?", "Fale com a gente")).toBe("Precisa de ajuda? Fale com a gente");
     expect(rowAccessibilityLabel("Sair", undefined)).toBe("Sair");
     expect(rowAccessibilityLabel("Sair", "  ")).toBe("Sair");
+  });
+});
+
+describe("chosen vehicle and report reason are radios (R3-02)", () => {
+  const source = (path: string) => readFileSync(`${process.cwd()}/${path}`, "utf8");
+
+  it("the courier's vehicle buttons form a radio group", () => {
+    const forms = source("components/courier-profile-forms.tsx");
+    expect(forms).toContain('accessibilityRole="radiogroup"');
+    expect(forms).toContain('accessibilityRole="radio"');
+    expect(source("components/pediu-page.tsx")).toContain("selected: !!selected, checked: !!selected");
+  });
+
+  it("the report sheet's reasons say selected and checked", () => {
+    const sheet = source("components/review-report-sheet.tsx");
+    expect(sheet).toContain('accessibilityRole="radio"');
+    expect(sheet).toContain("accessibilityState={{ selected, checked: selected }}");
   });
 });

@@ -313,18 +313,22 @@ export function OutlineButton({
   disabled,
   style,
   selected,
+  accessibilityRole = "button",
 }: {
   title: string;
   onPress?: () => void;
   disabled?: boolean;
   style?: object;
   selected?: boolean;
+  /** "radio" when the button is one choice of a group (inside a radiogroup), so the chosen one is read as checked. */
+  accessibilityRole?: "button" | "radio";
 }) {
   const { theme } = useAppPreferences();
+  const radio = accessibilityRole === "radio";
   return (
     <PediuPressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled, selected: !!selected }}
+      accessibilityRole={accessibilityRole}
+      accessibilityState={radio ? { disabled: !!disabled, selected: !!selected, checked: !!selected } : { disabled: !!disabled, selected: !!selected }}
       disabled={disabled}
       onPress={onPress}
       style={[

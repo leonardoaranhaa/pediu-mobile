@@ -100,7 +100,7 @@ export function ReviewReportSheet({
                 : "Ela sai da sua tela na hora e a equipe do Pediu analisa."}
             </Text>
             <Text style={styles.label}>MOTIVO</Text>
-            <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Motivo da denúncia" style={{ gap: 8 }}>
               {REVIEW_REPORT_REASONS.map((item) => {
                 const selected = reason === item.key;
                 return (
@@ -108,7 +108,8 @@ export function ReviewReportSheet({
                     key={item.key}
                     accessibilityRole="radio"
                     accessibilityLabel={item.label}
-                    accessibilityState={{ checked: selected }}
+                    // Both, like the theme picker: VoiceOver reads "selected", TalkBack and the web "checked" (R3-02).
+                    accessibilityState={{ selected, checked: selected }}
                     onPress={() => setReason(item.key)}
                     style={[styles.option, selected && styles.optionOn]}
                   >

@@ -75,11 +75,17 @@ export function VehicleChoice({
   return (
     <>
       <Text style={s.label}>COMO VOCÊ ENTREGA</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      {/* A radio group, so the screen reader says which vehicle is chosen (R3-02). */}
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Como você entrega"
+        style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+      >
         {(Object.keys(vehicleLabels) as VehicleType[]).map((type) => (
           <OutlineButton
             key={type}
             title={vehicleLabels[type]}
+            accessibilityRole="radio"
             selected={value === type}
             disabled={disabled}
             onPress={() => onChange(type)}
