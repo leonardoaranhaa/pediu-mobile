@@ -39,7 +39,7 @@ export function CartPeek({ itemCount, subtitle, totalLabel, onPress }: Props) {
             <View style={styles.copy}>
               <Text style={styles.title}>Ver sacola</Text>
               {subtitle ? (
-                <Text style={styles.sub} numberOfLines={1}>
+                <Text style={styles.sub} numberOfLines={2}>
                   {subtitle}
                 </Text>
               ) : null}
@@ -87,11 +87,13 @@ const styles = themedStyleSheet(() => ({
   countText: { color: THEMED_TOKENS.primaryFg, fontSize: 14, fontWeight: "800" },
   copy: { flex: 1 },
   title: { color: THEMED_TOKENS.primaryFg, fontSize: 14, fontWeight: "800" },
+  // Full-strength text and two lines: the faded 11px store name read at 2.7:1 and cut
+  // to "Loja Simu…" with large text (QA R3-67).
   sub: {
-    color: "rgba(255,247,245,0.8)",
-    fontSize: 11,
+    color: THEMED_TOKENS.primaryFg,
+    fontSize: 12,
+    fontWeight: "600",
     marginTop: 2,
-    maxWidth: 160,
   },
   right: { flexDirection: "row", alignItems: "center", gap: 6 },
   total: { color: THEMED_TOKENS.primaryFg, fontSize: 14, fontWeight: "800" },
