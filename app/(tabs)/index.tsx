@@ -36,6 +36,7 @@ import { OpeningHoursEditor } from "@/components/opening-hours-editor";
 import { PinMap } from "@/components/pin-map";
 import { ProductExtrasFields, type ProductExtras } from "@/components/product-extras-fields";
 import { askToJoin } from "@/components/auth-prompt";
+import { rememberProductDraft } from "@/lib/product-draft";
 import { AssistantChat } from "@/components/assistant-chat";
 import { ProfileHome } from "@/components/profile-home";
 import { StoreSignupForm } from "@/components/store-signup-form";
@@ -928,7 +929,12 @@ export default function HomeScreen() {
     askToJoin({ action, role, returnTo: "/(tabs)" });
   };
 
-  const addToCart = (product: Product, options: CartOption[] = [], unitPrice?: string) => {
+  const addToCart = (
+    product: Product,
+    options: CartOption[] = [],
+    unitPrice?: string,
+    selection?: OptionSelection,
+  ) => {
     if (!product.available) {
       void notifyWithHaptic("Este produto está esgotado", false);
       return;
@@ -938,6 +944,14 @@ export default function HomeScreen() {
       return;
     }
     if (!isAuthenticated) {
+      if (selection && selectedProduct) {
+        // From the product sheet: the sign-in sheet opened behind it (QA R3-48). Close the
+        // product first, keep the choices and come back to the product page after sign-in.
+        rememberProductDraft(product.id, { selected: selection, quantity: 1 });
+        setSelectedProduct(null);
+        setTimeout(() => askToJoin({ action: "cart", returnTo: `/product/${product.id}` }), 350);
+        return;
+      }
       requestLogin("cart");
       return;
     }
@@ -1572,7 +1586,9 @@ export default function HomeScreen() {
             <ProductModal
               product={selectedProduct}
               onClose={() => setSelectedProduct(null)}
-              onAdd={(options, unitPrice) => addToCart(selectedProduct, options, unitPrice)}
+              onAdd={(options, unitPrice, selection) =>
+                addToCart(selectedProduct, options, unitPrice, selection)
+              }
             />
           ) : null}
         </Modal>
@@ -2117,7 +2133,7 @@ function ProductModal({
 }: {
   product: Product;
   onClose: () => void;
-  onAdd: (options: CartOption[], unitPrice: string) => void;
+  onAdd: (options: CartOption[], unitPrice: string, selection: OptionSelection) => void;
 }) {
   const insets = useSafeAreaInsets();
   const { theme } = useAppPreferences();
@@ -2147,7 +2163,7 @@ function ProductModal({
       name: choice.name,
       priceDelta: String(choice.priceDelta),
     }));
-    onAdd(options, unitPrice);
+    onAdd(options, unitPrice, selected);
   };
   return (
     <View style={[styles.modalBackdrop, dialog && styles.modalBackdropDialog]}>
