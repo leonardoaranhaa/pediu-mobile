@@ -12,7 +12,7 @@ import {
 } from "../drizzle/schema";
 import { revokeAuthSessionsForUser } from "./auth-sessions";
 import { getDb } from "./db";
-import { PASSWORD_ERROR, verifyPassword } from "./password-auth";
+import { verifyPassword } from "./password-auth";
 
 const OPEN_ORDER_STATUSES = ["Pendente", "Aceito", "Preparando", "Pronto", "A caminho"] as const;
 const OPEN_ASSIGNMENT_STATUSES = ["assigned", "arrived", "in_transit"] as const;
@@ -20,7 +20,14 @@ const OPEN_ASSIGNMENT_STATUSES = ["assigned", "arrived", "in_transit"] as const;
 export const ACCOUNT_BUSY_MESSAGE =
   "Você ainda tem um pedido em andamento. Conclua essa etapa antes de excluir a conta.";
 
-export async function closeAccount(input: { userId: number; password: string }) {
+/** Deleting is not changing the password: no "senha atual" here (QA R3-30). */
+export const CLOSE_PASSWORD_ERROR = "Senha incorreta. Confira e digite de novo.";
+
+/**
+ * `checkOnly` runs every check (password, orders in progress) without closing,
+ * so the app asks "Excluir sua conta?" only once it would go through (QA R3-30).
+ */
+export async function closeAccount(input: { userId: number; password: string; checkOnly?: boolean }) {
   const db = await getDb();
   if (!db) throw new Error("Não foi possível excluir a conta agora. Tente de novo.");
   const rows = await db.select().from(users).where(eq(users.id, input.userId)).limit(1);
@@ -29,7 +36,7 @@ export async function closeAccount(input: { userId: number; password: string }) 
   const matches = passwordHash
     ? await verifyPassword(input.password, passwordHash)
     : false;
-  if (!user?.passwordHash || !matches) throw new Error(PASSWORD_ERROR);
+  if (!user?.passwordHash || !matches) throw new Error(CLOSE_PASSWORD_ERROR);
   if (user.loginMethod === "closed") return { closed: true as const };
 
   const customerOrders = await db
@@ -69,6 +76,7 @@ export async function closeAccount(input: { userId: number; password: string }) 
   if (customerOrders.length || storeOrders.length || assignments.length) {
     throw new Error(ACCOUNT_BUSY_MESSAGE);
   }
+  if (input.checkOnly) return { closed: false as const };
 
   await db.transaction(async (tx) => {
     await tx

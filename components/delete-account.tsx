@@ -45,11 +45,22 @@ export function DeleteAccount() {
       showMessage({ title: "Conta excluída", message: DELETED_MESSAGE });
     },
   });
+  // Checks the password (and open orders) before the last question, so a wrong
+  // password is said before "Excluir sua conta?", not after it (QA R3-30).
+  const checkClose = trpc.pediu.account.profile.close.useMutation();
   const passwordProblem = password ? undefined : "Digite sua senha para confirmar.";
+  const busy = closeAccount.isPending || checkClose.isPending;
+  const failure = closeAccount.error ?? checkClose.error;
 
-  const ask = () => {
+  const ask = async () => {
     setTried(true);
-    if (passwordProblem || copy.blocked) return;
+    if (passwordProblem || copy.blocked || busy) return;
+    closeAccount.reset();
+    try {
+      await checkClose.mutateAsync({ password, checkOnly: true });
+    } catch {
+      return;
+    }
     void confirmAction({
       title: hasStore ? "Excluir sua conta e a loja?" : "Excluir sua conta?",
       message: copy.confirm,
@@ -66,6 +77,7 @@ export function DeleteAccount() {
     setPassword("");
     setTried(false);
     closeAccount.reset();
+    checkClose.reset();
   };
 
   if (!open) {
@@ -92,38 +104,42 @@ export function DeleteAccount() {
       <Field
         label="Senha"
         value={password}
-        onChangeText={setPassword}
+        onChangeText={(value) => {
+          setPassword(value);
+          checkClose.reset();
+          closeAccount.reset();
+        }}
         error={tried ? passwordProblem : undefined}
         secureTextEntry
         autoCapitalize="none"
       />
-      {closeAccount.error ? (
+      {failure ? (
         <Text accessibilityLiveRegion="polite" style={{ color: theme.danger, fontWeight: "700" }}>
-          {userFacingError(closeAccount.error)}
+          {userFacingError(failure)}
         </Text>
       ) : null}
       {/* Danger fill with the card color as text: white on red in light, dark on salmon in dark. */}
       <PediuPressable
         accessibilityRole="button"
-        accessibilityLabel={closeAccount.isPending ? "Excluindo..." : "Excluir minha conta"}
+        accessibilityLabel={closeAccount.isPending ? "Excluindo..." : checkClose.isPending ? "Conferindo a senha..." : "Excluir minha conta"}
         accessibilityHint={copy.blocked ?? undefined}
-        accessibilityState={{ disabled: closeAccount.isPending || Boolean(copy.blocked) }}
-        disabled={closeAccount.isPending || Boolean(copy.blocked)}
-        onPress={ask}
+        accessibilityState={{ disabled: busy || Boolean(copy.blocked) }}
+        disabled={busy || Boolean(copy.blocked)}
+        onPress={() => void ask()}
         style={[
           s.primary,
           { backgroundColor: theme.danger, shadowColor: theme.danger },
-          closeAccount.isPending || copy.blocked ? { opacity: 0.5, shadowOpacity: 0, elevation: 0 } : null,
+          busy || copy.blocked ? { opacity: 0.5, shadowOpacity: 0, elevation: 0 } : null,
         ]}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <MaterialIcons name="delete-outline" size={18} color={theme.card} />
           <Text style={[s.primaryText, { color: theme.card }]}>
-            {closeAccount.isPending ? "Excluindo..." : "Excluir minha conta"}
+            {closeAccount.isPending ? "Excluindo..." : checkClose.isPending ? "Conferindo a senha..." : "Excluir minha conta"}
           </Text>
         </View>
       </PediuPressable>
-      <OutlineButton title="Cancelar" onPress={cancel} disabled={closeAccount.isPending} />
+      <OutlineButton title="Cancelar" onPress={cancel} disabled={busy} />
     </Card>
   );
 }
