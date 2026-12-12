@@ -141,7 +141,10 @@ export default function ProductDetailPage() {
       return;
     }
     announceCartAdded(cartAddedMessage(quantity, product.name));
-    router.back();
+    // Opened from a link there is nothing to go back to: show the store instead of
+    // landing on the home with "?id=" left in the address (QA R3-79).
+    if (router.canGoBack()) router.back();
+    else router.replace({ pathname: "/store/[id]", params: { id: String(product.storeId) } });
   };
 
   return (

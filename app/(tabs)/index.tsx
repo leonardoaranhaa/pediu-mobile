@@ -2262,7 +2262,8 @@ function ProductModal({
             />
           ))}
           {choiceNotice ? <Text style={{ color: COLORS.coral, fontWeight: "800" }}>{choiceNotice}</Text> : null}
-          <View style={styles.totalRow}>
+          {/* Room between the price and the button: they almost touched in the wide window (QA R3-79). */}
+          <View style={[styles.totalRow, { marginBottom: 12 }]}>
             <Text style={styles.totalLabel}>Preço</Text>
             <Text style={styles.totalValue}>
               {detail.data ? `R$ ${unitPrice.replace(".", ",")}` : product.price}
