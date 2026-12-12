@@ -413,7 +413,8 @@ export function DiscoverFeed({
   const dishWidth = dishes.length > 1 ? Math.round(rowWidth * 0.82) : rowWidth;
   // Large text or a narrow screen: the photo goes above the text, so the dish
   // and store names get the card's whole width instead of "X-Bur…" (R2-28).
-  const stackDish = fontScale > 1.15 || dishWidth - 24 - 84 - 12 < 150;
+  const largeText = fontScale > 1.15;
+  const stackDish = largeText || dishWidth - 24 - 84 - 12 < 150;
   const addressRef = useCoachTarget("home.address");
   const searchRef = useCoachTarget("home.search");
   const categoriesRef = useCoachTarget("home.categories");
@@ -485,7 +486,8 @@ export function DiscoverFeed({
             </View>
             <View style={{ flexShrink: 1, minWidth: 0 }}>
               <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "700", color: PEDIU_TOKENS.muted, fontSize: 12 }}>Entregar em</Text>
-              <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", color: PEDIU_TOKENS.text, fontSize: 15 }}>
+              {/* Large text: two lines, so the house number still shows (QA R3-46). */}
+              <Text numberOfLines={largeText ? 2 : 1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", color: PEDIU_TOKENS.text, fontSize: 15 }}>
                 {locationTitle || "Informe seu endereço"}
               </Text>
             </View>
@@ -518,7 +520,7 @@ export function DiscoverFeed({
               {greeting}
             </Text>
             {subtitle ? (
-              <Text numberOfLines={2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 15, lineHeight: 21, color: PEDIU_TOKENS.muted }}>
+              <Text numberOfLines={largeText ? undefined : 2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 15, lineHeight: 21, color: PEDIU_TOKENS.muted }}>
                 {subtitle}
               </Text>
             ) : null}
