@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import { StoreReviewBanner } from "@/components/store-review-banner";
 import { CourierProgressLine } from "@/components/courier-progress-line";
 import { useAuth } from "@/hooks/use-auth";
+import { useStoreOrderStatus } from "@/hooks/use-store-order-status";
 import { trpc } from "@/lib/trpc";
 import { useAppPreferences } from "@/lib/app-preferences";
 import {
@@ -73,9 +74,9 @@ export default function SellerOrdersPage() {
     staleTime: 30_000,
   });
   const isMarket = store.data?.kind === "market";
-  const updateStatus = trpc.pediu.orders.status.useMutation({
-    onSuccess: () => void q.refetch(),
-  });
+  // Offline it says so and nothing runs later by itself (QA R3-10).
+  // Errors show on the order cards below, so no extra pop-up here.
+  const updateStatus = useStoreOrderStatus({ onChanged: () => void q.refetch(), onError: () => {} });
   const [refusing, setRefusing] = useState<{ id: number; customerName?: string | null } | null>(null);
   const availability = trpc.pediu.products.availability.useMutation({
     onSuccess: () => void q.refetch(),
@@ -397,7 +398,7 @@ export default function SellerOrdersPage() {
                               fontFamily: "Nunito",
                             }}
                           >
-                            {updateStatus.error.message}
+                            {userFacingError(updateStatus.error)}
                           </Text>
                         ) : null}
                       </OpsCard>

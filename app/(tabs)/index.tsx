@@ -12,6 +12,7 @@ import {
 import * as FileSystem from "expo-file-system/legacy";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@/hooks/use-auth";
+import { useStoreOrderStatus } from "@/hooks/use-store-order-status";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
@@ -372,12 +373,13 @@ export default function HomeScreen() {
     setSellerTab(nextTab);
     setMascotMoment(nextTab === "settings" ? "avoid" : "curious");
   };
-  const updateOrderStatusMutation = trpc.pediu.orders.status.useMutation({
-    onSuccess: () => {
+  // The store's order actions: offline they say so and are not queued (QA R3-10).
+  const updateOrderStatusMutation = useStoreOrderStatus({
+    onChanged: () => {
       void storeOrdersQuery.refetch();
       void customerOrdersQuery.refetch();
     },
-    onError: (error) => notify(friendlyUserMessage(error.message), "info"),
+    onError: (message) => notify(message, "info"),
   });
   // The customer's cancel: offline it fails at once instead of waiting and
   // cancelling later by itself (QA R2-84).

@@ -10,6 +10,7 @@ import {
   CANCEL_ORDER_CONFIRMATION,
   customerOrderStatusLabel,
   orderDiscountLine,
+  STORE_ORDER_OFFLINE,
 } from "../lib/order-copy";
 
 describe("customer order copy (QA round 2)", () => {
@@ -99,5 +100,12 @@ describe("saved checkout choices (R2-19, R2-34)", () => {
 
   it("is kept per account", () => {
     expect(checkoutDraftKey(20)).not.toBe(checkoutDraftKey(21));
+  });
+});
+
+describe("store order actions offline (QA R3-10)", () => {
+  it("says the order did not change instead of queueing the action", () => {
+    expect(STORE_ORDER_OFFLINE).toContain("Sem conexão");
+    expect(STORE_ORDER_OFFLINE).toContain("O pedido não mudou");
   });
 });

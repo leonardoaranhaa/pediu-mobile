@@ -9,6 +9,7 @@ import { StoreTour } from "@/components/store-tour";
 import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
 import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
 import { useAuth } from "@/hooks/use-auth";
+import { useStoreOrderStatus } from "@/hooks/use-store-order-status";
 import { trpc } from "@/lib/trpc";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { courierIsAssigned, orderDiscountLine, storeCourierLine } from "@/lib/order-copy";
@@ -289,9 +290,8 @@ export default function SellerHomePage() {
   const updateStore = trpc.pediu.stores.update.useMutation({
     onSuccess: () => void store.refetch(),
   });
-  const updateOrderStatus = trpc.pediu.orders.status.useMutation({
-    onSuccess: () => void orders.refetch(),
-  });
+  // Offline it says so and nothing runs later by itself (QA R3-10).
+  const updateOrderStatus = useStoreOrderStatus({ onChanged: () => void orders.refetch() });
   const [refusing, setRefusing] = useState<{ id: number; customerName?: string | null } | null>(null);
   const orderRows = useMemo(() => orders.data ?? [], [orders.data]);
   const pending = useMemo(
