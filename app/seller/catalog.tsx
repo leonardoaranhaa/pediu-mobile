@@ -54,6 +54,7 @@ export default function SellerCatalogPage() {
   const [formError, setFormError] = useState("");
   const [savedNotice, setSavedNotice] = useState("");
   const loadedId = useRef<number | null>(null);
+  const utils = trpc.useUtils();
   // Opened from the Cardápio tab with ?edit=<id>: start in that product's editor.
   const params = useLocalSearchParams<{ edit?: string }>();
   const openedFromParam = useRef<string | null>(null);
@@ -126,7 +127,19 @@ export default function SellerCatalogPage() {
     setFormOpen(true);
   }, [params.edit, products.data]);
 
+  // Opened from the Cardápio tab to edit one product: saving or cancelling goes
+  // back to that tab, not to this separate Vitrine screen (QA R3-12).
+  const returnToCardapio = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace({ pathname: "/(tabs)", params: { sellerTab: "catalog" } } as never);
+  };
+  const openedFromTab = () => Boolean(params.edit) && openedFromParam.current === params.edit;
   const closeComposer = () => {
+    if (openedFromTab()) {
+      setFormOpen(false);
+      returnToCardapio();
+      return;
+    }
     setFormOpen(false);
     setEditingId(null);
     setEditingLabel("");
@@ -175,12 +188,13 @@ export default function SellerCatalogPage() {
     setFormOpen(false);
     setSavedNotice("Produto salvo.");
     void products.refetch();
+    void utils.pediu.products.mine.invalidate();
+    if (openedFromTab()) returnToCardapio();
   };
   const create = trpc.pediu.products.create.useMutation({
     onSuccess: resetForm,
     onError: (error) => setFormError(error.message),
   });
-  const utils = trpc.useUtils();
   const update = trpc.pediu.products.update.useMutation({
     onSuccess: () => {
       // The editor reads this cache; without this a second edit would start from the old values
