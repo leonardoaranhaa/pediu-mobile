@@ -239,10 +239,17 @@ export default function SellerAdsPage() {
         {products.isLoading ? (
           <Text style={s.muted}>Carregando catálogo...</Text>
         ) : products.data?.some((product) => product.available) ? (
-          <View style={{ gap: 8 }}>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Produto do anúncio" style={{ gap: 8 }}>
             {products.data.filter((product) => product.available).map((product) => (
               <Pressable
                 key={product.id}
+                accessibilityRole="radio"
+                accessibilityLabel={`${product.name}, ${product.category}, R$ ${Number(product.price).toFixed(2).replace(".", ",")}`}
+                accessibilityState={{
+                  checked: productId === String(product.id),
+                  selected: productId === String(product.id),
+                }}
+                aria-checked={productId === String(product.id)}
                 onPress={() => setProductId(String(product.id))}
                 style={{
                   borderWidth: 1,
@@ -257,6 +264,7 @@ export default function SellerAdsPage() {
                       : theme.card,
                   borderRadius: 15,
                   padding: 12,
+                  minHeight: 48,
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 10,
@@ -339,10 +347,14 @@ export default function SellerAdsPage() {
           maxLength={120}
         />
         <Text style={s.label}>CLIMA DO ANÚNCIO</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Clima do anúncio" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {tones.map((item) => (
             <Pressable
               key={item.id}
+              accessibilityRole="radio"
+              accessibilityLabel={item.label}
+              accessibilityState={{ checked: tone === item.id, selected: tone === item.id }}
+              aria-checked={tone === item.id}
               onPress={() => setTone(item.id)}
               style={{
                 flexDirection: "row",
