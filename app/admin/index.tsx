@@ -1,10 +1,9 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
-import { AdminGate } from "@/components/admin/admin-ui";
-import { EmptyState } from "@/components/pediu/empty-state";
-import { Card, Page, PEDIU, Row, s } from "@/components/pediu-page";
+import { AdminGate, AdminListState } from "@/components/admin/admin-ui";
+import { Card, Page, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
@@ -42,16 +41,7 @@ export default function AdminDashboard() {
         </Text>
       </View>
 
-      {overview.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-      {overview.error ? (
-        <EmptyState
-          icon="cloud-off"
-          title="Não foi possível carregar os números"
-          body="Confira a conexão e tente de novo."
-          actionLabel="Recarregar"
-          onAction={() => void overview.refetch()}
-        />
-      ) : null}
+      <AdminListState query={overview} what="os números" empty={null} />
 
       {data ? (
         <View style={styles.metrics}>

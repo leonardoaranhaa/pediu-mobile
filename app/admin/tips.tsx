@@ -1,12 +1,8 @@
 import { useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Text,
-  View,
-} from "react-native";
-import { AdminChip, AdminGate } from "@/components/admin/admin-ui";
+import { Text, View } from "react-native";
+import { AdminChip, AdminGate, AdminListState } from "@/components/admin/admin-ui";
 import { EmptyState } from "@/components/pediu/empty-state";
-import { Card, Page, PEDIU, Row, s } from "@/components/pediu-page";
+import { Card, Page, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
@@ -157,23 +153,17 @@ export default function AdminTipsPage() {
         ) : null}
       </Card>
 
-      {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-      {query.error ? (
-        <EmptyState
-          icon="cloud-off"
-          title="Não foi possível carregar gorjetas"
-          body="Confira a conexão e tente de novo."
-          actionLabel="Recarregar"
-          onAction={() => void query.refetch()}
-        />
-      ) : null}
-      {!query.isLoading && !query.error && !rows.length ? (
-        <EmptyState
-          icon="savings"
-          title="Nenhuma gorjeta neste filtro"
-          body="Quando um pedido com gorjeta for entregue, o repasse aparece aqui."
-        />
-      ) : null}
+      <AdminListState
+        query={query}
+        what="as gorjetas"
+        empty={
+          <EmptyState
+            icon="savings"
+            title="Nenhuma gorjeta neste filtro"
+            body="Quando um pedido com gorjeta for entregue, o repasse aparece aqui."
+          />
+        }
+      />
 
       {rows.map((tip) => (
         <Row

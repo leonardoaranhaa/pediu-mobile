@@ -1,9 +1,11 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Field, Page, PEDIU, s } from "@/components/pediu-page";
+import { useIsOnline } from "@/hooks/use-is-online";
+import { adminListView, type AdminListQuery } from "@/lib/admin-list-state";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
 import { REVIEW_REASON_MAX, reviewReasonError } from "@/shared/admin-review";
@@ -40,6 +42,56 @@ export function AdminGate({
       </Page>
     );
   return <>{children}</>;
+}
+
+/**
+ * Loading, "no connection", "could not load" and empty for an admin list, so a
+ * list that did not load never reads as "nothing to review" (QA R3-17).
+ * `what` completes "Não deu para carregar …". Renders nothing once rows are in,
+ * apart from a short note when they may be out of date.
+ */
+export function AdminListState({
+  query,
+  what,
+  empty,
+}: {
+  query: AdminListQuery;
+  what: string;
+  empty: ReactNode;
+}) {
+  const view = adminListView(query, useIsOnline());
+  const retry = () => void query.refetch();
+  if (view === "rows" || view === "none") return null;
+  if (view === "rows-offline" || view === "rows-error")
+    return (
+      <Text accessibilityRole="alert" style={styles.staleNote}>
+        {view === "rows-offline"
+          ? "Sem conexão: esta lista pode estar desatualizada. Ela atualiza sozinha quando a internet voltar."
+          : "Não deu para atualizar esta lista agora. O que aparece pode estar desatualizado."}
+      </Text>
+    );
+  if (view === "loading") return <ActivityIndicator color={PEDIU.coral} />;
+  if (view === "offline")
+    return (
+      <EmptyState
+        icon="wifi-off"
+        title="Sem conexão"
+        body={`Não deu para carregar ${what}. Confira a internet: a lista também volta sozinha quando a conexão voltar.`}
+        actionLabel="Tentar de novo"
+        onAction={retry}
+      />
+    );
+  if (view === "error")
+    return (
+      <EmptyState
+        icon="cloud-off"
+        title={`Não foi possível carregar ${what}`}
+        body="O servidor não respondeu. Isso não quer dizer que a lista está vazia. Tente de novo em instantes."
+        actionLabel="Tentar de novo"
+        onAction={retry}
+      />
+    );
+  return <>{empty}</>;
 }
 
 export type ChipTone = "neutral" | "selected" | "positive" | "accent" | "danger";
@@ -170,5 +222,6 @@ const styles = themedStyleSheet(() => ({
     borderColor: THEMED_TOKENS.error,
     backgroundColor: THEMED_TOKENS.canvas,
   },
+  staleNote: { color: THEMED_TOKENS.error, fontSize: 13, fontWeight: "700" },
   panelActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" },
 }));

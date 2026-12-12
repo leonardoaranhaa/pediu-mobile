@@ -1,7 +1,7 @@
-import { ActivityIndicator, Text, View } from "react-native";
-import { AdminGate } from "@/components/admin/admin-ui";
+import { Text, View } from "react-native";
+import { AdminGate, AdminListState } from "@/components/admin/admin-ui";
 import { EmptyState } from "@/components/pediu/empty-state";
-import { Card, Page, PEDIU, Row, s } from "@/components/pediu-page";
+import { Card, Page, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import { formatBrl, paymentMethodLabel } from "@/shared/admin-audit";
@@ -37,11 +37,11 @@ export default function AdminPaymentsPage() {
             </Text>
           ) : null}
         </Card>
-        {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-        {query.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>Não foi possível carregar os pagamentos.</Text> : null}
-        {!query.isLoading && !query.error && !rows.length ? (
-          <EmptyState icon="payments" title="Nenhuma cobrança" body="Pedidos com pagamento geram registros aqui." />
-        ) : null}
+        <AdminListState
+          query={query}
+          what="os pagamentos"
+          empty={<EmptyState icon="payments" title="Nenhuma cobrança" body="Pedidos com pagamento geram registros aqui." />}
+        />
         {rows.map((payment) => (
           <Row
             key={payment.id}

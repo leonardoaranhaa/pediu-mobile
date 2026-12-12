@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
-import { AdminGate } from "@/components/admin/admin-ui";
+import { Text, View } from "react-native";
+import { AdminGate, AdminListState } from "@/components/admin/admin-ui";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Field, Page, PEDIU, PrimaryButton, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
@@ -59,15 +59,17 @@ export default function AdminUsersPage() {
             onPress={() => reset.mutate({ email: email.trim() })}
           />
         </Card>
-        {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-        {query.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>Não foi possível carregar as contas.</Text> : null}
-        {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
-          term ? (
-            <EmptyState icon="search-off" title="Nenhuma conta encontrada" body={`Nada com "${term}". Confira o nome ou o e-mail.`} />
-          ) : (
-            <EmptyState icon="people-outline" title="Nenhum usuário ainda" body="Quando houver cadastros, eles aparecem aqui." />
-          )
-        ) : null}
+        <AdminListState
+          query={query}
+          what="as contas"
+          empty={
+            term ? (
+              <EmptyState icon="search-off" title="Nenhuma conta encontrada" body={`Nada com "${term}". Confira o nome ou o e-mail.`} />
+            ) : (
+              <EmptyState icon="people-outline" title="Nenhum usuário ainda" body="Quando houver cadastros, eles aparecem aqui." />
+            )
+          }
+        />
         {query.data?.map((entry) => (
           <Row
             key={entry.id}

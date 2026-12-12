@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
-import { AdminChip, AdminGate } from "@/components/admin/admin-ui";
+import { AdminChip, AdminGate, AdminListState } from "@/components/admin/admin-ui";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Page, PEDIU, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
@@ -101,11 +101,11 @@ export default function AdminOrdersPage() {
             <AdminChip label="Só Flash" tone={flashOnly ? "accent" : "neutral"} onPress={() => setFlashOnly((value) => !value)} />
           </View>
         </Card>
-        {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-        {query.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>Não foi possível carregar os pedidos.</Text> : null}
-        {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
-          <EmptyState icon="receipt-long" title="Nenhum pedido neste filtro" body="Ajuste o filtro ou aguarde novos pedidos." />
-        ) : null}
+        <AdminListState
+          query={query}
+          what="os pedidos"
+          empty={<EmptyState icon="receipt-long" title="Nenhum pedido neste filtro" body="Ajuste o filtro ou aguarde novos pedidos." />}
+        />
         {query.data?.map((order) => {
           const open = openId === order.id;
           return (

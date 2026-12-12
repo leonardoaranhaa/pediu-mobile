@@ -1,7 +1,7 @@
-import { ActivityIndicator, Text, View } from "react-native";
-import { AdminGate } from "@/components/admin/admin-ui";
+import { Text, View } from "react-native";
+import { AdminGate, AdminListState } from "@/components/admin/admin-ui";
 import { EmptyState } from "@/components/pediu/empty-state";
-import { Card, Page, PEDIU, Row, s } from "@/components/pediu-page";
+import { Card, Page, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import { formatBrl } from "@/shared/admin-audit";
@@ -20,11 +20,11 @@ export default function AdminCreditPage() {
             Cada loja libera fiado para os próprios clientes. Aqui aparecem só essas contas; os pontos do Clube Pediu ficam separados.
           </Text>
         </Card>
-        {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-        {query.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>Não foi possível carregar as contas de fiado.</Text> : null}
-        {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
-          <EmptyState icon="account-balance-wallet" title="Nenhuma conta de fiado" body="Os lojistas liberam fiado para clientes no painel da loja." />
-        ) : null}
+        <AdminListState
+          query={query}
+          what="as contas de fiado"
+          empty={<EmptyState icon="account-balance-wallet" title="Nenhuma conta de fiado" body="Os lojistas liberam fiado para clientes no painel da loja." />}
+        />
         {query.data?.map((customer) => (
           <Row
             key={customer.id}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
-import { AdminChip, AdminGate } from "@/components/admin/admin-ui";
+import { AdminChip, AdminGate, AdminListState } from "@/components/admin/admin-ui";
 import { Card, Field, Page, PrimaryButton, PEDIU, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
@@ -37,8 +37,7 @@ export default function AdminSupportPage() {
   return <Page title="Suporte" eyebrow="PAINEL DO PEDIU">
     <Card>
       <Text style={s.sectionTitle}>Chamados</Text>
-      {tickets.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-      {!tickets.isLoading && !tickets.data?.length ? <Text style={s.muted}>Nenhum chamado aberto.</Text> : null}
+      <AdminListState query={tickets} what="os chamados" empty={<Text style={s.muted}>Nenhum chamado ainda.</Text>} />
       {tickets.data?.map((ticket) => <Pressable key={ticket.id} onPress={() => setSelectedTicketId(ticket.id)}><Row icon="support-agent" title={`#${ticket.id} · ${ticket.subject}`} subtitle={`${labels[ticket.status] ?? ticket.status} · ${ticket.userName ?? `conta #${ticket.userId}`}`} right={<Text style={{ color: ticket.id === selectedTicketId ? PEDIU.coral : PEDIU.muted, fontWeight: "900" }}>{ticket.id === selectedTicketId ? "●" : "○"}</Text>} /></Pressable>)}
     </Card>
     {selected ? <Card>

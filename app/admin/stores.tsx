@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { EmptyState } from "@/components/pediu/empty-state";
-import { AdminChip, AdminGate, ReasonPanel } from "@/components/admin/admin-ui";
+import { AdminChip, AdminGate, AdminListState, ReasonPanel } from "@/components/admin/admin-ui";
 import { Card, Page, PEDIU, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
@@ -14,7 +14,7 @@ const kindLabel: Record<string, string> = {
 
 type Approval = "pending" | "approved" | "rejected";
 
-const FILTERS: Array<{ label: string; value: Approval | undefined }> = [
+const FILTERS: { label: string; value: Approval | undefined }[] = [
   { label: "Todas", value: undefined },
   { label: "Em análise", value: "pending" },
   { label: "Aprovadas", value: "approved" },
@@ -69,15 +69,15 @@ export default function AdminStoresPage() {
             ))}
           </View>
         </Card>
-        {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-        {query.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>Não foi possível carregar as lojas.</Text> : null}
-        {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
-          approval ? (
+        <AdminListState
+          query={query}
+          what="as lojas"
+          empty={approval ? (
             <EmptyState icon="storefront" title="Nenhuma loja neste filtro" body={approval === "pending" ? "Nenhum cadastro esperando análise agora." : "Escolha outro filtro para ver as demais lojas."} />
           ) : (
             <EmptyState icon="storefront" title="Nenhuma loja cadastrada" body="Quando lojistas concluírem o cadastro, as lojas aparecem aqui." />
-          )
-        ) : null}
+          )}
+        />
         {query.data?.map((store) => {
           const open = Boolean(store.isOpen);
           // Clients only see approved stores, so "Aberta" is not green before that.

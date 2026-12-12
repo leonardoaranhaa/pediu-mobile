@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { AdminListState } from "@/components/admin/admin-ui";
 import { Pressable } from "@/components/pressable";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Page, PEDIU, s, themedStyleSheet } from "@/components/pediu-page";
@@ -95,16 +96,18 @@ export default function AdminReportsPage() {
           })}
         </View>
       </Card>
-      {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-      {query.error ? <Text style={styles.error}>Não foi possível carregar as denúncias. {query.error.message}</Text> : null}
       {resolve.error ? <Text style={styles.error}>{resolve.error.message}</Text> : null}
-      {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
-        <EmptyState
-          icon="outlined-flag"
-          title={filter === "open" ? "Nenhuma denúncia aguardando" : "Nenhuma denúncia ainda"}
-          body="Quando alguém denunciar uma avaliação, ela aparece aqui."
-        />
-      ) : null}
+      <AdminListState
+        query={query}
+        what="as denúncias"
+        empty={
+          <EmptyState
+            icon="outlined-flag"
+            title={filter === "open" ? "Nenhuma denúncia aguardando" : "Nenhuma denúncia ainda"}
+            body="Quando alguém denunciar uma avaliação, ela aparece aqui."
+          />
+        }
+      />
       {query.data?.map((report) => {
         const authorName = reviewAuthorFirstName(report.authorName);
         const status = report.status as ReviewReportStatus;

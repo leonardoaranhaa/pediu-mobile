@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
-import { AdminChip, AdminGate, ReasonPanel } from "@/components/admin/admin-ui";
+import { Text, View } from "react-native";
+import { AdminChip, AdminGate, AdminListState, ReasonPanel } from "@/components/admin/admin-ui";
 import { DocumentPhotos, type DocumentPhoto } from "@/components/admin/document-photos";
 import { useAuth } from "@/hooks/use-auth";
 import { confirmAction } from "@/lib/confirm";
@@ -64,10 +64,11 @@ export default function AdminCouriersPage() {
           <Text style={s.muted}>
             A aprovação libera o motoboy para receber corridas perto das lojas. Confira a CNH, o veículo e a foto antes de aprovar: toque numa foto para vê-la em tamanho grande.
           </Text>
-          {couriers.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-          {!couriers.isLoading && !couriers.data?.length ? (
-            <Text style={s.muted}>Nenhum cadastro encontrado.</Text>
-          ) : null}
+          <AdminListState
+            query={couriers}
+            what="os cadastros de entregadores"
+            empty={<Text style={s.muted}>Nenhum cadastro de entregador ainda.</Text>}
+          />
           {couriers.data?.map((item) => {
             const name = item.user.name?.trim() || "Entregador";
             const gaps = courierDocumentGaps(item.profile);
