@@ -171,6 +171,10 @@ export function cancelOrderConfirmation(order: {
 export const CANCEL_ORDER_OFFLINE =
   "Sem conexão com a internet. O pedido não foi cancelado. Confira sua rede e tente de novo.";
 
+/** Shown instead of a store order action while there is no internet (nothing is queued). */
+export const STORE_ORDER_OFFLINE =
+  "Sem conexão com a internet. O pedido não mudou. Confira sua rede e toque de novo.";
+
 /**
  * The status a customer reads. A PIX order waits for the payment before the
  * store sees it, so "Pedido recebido" would be wrong (QA R2-56).

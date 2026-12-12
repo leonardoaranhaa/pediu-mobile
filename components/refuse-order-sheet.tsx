@@ -77,7 +77,7 @@ export function RefuseOrderSheet({
                 : "O cliente recebe o motivo e o pedido é cancelado. Não dá para desfazer."}
             </Text>
             <Text style={styles.label}>POR QUE A LOJA VAI RECUSAR?</Text>
-            <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Motivo da recusa" style={{ gap: 8 }}>
               {[...STORE_REFUSAL_REASONS, OTHER].map((item) => {
                 const selected = choice === item;
                 const label = item === OTHER ? "Outro motivo" : item;
@@ -86,7 +86,8 @@ export function RefuseOrderSheet({
                     key={item}
                     accessibilityRole="radio"
                     accessibilityLabel={label}
-                    accessibilityState={{ checked: selected }}
+                    accessibilityState={{ checked: selected, selected }}
+                    aria-checked={selected}
                     onPress={() => setChoice(item)}
                     style={[styles.option, selected && styles.optionOn]}
                   >
@@ -117,7 +118,16 @@ export function RefuseOrderSheet({
               onPress={() => onConfirm(reason)}
               style={[styles.confirm, !ready && styles.disabled]}
             >
-              <Text style={styles.confirmText}>{busy ? "Recusando..." : "Recusar pedido"}</Text>
+              {/* Off until a reason is chosen: say what is missing instead of a faded "Recusar" (QA R3-14). */}
+              <Text style={styles.confirmText}>
+                {busy
+                  ? "Recusando..."
+                  : !choice
+                    ? "Escolha um motivo"
+                    : !reason
+                      ? "Escreva o motivo"
+                      : "Recusar pedido"}
+              </Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={onClose} style={styles.keep}>
               <Text style={styles.keepText}>Voltar sem recusar</Text>

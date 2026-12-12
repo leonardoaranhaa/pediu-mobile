@@ -20,6 +20,7 @@ import { formatMoney } from "@/shared/pilot-ops";
 import { announceCartAdded, cartAddedMessage } from "@/lib/cart-feedback";
 import { addOrOfferBagSwap } from "@/lib/cart-swap";
 import { rememberProductDraft, takeProductDraft } from "@/lib/product-draft";
+import { productEmoji } from "@/lib/catalog-copy";
 
 export default function ProductDetailPage() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -124,7 +125,7 @@ export default function ProductDetailPage() {
         saleUnit: product.saleUnit,
         packSize: product.packSize,
         options: chosen,
-        emoji: product.category === "Lanches" ? "🍔" : product.category === "Doces" ? "🍰" : detail.storeKind === "market" ? "🛒" : "🍽️",
+        emoji: productEmoji(product.category, detail.storeKind),
     };
     // Another store's items in the bag: offer to swap the bag instead of only refusing (R2-23).
     const result = await addOrOfferBagSwap(

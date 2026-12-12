@@ -3,6 +3,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import { SellerDock } from "@/components/seller-dock";
 import { Page, Card, Row, s, PEDIU } from "@/components/pediu-page";
+import { saleSplit } from "@/shared/pilot-ops";
 
 const PAYMENT_LABELS: Record<string, string> = {
   pix: "PIX",
@@ -32,16 +33,24 @@ export default function SellerSalesPage() {
     refetchInterval: 15_000,
   });
   const rows = q.data ?? [];
-  const total = rows.reduce((sum, sale) => sum + Number(sale.total), 0);
+  // The store's part only: an app order's delivery fee and tip pay the delivery (QA R3-08).
+  const total = rows.reduce((sum, sale) => sum + saleSplit(sale).store, 0);
+  const delivery = rows.reduce((sum, sale) => sum + saleSplit(sale).delivery, 0);
   return (
     <Page title="Vendas" eyebrow="HISTÓRICO" dock={<SellerDock active="home" />}>
       <Card>
-        <Text style={s.label}>TOTAL DAS VENDAS REGISTRADAS</Text>
+        <Text style={s.label}>VALOR DA LOJA NAS VENDAS REGISTRADAS</Text>
         <Text style={{ color: PEDIU.ink, fontSize: 30, fontWeight: "900" }}>{money(total)}</Text>
         <Text style={s.muted}>
           {rows.length === 1 ? "1 venda" : `${rows.length} vendas`}: pedidos entregues pelo app e vendas
           registradas no balcão.
         </Text>
+        {delivery > 0 ? (
+          <Text style={s.muted}>
+            Fora desse valor: {money(delivery)} de taxa de entrega e gorjeta, que os clientes pagaram
+            pela entrega.
+          </Text>
+        ) : null}
       </Card>
       <Card>
         {q.isLoading ? <Text style={s.muted}>Carregando vendas...</Text> : null}
@@ -50,15 +59,21 @@ export default function SellerSalesPage() {
           <Text style={s.muted}>Nenhuma venda registrada ainda.</Text>
         ) : null}
         <View style={{ gap: 8 }}>
-          {rows.map((sale) => (
-            <Row
-              key={sale.id}
-              icon={sale.orderId ? "receipt-long" : "point-of-sale"}
-              title={`${money(sale.total)} · ${PAYMENT_LABELS[sale.paymentMethod] ?? sale.paymentMethod}`}
-              subtitle={`${sale.orderId ? `Pedido #${sale.orderId}` : "Venda no balcão"} · ${when(sale.createdAt)}${sale.note ? ` · ${sale.note}` : ""}`}
-              right={<View />}
-            />
-          ))}
+          {rows.map((sale) => {
+            const split = saleSplit(sale);
+            const paid = split.delivery > 0
+              ? ` · Total ${money(split.total)}, inclui ${split.tip > 0 ? "entrega e gorjeta" : "entrega"} de ${money(split.delivery)}`
+              : "";
+            return (
+              <Row
+                key={sale.id}
+                icon={sale.orderId ? "receipt-long" : "point-of-sale"}
+                title={`${money(split.store)}${split.delivery > 0 ? " da loja" : ""} · ${PAYMENT_LABELS[sale.paymentMethod] ?? sale.paymentMethod}`}
+                subtitle={`${sale.orderId ? `Pedido #${sale.orderId}` : "Venda no balcão"}${paid} · ${when(sale.createdAt)}${sale.note ? ` · ${sale.note}` : ""}`}
+                right={<View />}
+              />
+            );
+          })}
         </View>
       </Card>
     </Page>

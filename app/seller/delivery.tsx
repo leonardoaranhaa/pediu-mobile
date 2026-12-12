@@ -72,6 +72,17 @@ export default function SellerDeliveryPage() {
       void queueQuery.refetch();
     },
   });
+  // The call's real state from the server: "Oferta enviada" stayed on screen
+  // after every offer expired, with no word that nobody took it (QA R3-14).
+  const liveAssignment =
+    current.data?.assignment && current.data.assignment.status !== "cancelled"
+      ? current.data.assignment
+      : null;
+  const justCalled =
+    offer.data?.status === "pending" || (broadcast.data?.courierUserIds.length ?? 0) > 0;
+  const offerState = current.data?.offerState;
+  const callLive = !liveAssignment && (offerState === "live" || (offerState === undefined && justCalled));
+  const callLapsed = !liveAssignment && offerState === "lapsed" && selectedOrder?.status === "Pronto";
   const available = (couriers.data ?? []).filter(
     (courier) =>
       courier.linkStatus === "active" &&
@@ -211,16 +222,23 @@ export default function SellerDeliveryPage() {
                 {broadcast.error.message}
               </Text>
             ) : null}
-            {offer.data?.status === "pending" || (broadcast.data?.courierUserIds.length ?? 0) > 0 ? (
-              <Text style={{ color: PEDIU.green, fontFamily: "Nunito" }}>
+            {callLive ? (
+              <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.green, fontFamily: "Nunito" }}>
                 Oferta enviada. Os motoboys perto da loja veem a corrida na central.
+              </Text>
+            ) : null}
+            {callLapsed ? (
+              <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.danger, fontFamily: "Nunito", fontWeight: "800" }}>
+                A oferta expirou e nenhum motoboy aceitou. Chame de novo.
               </Text>
             ) : null}
             <OpsButton
               title={
                 broadcast.isPending
                   ? "Chamando..."
-                  : "Chamar motoboys por perto"
+                  : callLapsed
+                    ? "Chamar motoboys de novo"
+                    : "Chamar motoboys por perto"
               }
               onPress={() => broadcast.mutate({ orderId })}
               disabled={

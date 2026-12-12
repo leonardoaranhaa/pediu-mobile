@@ -25,6 +25,7 @@ import {
   MARKET_CATEGORY_SUGGESTIONS,
   MERCHANT_CATEGORY_SUGGESTIONS,
   catalogPlaceholder,
+  defaultProductCategory,
 } from "@/lib/catalog-copy";
 import { formatCatalogPrice, SALE_UNITS, SALE_UNIT_LABELS, suggestedSaleUnitForCategory, type SaleUnit } from "@/shared/market-units";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
@@ -54,6 +55,7 @@ export default function SellerCatalogPage() {
   const [formError, setFormError] = useState("");
   const [savedNotice, setSavedNotice] = useState("");
   const loadedId = useRef<number | null>(null);
+  const utils = trpc.useUtils();
   // Opened from the Cardápio tab with ?edit=<id>: start in that product's editor.
   const params = useLocalSearchParams<{ edit?: string }>();
   const openedFromParam = useRef<string | null>(null);
@@ -64,7 +66,9 @@ export default function SellerCatalogPage() {
 
   const unitOptions = useMemo(() => SALE_UNITS, []);
   const categorySuggestions = isMarket ? MARKET_CATEGORY_SUGGESTIONS : MERCHANT_CATEGORY_SUGGESTIONS;
-  const defaultCategory = categorySuggestions[0];
+  // The store's usual category; empty for the first product, so the owner picks
+  // one instead of keeping a wrong guess like "Lanches" (QA R3-14).
+  const defaultCategory = defaultProductCategory(products.data);
 
   useEffect(() => {
     if (store.data?.id && !category.trim() && !editingId) setCategory(defaultCategory);
@@ -126,7 +130,19 @@ export default function SellerCatalogPage() {
     setFormOpen(true);
   }, [params.edit, products.data]);
 
+  // Opened from the Cardápio tab to edit one product: saving or cancelling goes
+  // back to that tab, not to this separate Vitrine screen (QA R3-12).
+  const returnToCardapio = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace({ pathname: "/(tabs)", params: { sellerTab: "catalog" } } as never);
+  };
+  const openedFromTab = () => Boolean(params.edit) && openedFromParam.current === params.edit;
   const closeComposer = () => {
+    if (openedFromTab()) {
+      setFormOpen(false);
+      returnToCardapio();
+      return;
+    }
     setFormOpen(false);
     setEditingId(null);
     setEditingLabel("");
@@ -175,12 +191,13 @@ export default function SellerCatalogPage() {
     setFormOpen(false);
     setSavedNotice("Produto salvo.");
     void products.refetch();
+    void utils.pediu.products.mine.invalidate();
+    if (openedFromTab()) returnToCardapio();
   };
   const create = trpc.pediu.products.create.useMutation({
     onSuccess: resetForm,
     onError: (error) => setFormError(error.message),
   });
-  const utils = trpc.useUtils();
   const update = trpc.pediu.products.update.useMutation({
     onSuccess: () => {
       // The editor reads this cache; without this a second edit would start from the old values
@@ -318,7 +335,7 @@ export default function SellerCatalogPage() {
             <Text style={s.sectionTitle}>
               {editingId ? `Editando: ${editingLabel || name}` : "Novo produto"}
             </Text>
-            <Pressable accessibilityRole="button" onPress={closeComposer} style={{ alignSelf: "flex-start", minHeight: 44, justifyContent: "center" }}>
+            <Pressable accessibilityRole="button" onPress={closeComposer} style={{ alignSelf: "flex-start", minHeight: 48, justifyContent: "center", paddingRight: 16 }}>
               <Text style={{ color: PEDIU.coral, fontWeight: "800" }}>{editingId ? "Cancelar edição" : "Cancelar"}</Text>
             </Pressable>
         <Field label="NOME DO PRODUTO" value={name} onChangeText={setName} placeholder={isMarket ? catalogPlaceholder.marketName : catalogPlaceholder.productName} />
@@ -339,6 +356,7 @@ export default function SellerCatalogPage() {
               return (
                 <Pressable
                   key={suggestion}
+                  accessibilityState={{ selected }}
                   onPress={() => {
                     setCategory(suggestion);
                     if (isMarket) setSaleUnit(suggestedSaleUnitForCategory(suggestion, "market"));
@@ -348,8 +366,9 @@ export default function SellerCatalogPage() {
                     borderColor: selected ? THEMED_TOKENS.primary : THEMED_TOKENS.line,
                     backgroundColor: selected ? THEMED_TOKENS.primary : THEMED_TOKENS.surface,
                     borderRadius: 999,
-                    paddingHorizontal: 11,
-                    paddingVertical: 8,
+                    paddingHorizontal: 14,
+                    minHeight: 48,
+                    justifyContent: "center",
                   }}
                 >
                   <Text style={{ color: selected ? THEMED_TOKENS.primaryFg : THEMED_TOKENS.muted, fontSize: 11, fontWeight: "800" }}>
@@ -373,9 +392,10 @@ export default function SellerCatalogPage() {
                 return (
                   <Pressable
                     key={unit}
+                    accessibilityState={{ selected: on }}
                     onPress={() => setSaleUnit(unit)}
                     style={{
-                      height: 34,
+                      minHeight: 48,
                       paddingHorizontal: 12,
                       borderRadius: 999,
                       borderWidth: 1,
@@ -411,7 +431,7 @@ export default function SellerCatalogPage() {
           <Pressable
             accessibilityRole="button"
             onPress={() => confirmArchive({ id: editingId, name: editingLabel || name })}
-            style={{ minHeight: 44, justifyContent: "center" }}
+            style={{ alignSelf: "flex-start", minHeight: 48, justifyContent: "center", paddingRight: 16 }}
           >
             <Text style={{ color: PEDIU.danger, fontWeight: "800" }}>Arquivar produto</Text>
           </Pressable>
@@ -451,6 +471,7 @@ export default function SellerCatalogPage() {
                   accessibilityRole="switch"
                   accessibilityLabel={`${product.name} disponível`}
                   accessibilityState={{ checked: Boolean(product.available) }}
+                  aria-checked={Boolean(product.available)}
                   onPress={() => availability.mutate({ productId: product.id, available: !product.available })}
                   style={CATALOG_ACTION}
                 >

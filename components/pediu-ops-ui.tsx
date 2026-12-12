@@ -92,6 +92,7 @@ export function OpsHeader({
   status,
   statusTone = "success",
   onStatusPress,
+  statusSwitch,
   statusIcon = "storefront",
 }: {
   eyebrow: string;
@@ -100,6 +101,11 @@ export function OpsHeader({
   status?: string;
   statusTone?: "success" | "accent" | "neutral";
   onStatusPress?: () => void;
+  /**
+   * The status pill is an on/off switch (e.g. "Loja aberta"): announced with
+   * that name and its checked state instead of as a plain button.
+   */
+  statusSwitch?: { label: string; checked: boolean };
   statusIcon?: IconName;
 }) {
   const { theme } = useAppPreferences();
@@ -122,7 +128,15 @@ export function OpsHeader({
         <PediuPressable
           onPress={onStatusPress}
           disabled={!onStatusPress}
-          accessibilityLabel={status}
+          accessibilityLabel={statusSwitch && onStatusPress ? statusSwitch.label : status}
+          {...(statusSwitch && onStatusPress
+            ? {
+                accessibilityRole: "switch" as const,
+                accessibilityHint: status,
+                accessibilityState: { checked: statusSwitch.checked },
+                "aria-checked": statusSwitch.checked,
+              }
+            : null)}
           style={[
             styles.statusButton,
             stacked ? styles.statusButtonStacked : null,

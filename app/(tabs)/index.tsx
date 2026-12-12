@@ -12,6 +12,7 @@ import {
 import * as FileSystem from "expo-file-system/legacy";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@/hooks/use-auth";
+import { useStoreOrderStatus } from "@/hooks/use-store-order-status";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
@@ -25,7 +26,6 @@ import {
   ScrollView,
   Share,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -112,7 +112,8 @@ import { CustomerDock } from "@/components/customer-dock";
 import { useCoachTarget } from "@/lib/coach-marks";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
 import { PEDIU } from "@/components/pediu-page";
-import { openingHoursProblem } from "@/shared/pilot-ops";
+import { openingHoursProblem, saleSplit } from "@/shared/pilot-ops";
+import { defaultProductCategory, productEmoji } from "@/lib/catalog-copy";
 import { storeCancelLine } from "@/shared/order-cancel";
 import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
 import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
@@ -373,12 +374,13 @@ export default function HomeScreen() {
     setSellerTab(nextTab);
     setMascotMoment(nextTab === "settings" ? "avoid" : "curious");
   };
-  const updateOrderStatusMutation = trpc.pediu.orders.status.useMutation({
-    onSuccess: () => {
+  // The store's order actions: offline they say so and are not queued (QA R3-10).
+  const updateOrderStatusMutation = useStoreOrderStatus({
+    onChanged: () => {
       void storeOrdersQuery.refetch();
       void customerOrdersQuery.refetch();
     },
-    onError: (error) => notify(friendlyUserMessage(error.message), "info"),
+    onError: (message) => notify(message, "info"),
   });
   // The customer's cancel: offline it fails at once instead of waiting and
   // cancelling later by itself (QA R2-84).
@@ -539,7 +541,8 @@ export default function HomeScreen() {
     onSuccess: () => {
       setNewProductName("");
       setNewProductPrice("");
-      setNewProductCategory("Doces");
+      // Next product starts empty; opening the sheet fills the store's usual category.
+      setNewProductCategory("");
       setNewProductDescription("");
       setShowAddProduct(false);
       void storeProductsQuery.refetch();
@@ -652,7 +655,7 @@ export default function HomeScreen() {
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [newProductName, setNewProductName] = useState("");
   const [newProductPrice, setNewProductPrice] = useState("");
-  const [newProductCategory, setNewProductCategory] = useState("Doces");
+  const [newProductCategory, setNewProductCategory] = useState("");
   const [newProductDescription, setNewProductDescription] = useState("");
   const [productExtras, setProductExtras] = useState<ProductExtras>({});
   const [notice, setNotice] = useState("");
@@ -883,16 +886,7 @@ export default function HomeScreen() {
         adHeadline: product.adHeadline,
         adDescription: product.adDescription,
         adOfferLabel: product.adOfferLabel,
-        emoji:
-          product.category === "Lanches"
-            ? "🍔"
-            : product.category === "Pizza"
-              ? "🍕"
-              : product.category === "Doces"
-                ? "🍰"
-                : product.category === "Serviços"
-                  ? "🛠️"
-                  : "🍽️",
+        emoji: productEmoji(product.category, product.storeKind),
         available: Boolean(product.available),
         storeOpen: product.storeOpen,
         nextOpenLabel: product.nextOpenLabel,
@@ -1033,12 +1027,8 @@ export default function HomeScreen() {
         category: product.category,
         description: product.description,
         imageUrl: product.imageData,
-        emoji:
-          product.category === "Lanches"
-            ? "🍔"
-            : product.category === "Serviços"
-              ? "🛠️"
-              : "🍰",
+        // By category: the cake only for sweets (QA R3-14).
+        emoji: productEmoji(product.category, storeQuery.data?.kind),
         available: Boolean(product.available),
         deliveryFee: "0.00",
       })),
@@ -1439,7 +1429,8 @@ export default function HomeScreen() {
                     orders={storeOrdersQuery.data ?? []}
                     productCount={sellerProducts.length}
                     salesTotal={(salesQuery.data ?? []).reduce(
-                      (sum, sale) => sum + Number(sale.total),
+                      // The store's part: delivery fee and tip are not the store's (QA R3-08).
+                      (sum, sale) => sum + saleSplit(sale).store,
                       0,
                     )}
                     onSale={() => {
@@ -1490,7 +1481,12 @@ export default function HomeScreen() {
                 <SellerCatalog
                   products={sellerProducts}
                   loading={storeProductsQuery.isLoading}
-                  onAdd={() => setShowAddProduct(true)}
+                  onAdd={() => {
+                    // The store's usual category, not a fixed "Doces" (QA R3-14).
+                    if (!newProductCategory.trim())
+                      setNewProductCategory(defaultProductCategory(storeProductsQuery.data));
+                    setShowAddProduct(true);
+                  }}
                   onEdit={(productId) =>
                     router.push({
                       pathname: "/seller/catalog",
@@ -1758,7 +1754,7 @@ export default function HomeScreen() {
                   accessibilityLabel="Categoria"
                   value={newProductCategory}
                   onChangeText={setNewProductCategory}
-                  placeholder="Ex.: Doces"
+                  placeholder="Ex.: Lanches, Pizza, Doces"
                   placeholderTextColor={COLORS.placeholder}
                   style={styles.input}
                 />
@@ -3142,22 +3138,11 @@ function SellerCatalog({
                 accessibilityRole="switch"
                 accessibilityLabel={`${product.name} disponível`}
                 accessibilityState={{ checked: product.available }}
+                aria-checked={product.available}
                 style={styles.catalogAction}
                 onPress={() => onToggle(product.id, !product.available)}
               >
-                <View
-                  style={[
-                    styles.stockSwitch,
-                    product.available && styles.stockSwitchOn,
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.stockKnob,
-                      product.available && styles.stockKnobOn,
-                    ]}
-                  />
-                </View>
+                <SwitchKnob on={product.available} />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -3189,6 +3174,25 @@ function SellerCatalog({
         <MaterialIcons name="share" size={22} color={COLORS.coral} />
       </Pressable>
     </>
+  );
+}
+
+/**
+ * The drawn on/off pill of a switch row. Decorative only: the row around it is
+ * the switch (role, name, checked state and the 48dp target), so the pill is
+ * hidden from TalkBack and the web and cannot be focused on its own.
+ */
+function SwitchKnob({ on }: { on: boolean }) {
+  return (
+    <View
+      pointerEvents="none"
+      aria-hidden
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.stockSwitch, on && styles.stockSwitchOn]}
+    >
+      <View style={[styles.stockKnob, on && styles.stockKnobOn]} />
+    </View>
   );
 }
 
@@ -3520,6 +3524,7 @@ function SellerSettings({
             accessibilityRole="switch"
             accessibilityLabel="Delivery"
             accessibilityState={{ checked: deliveryEnabled }}
+            aria-checked={deliveryEnabled}
             onPress={() => setDeliveryEnabled((value) => !value)}
             style={styles.settingsRow}
           >
@@ -3536,18 +3541,13 @@ function SellerSettings({
                 Só aceita pedidos dentro do raio configurado
               </Text>
             </View>
-            <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-              <Switch
-                value={deliveryEnabled}
-                trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
-                thumbColor={deliveryEnabled ? COLORS.coral : COLORS.muted}
-              />
-            </View>
+            <SwitchKnob on={deliveryEnabled} />
           </Pressable>
           <Pressable
             accessibilityRole="switch"
             accessibilityLabel="Retirada na loja"
             accessibilityState={{ checked: pickupEnabled }}
+            aria-checked={pickupEnabled}
             onPress={() => setPickupEnabled((value) => !value)}
             style={styles.settingsRow}
           >
@@ -3558,13 +3558,7 @@ function SellerSettings({
               <Text style={styles.cardTitle}>Retirada na loja</Text>
               <Text style={styles.muted}>Pedido sem taxa e sem entregador</Text>
             </View>
-            <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-              <Switch
-                value={pickupEnabled}
-                trackColor={{ false: COLORS.line, true: COLORS.coralSoft }}
-                thumbColor={pickupEnabled ? COLORS.coral : COLORS.muted}
-              />
-            </View>
+            <SwitchKnob on={pickupEnabled} />
           </Pressable>
         </View>
         <Text style={styles.fieldLabel}>RAIO DO DELIVERY</Text>
@@ -3626,6 +3620,7 @@ function SellerSettings({
           accessibilityRole="switch"
           accessibilityLabel="Loja aberta"
           accessibilityState={{ checked: isOpen, busy: pendingOpen !== undefined }}
+          aria-checked={isOpen}
           style={styles.settingsRow}
           disabled={pendingOpen !== undefined}
           onPress={() => onSetOpen(!isOpen)}
@@ -3655,9 +3650,7 @@ function SellerSettings({
                   : "Ninguém consegue pedir agora. Toque para abrir: vale na hora."}
             </Text>
           </View>
-          <View style={[styles.stockSwitch, isOpen && styles.stockSwitchOn]}>
-            <View style={[styles.stockKnob, isOpen && styles.stockKnobOn]} />
-          </View>
+          <SwitchKnob on={isOpen} />
         </Pressable>
         <Text style={styles.fieldLabel}>COMO COBRAR A ENTREGA</Text>
         <View style={{ flexDirection: "row", gap: 8 }}>
@@ -4513,7 +4506,8 @@ const styles = themedStyleSheet(() => ({
     flexShrink: 1,
     textAlign: "center",
   },
-  textButton: { alignItems: "center", padding: 6 },
+  // "Cancelar" under the sheets: a 48dp target, not just the text (QA R3-11).
+  textButton: { alignItems: "center", justifyContent: "center", minHeight: 48, paddingHorizontal: 16 },
   textButtonLabel: { color: COLORS.coral, fontWeight: "800", fontSize: 13 },
   disabledButton: { opacity: 0.45 },
   pressed: { transform: [{ scale: 0.98 }], opacity: 0.9 },
@@ -4838,6 +4832,7 @@ const styles = themedStyleSheet(() => ({
   settingsRow: {
     flexDirection: "row",
     alignItems: "center",
+    minHeight: 48,
     gap: 12,
     backgroundColor: COLORS.card,
     padding: 14,
@@ -6383,8 +6378,9 @@ function SaleModal({
                   return (
                     <Pressable
                       key={customer.id}
-                      accessibilityRole="button"
+                      accessibilityRole="radio"
                       accessibilityLabel={`Lançar fiado para ${customer.name}`}
+                      accessibilityState={{ checked: selected }}
                       onPress={() => onChangeCustomerId(String(customer.id))}
                       style={[
                         saleStyles.method,
