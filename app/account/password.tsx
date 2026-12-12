@@ -36,9 +36,17 @@ export default function ChangePasswordScreen() {
   const shown = (field: keyof typeof errors) => (tried || touched[field] ? errors[field] : undefined);
   const leave = (field: keyof typeof errors) => () => setTouched((value) => ({ ...value, [field]: true }));
 
+  // The server's answer is about the passwords that were sent: once either is
+  // edited (or sent again) it no longer applies, so it goes (QA R3-28).
+  const edit = (setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    if (change.error) change.reset();
+  };
+
   const submit = () => {
     // The button stays tappable: a tap with something missing says what.
     setTried(true);
+    if (change.error) change.reset();
     if (change.isPending || errors.current || errors.next) return;
     change.mutate({ currentPassword, nextPassword });
   };
@@ -62,8 +70,8 @@ export default function ChangePasswordScreen() {
       <Card>
         <Text style={s.sectionTitle}>Senha desta conta</Text>
         <Text style={s.muted}>Ao trocar, as outras sessões deixam de valer. Este aparelho continua conectado.</Text>
-        <Field label="Senha atual" value={currentPassword} onChangeText={setCurrentPassword} onBlur={leave("current")} error={shown("current")} secureTextEntry autoCapitalize="none" />
-        <Field label="Nova senha" value={nextPassword} onChangeText={setNextPassword} onBlur={leave("next")} error={shown("next")} secureTextEntry autoCapitalize="none" autoComplete="new-password" returnKeyType="go" onSubmitEditing={submit} />
+        <Field label="Senha atual" value={currentPassword} onChangeText={edit(setCurrentPassword)} onBlur={leave("current")} error={shown("current")} secureTextEntry autoCapitalize="none" />
+        <Field label="Nova senha" value={nextPassword} onChangeText={edit(setNextPassword)} onBlur={leave("next")} error={shown("next")} secureTextEntry autoCapitalize="none" autoComplete="new-password" returnKeyType="go" onSubmitEditing={submit} />
         {shown("next") ? null : <Text style={s.muted}>A senha precisa ter pelo menos 8 caracteres e ser diferente da atual.</Text>}
         {change.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{messageOf(change.error)}</Text> : null}
         <PrimaryButton
