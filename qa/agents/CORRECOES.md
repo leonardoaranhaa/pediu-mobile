@@ -5,7 +5,7 @@ Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens 
 
 Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Voltou (R2)** / **Voltou (R3)** (estava corrigido e a rodada seguinte viu o problema de novo) · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
 
-Rodada 3: 32 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 14 pendentes, de 46. Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+Rodada 3: 32 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 19 pendentes, de 51. Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
 
 ## Rodada 3 (reverificação sobre a versão com as correções da rodada 2)
 
@@ -59,11 +59,17 @@ Relatórios das personas 11 e 12 ficaram em `.qa/reports/rodada-3/` e se perdera
 | R3-44 | P3 | Em Meus pedidos a barra de progresso diz "Pendente" enquanto o selo diz "Aguardando PIX" (pedidos) | 02 | Pendente | |  |
 | R3-45 | P3 | A tela do PIX mostra um ✓ de concluído antes do pagamento (pagamento PIX) | 02 | Pendente | |  |
 | R3-46 | P3 | Com fonte 1,4×, o endereço e a frase do Início cortam com "…" (início) | 02 | Pendente | |  |
+| R3-47 | P1 | Pedido duplicado com internet ruim: o pedido é criado mas a resposta se perde, o checkout diz "Seu pedido ainda não foi enviado" e, ao voltar à sacola ou recarregar e confirmar de novo, a loja recebe dois pedidos iguais (checkout) | 08 | Pendente | | A chave de idempotência (checkoutKey(), app/checkout.tsx:41) fica só no useState (linha 71) e não é guardada com pagamento, gorjeta e troco. Ficando na tela e tocando de novo, não duplica. |
+| R3-48 | P1 | Sem conta, "Adicionar ao pedido" na folha do produto da home não faz nada: o pedido de login abre atrás da folha e as escolhas se perdem ao fechá-la (início) | 08 | Pendente | | Pela página da loja (/product/3) funciona. |
+| R3-49 | P2 | Toque duplo atravessa a folha que está fechando: o segundo toque em Adicionar cai na aba Pedidos; uma vez o segundo "Pular" da abertura abriu Notificações (início / abertura) | 08 | Pendente | |  |
+| R3-50 | P2 | Loja aberta sem internet diz "Esta loja ainda não está disponível." em vez de "Sem conexão" (loja) | 08 | Pendente | | Volta sozinha quando a internet volta. |
+| R3-51 | P3 | Notificações sem conta não tem botão para entrar (notificações) | 08 | Pendente | |  |
 
 ### Reverificação (rodada 3)
 
 | Persona | Itens reconferidos | Confirmados | Parciais | Voltaram | Observação |
 |---|---|---|---|---|---|
+| 08-cliente-impaciente | 15 | 15 | 0 | 0 | R2-33/R1-16, R2-34, R2-35, R2-84 a R2-88, R1-17, R1-34, R1-50, R1-52, P-10, R1-04. R2-86 confirmado pela página do produto (a folha da home quebra antes: R3-48). Internet ruim simulada cortando a resposta da criação do pedido; pedidos de teste #12–#16 cancelados no fim. Relatório em `qa/reports/rodada-3/08-cliente-impaciente.md`. |
 | 02-cliente-noturno-temas | 27 | 26 | 1 | 0 | R2-60 parcial: "Aparência" ainda abre "Configurações" (tema no botão "Personalizar") e o visitante segue sem Aparência no Perfil. R1-13 não reverificado. Play: 46 telas, sem alvo pequeno, rótulo faltando, crash ou 5xx. Também viu R3-34, R3-37 e R3-38. Relatório em `qa/reports/rodada-3/02-cliente-noturno-temas.md`. |
 | 04-cliente-cupons | 13 | 13 | 0 | 0 | R1-02, R1-15, R1-49, R2-19, R2-20, R2-34, R2-65 a R2-70, R2-82. Quase tudo rodou num Metro na :8082 enquanto a :8081 estava parada; o cupom abaixo do mínimo foi refeito na :8081. Sem cupons semeados: a persona criou 2 cupons pessoais e deu pontos do Clube à própria conta. Também viu o R3-34. Relatório em `qa/reports/rodada-3/04-cliente-cupons.md`. |
 | 05-cliente-mercado-busca | 14 | 14 | 0 | 0 | Inclui a parte da busca do R2-60 e o R3-33 (mapa embutido). Rodou num Metro próprio na :8082 enquanto o da :8081 estava parado. Relatório em `qa/reports/rodada-3/05-cliente-mercado-busca.md`. |
