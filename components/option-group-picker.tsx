@@ -28,7 +28,8 @@ export function OptionGroupPicker({
   const multiple = max > 1;
   const chosen = selection[group.id] ?? [];
   return (
-    <View style={{ gap: 8 }} accessibilityRole={multiple ? undefined : "radiogroup"}>
+    // The group is named after its title, as in the checkout (QA R3-71).
+    <View style={{ gap: 8 }} accessibilityRole={multiple ? undefined : "radiogroup"} aria-label={group.name}>
       <View style={{ gap: 2 }}>
         <Text style={titleStyle}>{group.name}</Text>
         <Text style={{ color: palette.muted, fontSize: 13, fontWeight: "700" }}>

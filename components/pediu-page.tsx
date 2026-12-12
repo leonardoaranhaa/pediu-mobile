@@ -1,6 +1,6 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router, usePathname } from "expo-router";
-import { useEffect, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import {
   Keyboard,
   Platform,
@@ -244,12 +244,18 @@ export function Field({
   ...props
 }: TextInputProps & { label: string; /** Shown under the field, in the danger color. */ error?: string }) {
   const { theme } = useAppPreferences();
+  const errorId = `field-error-${useId().replace(/:/g, "")}`;
+  // Web: the field says it is invalid and points at its message, so coming back to it
+  // reads what is wrong (QA R3-71). Native reads the hint.
+  const webErrorProps =
+    Platform.OS === "web" ? { "aria-invalid": Boolean(error), "aria-describedby": error ? errorId : undefined } : {};
   return (
     <View style={{ gap: 7 }}>
       <Text style={s.label}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
         accessibilityHint={error}
+        {...webErrorProps}
         {...props}
         placeholderTextColor={placeholderColor(theme)}
         style={[
@@ -259,7 +265,7 @@ export function Field({
         ]}
       />
       {error ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: theme.danger, fontSize: 13, fontWeight: "700" }}>
+        <Text nativeID={errorId} accessibilityLiveRegion="polite" style={{ color: theme.danger, fontSize: 13, fontWeight: "700" }}>
           {error}
         </Text>
       ) : null}
