@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Page, Card, Field, OutlineButton, PrimaryButton, PEDIU, s } from "@/components/pediu-page";
 import { SupportEmailContact } from "@/components/support-contact";
 import { useAuth } from "@/hooks/use-auth";
@@ -11,8 +11,11 @@ const statusLabel: Record<string, string> = { open: "Aberto", in_progress: "Em a
 
 export default function SupportScreen() {
   const { isAuthenticated } = useAuth();
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
+  // A screen that sends here for a known request (e.g. changing the e-mail)
+  // passes the subject and message, so the chamado does not open blank (QA R3-29).
+  const params = useLocalSearchParams<{ subject?: string; body?: string }>();
+  const [subject, setSubject] = useState(() => (typeof params.subject === "string" ? params.subject.slice(0, 160) : ""));
+  const [body, setBody] = useState(() => (typeof params.body === "string" ? params.body.slice(0, 2000) : ""));
   const [message, setMessage] = useState("");
   const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
   const [messageKey, setMessageKey] = useState("");

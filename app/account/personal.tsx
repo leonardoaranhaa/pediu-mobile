@@ -132,7 +132,19 @@ export default function PersonalDataPage() {
             tone="info"
             text="Para trocar o e-mail, o Pediu precisa mandar um link de confirmação, e o envio de e-mail ainda não está ligado. Peça a troca ao suporte."
           />
-          <OutlineButton title="Pedir a troca ao suporte" onPress={() => router.push("/support")} />
+          <OutlineButton
+            title="Pedir a troca ao suporte"
+            onPress={() =>
+              // Opens the chamado already filled in, so there is nothing to explain from scratch (QA R3-29).
+              router.push({
+                pathname: "/support",
+                params: {
+                  subject: "Trocar o e-mail da conta",
+                  body: `Quero trocar o e-mail da minha conta.\nE-mail atual: ${profile.data?.email ?? ""}\nE-mail novo: `,
+                },
+              })
+            }
+          />
         </>
       ) : (
         <>
