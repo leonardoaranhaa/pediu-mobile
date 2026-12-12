@@ -5,11 +5,11 @@ Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens 
 
 Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Voltou (R2)** / **Voltou (R3)** (estava corrigido e a rodada seguinte viu o problema de novo) · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
 
-Rodada 3: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 1 pendentes, de 14. Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+Rodada 3: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 10 pendentes, de 23. Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
 
 ## Rodada 3 (reverificação sobre a versão com as correções da rodada 2)
 
-Relatórios completos em `.qa/reports/rodada-3/` (um por persona). As personas 11 e 12 rodaram sobre o commit 19eb3fe, antes da junção das frentes F (acessibilidade) e H (tablet/desktop) em 59adcb7; itens dessas frentes que elas viram como pendentes já estão no branch e serão reconferidos pelas personas 06 e 07.
+Relatórios das personas 11 e 12 ficaram em `.qa/reports/rodada-3/` e se perderam no limite de uso; a partir da retomada, os relatórios ficam em `qa/reports/rodada-3/` (no git). As personas 11 e 12 rodaram sobre o commit 19eb3fe, antes da junção das frentes F (acessibilidade) e H (tablet/desktop) em 59adcb7; itens dessas frentes que elas viram como pendentes já estão no branch e serão reconferidos pelas personas 06 e 07.
 
 | ID | Sev. | Achado | Visto por | Situação | Correção | Observação |
 |---|---|---|---|---|---|---|
@@ -27,12 +27,22 @@ Relatórios completos em `.qa/reports/rodada-3/` (um por persona). As personas 1
 | R3-12 | P3 | Depois de salvar um produto, abre outra tela "Vitrine/Catálogo" diferente da aba Cardápio (cardápio) | 11 | Corrigido | a3ec985 | Editado a partir da aba Cardápio, salvar/cancelar/arquivar voltam para a aba com a lista atualizada. |
 | R3-13 | P3 | Sem quantidade em estoque: só Disponível/Esgotado (cardápio) | 11 | Pendente |  | Melhoria de produto; avaliar depois do lançamento. Sem commit, de propósito: app/seller/catalog.tsx já guarda inventoryTracked/stockQuantity e o servidor aceita, falta só a tela. Fica para depois do lançamento. |
 | R3-14 | P3 | Polimentos: ícone 🍰 em itens que não são doce, categoria pré-preenchida errada, recusar apagado sem dizer "escolha um motivo", oferta expirada sem aviso em Entregas, "Aceitar" do motoboy sob a barra de abas (vários) | 11 | Corrigido | 80c485a, e647b6a | Emoji segue a categoria (🍰 só doces); categoria pré-preenchida é a mais usada pela loja; recusar desativado diz "Escolha um motivo"; Entregas avisa oferta expirada; métricas da central do motoboy somem com oferta na lista, e o "Aceitar" sobe acima das abas em 360×740 (junção com o R3-03 em e647b6a). |
+| R3-15 | P2 | Lojas em análise escondidas: painel sem contador (Entregadores tem), sem filtro, no fim da lista e com "Aberta" em verde (/admin/stores) | 14 | Pendente | | Os dados de exemplo não têm cadastros em análise; a persona criou 2 lojas pela API local. |
+| R3-16 | P2 | Fotos dos documentos do motoboy são miniaturas de 72 px sem legenda que não abrem; não dá para conferir a CNH (/admin/couriers) | 14 | Pendente | |  |
+| R3-17 | P2 | Sem conexão ou com a API fora, Entregadores diz "Nenhum cadastro encontrado" e Usuários "Nenhum usuário ainda"; Entregadores não trata erro da API (/admin/couriers, /admin/users) | 14 | Pendente | |  |
+| R3-18 | P2 | Código de nova senha não entra na Auditoria e é gerado sem confirmação nem orientação para conferir quem pediu (/admin/users) | 14 | Pendente | | Incerto: o processo do suporte fora do app pode já cobrir a conferência de identidade. |
+| R3-19 | P3 | Denúncias: nome cortado no aviso e no leitor de tela; painel sem contagem (/admin/reports) | 14 | Pendente | |  |
+| R3-20 | P3 | Estabelecimentos não mostra o motivo da recusa (Entregadores mostra) (/admin/stores) | 14 | Pendente | |  |
+| R3-21 | P3 | Auditoria: "Loja Loja Simulada 5" e mudança de IA sem dizer o que mudou (/admin/audit) | 14 | Pendente | |  |
+| R3-22 | P3 | Suporte: responder não muda a situação e a bolinha vermelha continua depois de resolvido (/admin/support) | 14 | Pendente | |  |
+| R3-23 | P3 | Polimentos do painel: sem voltar, cartões desalinhados, "R$ 5" vs "R$ 5,00" (/admin) | 14 | Pendente | |  |
 
 ### Reverificação (rodada 3)
 
 | Persona | Itens reconferidos | Confirmados | Parciais | Voltaram | Observação |
 |---|---|---|---|---|---|
 | 12-motoboy-novo | 15 | 13 | 2 | 0 | R2-54 parcial só porque a aprovação sem documentos não foi tentada (coberta pelo smoke de CI); R1-18 parcial pela seleção de chips, que a frente F já mudou. |
+| 14-admin | 11 | 10 | 1 | 0 | R2-102 parcial, sem mudança desde a rodada 2: o admin ainda cai na Home de cliente ao entrar e o rascunho do suporte some ao reabrir. Relatório em `qa/reports/rodada-3/14-admin.md`. |
 | 11-lojista-operacao | 16 | 14 | 0 | 2 | R1-18 e R2-39 voltaram nos interruptores do lojista (R3-06); R2-53 e R2-65 não verificados. Rodou em 19eb3fe, antes da frente F. |
 
 ## Rodada 2 (11 personas: 02–09, 11, 12, 14, sobre a versão corrigida)
