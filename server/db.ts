@@ -6515,12 +6515,31 @@ export async function createLedgerEntry(
   });
 }
 
-export async function listSalesForStore(storeId: number): Promise<Sale[]> {
+/**
+ * A sale with, for app orders, the order's delivery fee and tip: the sale
+ * total is what the customer paid, and those two go to delivery, not to the
+ * store, so the sales list shows them apart (QA R3-08). Null on counter sales.
+ */
+export type StoreSale = Sale & { deliveryFee: string | null; tipAmount: string | null };
+
+export async function listSalesForStore(storeId: number): Promise<StoreSale[]> {
   const db = await getDb();
   if (!db) return [];
   return db
-    .select()
+    .select({
+      id: sales.id,
+      storeId: sales.storeId,
+      customerId: sales.customerId,
+      orderId: sales.orderId,
+      total: sales.total,
+      paymentMethod: sales.paymentMethod,
+      note: sales.note,
+      createdAt: sales.createdAt,
+      deliveryFee: orders.deliveryFeeSnapshot,
+      tipAmount: orders.tipAmount,
+    })
     .from(sales)
+    .leftJoin(orders, eq(orders.id, sales.orderId))
     .where(eq(sales.storeId, storeId))
     .orderBy(desc(sales.createdAt), desc(sales.id))
     .limit(200);

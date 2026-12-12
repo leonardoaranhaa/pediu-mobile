@@ -74,6 +74,29 @@ export function courierEarning(deliveryFee: unknown, tipAmount: unknown): number
   return Math.round(total * 100) / 100;
 }
 
+/**
+ * What a sale is worth to the store. The total of an app order is what the
+ * customer paid, delivery fee and tip included; those pay the delivery, so
+ * the store's part is the rest. Counter sales have no fee or tip (QA R3-08).
+ */
+export function saleSplit(sale: { total: unknown; deliveryFee?: unknown; tipAmount?: unknown }) {
+  const cents = (value: unknown) => {
+    const n = Number(value ?? 0);
+    return Number.isFinite(n) ? Math.round(n * 100) : 0;
+  };
+  const total = Math.max(0, cents(sale.total));
+  const deliveryFee = Math.max(0, cents(sale.deliveryFee));
+  const tip = Math.max(0, cents(sale.tipAmount));
+  const delivery = Math.min(total, deliveryFee + tip);
+  return {
+    total: total / 100,
+    store: (total - delivery) / 100,
+    deliveryFee: Math.min(total, deliveryFee) / 100,
+    tip: (delivery - Math.min(total, deliveryFee)) / 100,
+    delivery: delivery / 100,
+  };
+}
+
 export function formatMoney(value: unknown): string {
   return `R$ ${Number(value ?? 0)
     .toFixed(2)

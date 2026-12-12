@@ -111,7 +111,7 @@ import { CustomerDock } from "@/components/customer-dock";
 import { useCoachTarget } from "@/lib/coach-marks";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
 import { PEDIU } from "@/components/pediu-page";
-import { openingHoursProblem } from "@/shared/pilot-ops";
+import { openingHoursProblem, saleSplit } from "@/shared/pilot-ops";
 import { storeCancelLine } from "@/shared/order-cancel";
 import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
 import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
@@ -1438,7 +1438,8 @@ export default function HomeScreen() {
                     orders={storeOrdersQuery.data ?? []}
                     productCount={sellerProducts.length}
                     salesTotal={(salesQuery.data ?? []).reduce(
-                      (sum, sale) => sum + Number(sale.total),
+                      // The store's part: delivery fee and tip are not the store's (QA R3-08).
+                      (sum, sale) => sum + saleSplit(sale).store,
                       0,
                     )}
                     onSale={() => {

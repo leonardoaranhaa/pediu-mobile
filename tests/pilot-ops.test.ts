@@ -6,6 +6,7 @@ import {
   ignoreEmptyPriceBand,
   parseOptionalPrice,
   resolveStoreAvailability,
+  saleSplit,
 } from "../shared/pilot-ops";
 
 describe("pilot operations", () => {
@@ -56,5 +57,20 @@ describe("pilot operations", () => {
     const now = new Date("2026-10-18T12:00:00");
     expect(countdownLabel(new Date("2026-10-18T12:01:05"), now)).toBe("1:05");
     expect(countdownLabel(new Date("2026-10-18T11:59:00"), now)).toBe("0:00");
+  });
+
+  it("keeps the delivery fee and tip out of the store's part of a sale (QA R3-08)", () => {
+    expect(saleSplit({ total: "16.00", deliveryFee: "3.00", tipAmount: "0.00" })).toEqual({
+      total: 16,
+      store: 13,
+      deliveryFee: 3,
+      tip: 0,
+      delivery: 3,
+    });
+    expect(saleSplit({ total: "20.00", deliveryFee: "3.00", tipAmount: "2.00" }).store).toBe(15);
+    // Counter sale: no order, so no fee or tip.
+    expect(saleSplit({ total: "12.50", deliveryFee: null, tipAmount: null })).toMatchObject({ store: 12.5, delivery: 0 });
+    // Never below zero, even with odd data.
+    expect(saleSplit({ total: "2.00", deliveryFee: "3.00" })).toMatchObject({ store: 0, delivery: 2 });
   });
 });
