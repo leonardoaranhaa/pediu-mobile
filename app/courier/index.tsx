@@ -485,6 +485,12 @@ export default function CourierHomePage() {
   const viewport = useWindowDimensions();
   // A phone held sideways: slimmer header and bar so the ride stays in view.
   const compact = viewport.width > viewport.height && viewport.height < 560;
+  // Large text: the full header, both buttons and the two metric cards filled
+  // the first screen, so Ofertas and Conta started under the tab bar (R3-03).
+  // The header shrinks to one line and the metrics (also in the section count
+  // and in Ganhos) step aside.
+  const largeText = viewport.fontScale > 1.3;
+  const slimHeader = compact || largeText;
   const watcher = useRef<Location.LocationSubscription | null>(null);
   const lastLocationAt = useRef(0);
   const locationSequence = useRef(0);
@@ -1138,11 +1144,12 @@ export default function CourierHomePage() {
         />
       }
     >
-      {compact ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      {slimHeader ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
           <Text
-            numberOfLines={1}
-            style={{ flex: 1, fontFamily: "Fredoka", fontSize: 20, fontWeight: "900", color: theme.ink }}
+            accessibilityRole="header"
+            numberOfLines={compact ? 1 : 2}
+            style={{ flex: 1, minWidth: 160, fontFamily: "Fredoka", fontSize: 20, fontWeight: "900", color: theme.ink }}
           >
             {user?.name ?? "Entregador"} · {vehicleLabels[approvedProfile.vehicleType] ?? "Veículo"}
           </Text>
@@ -1216,7 +1223,7 @@ export default function CourierHomePage() {
         />
       ) : null}
       {/* Offers tab only: on Conta they pushed "Minha conta" under the tab bar. */}
-      {tab === "offers" ? (
+      {tab === "offers" && !largeText ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
           <OpsMetric value={offers.data?.length ?? 0} label="no radar" dark />
           <OpsMetric value={formatMoney(earned)} label="no total" />
