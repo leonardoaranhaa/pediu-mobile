@@ -338,7 +338,10 @@ export default function OnboardingScreen() {
         </View>
         {!isLast ? (
           <Pressable onPress={() => void finish()} accessibilityRole="button" accessibilityLabel="Pular apresentação" style={styles.skip}>
-            <Text style={[styles.skipText, { color: palette.fg }]}>Pular</Text>
+            {/* On a pill in the stage colour: with large text the photos reach up here (QA R3-68). */}
+            <View style={[styles.skipPill, { backgroundColor: palette.background }]}>
+              <Text style={[styles.skipText, { color: palette.fg }]}>Pular</Text>
+            </View>
           </Pressable>
         ) : null}
       </View>
@@ -382,6 +385,7 @@ const styles = themedStyleSheet(() => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
+    zIndex: 2,
   },
   segments: { flex: 1, flexDirection: "row", gap: 6 },
   // A 48dp-tall target around each 4dp progress bar.
@@ -389,6 +393,7 @@ const styles = themedStyleSheet(() => ({
   segment: { height: 4, borderRadius: 2, overflow: "hidden" },
   segmentFill: { height: 4, borderRadius: 2 },
   skip: { minHeight: 48, minWidth: 48, marginVertical: -8, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  skipPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   skipText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "800" },
   copy: { paddingHorizontal: 24, paddingTop: 24, gap: 10 },
   eyebrow: {
