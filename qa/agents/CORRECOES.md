@@ -5,7 +5,7 @@ Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens 
 
 Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Voltou (R2)** / **Voltou (R3)** (estava corrigido e a rodada seguinte viu o problema de novo) · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
 
-Rodada 3: 31 corrigidos, 1 parciais, 0 voltaram, 0 em andamento, 41 pendentes, de 73. Rodada 2: 98 corrigidos, 5 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+Rodada 3: 31 corrigidos, 1 parciais, 0 voltaram, 0 em andamento, 47 pendentes, de 79. Rodada 2: 98 corrigidos, 5 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
 
 ## Rodada 3 (reverificação sobre a versão com as correções da rodada 2)
 
@@ -53,10 +53,10 @@ Relatórios das personas 11 e 12 ficaram em `.qa/reports/rodada-3/` e se perdera
 | R3-38 | P3 | Depois de cadastrar o endereço vindo do fechamento, o app fica em Meus endereços em vez de voltar ao fechamento (endereço / checkout) | 05, 02 | Pendente | |  |
 | R3-39 | P2 | Cupom abaixo do mínimo diz só "Valor mínimo não atingido", sem o mínimo nem quanto falta, seguido de "Confira o código…" (que está certo); a mesma dica genérica aparece para cupom já usado; "Seus cupons" do Clube não mostram mínimo nem teto (checkout / clube) | 04 | Pendente | | O Vantagens mostra mínimo e teto. |
 | R3-40 | P3 | Pediu Vantagens vazio diz "Os cupons abaixo valem…" sem cupom abaixo, e os cupons pessoais não aparecem ali (vantagens) | 04 | Pendente | |  |
-| R3-41 | P3 | A sacola não considera o cupom salvo e a conferência do checkout perde as opções do item (sacola / checkout) | 04, 15 | Pendente | |  |
+| R3-41 | P3 | A sacola não considera o cupom salvo e a conferência do checkout perde as opções do item (sacola / checkout) | 04, 15, 07 | Pendente | |  |
 | R3-42 | P2 | No modo claro, o rótulo "IDENTIDADE DO APLICATIVO" em Aparência quase some: contraste 2,08:1 no Pôr do sol e 1,8:1 no Clássico (aparência) | 02 | Pendente | | Único rótulo de seção sem color: theme.muted (app/account/settings.tsx:85). No escuro está ok. |
 | R3-43 | P3 | O aviso "foram para a sacola" cobre o título e o campo da Busca (busca) | 02 | Pendente | |  |
-| R3-44 | P3 | Em Meus pedidos a barra de progresso diz "Pendente" enquanto o selo diz "Aguardando PIX" (pedidos) | 02, 06 | Pendente | |  |
+| R3-44 | P3 | Em Meus pedidos a barra de progresso diz "Pendente" enquanto o selo diz "Aguardando PIX" (pedidos) | 02, 06, 07 | Pendente | |  |
 | R3-45 | P3 | A tela do PIX mostra um ✓ de concluído antes do pagamento (pagamento PIX) | 02 | Pendente | |  |
 | R3-46 | P3 | Com fonte 1,4×, o endereço e a frase do Início cortam com "…" (início) | 02, 06 | Pendente | |  |
 | R3-47 | P1 | Pedido duplicado com internet ruim: o pedido é criado mas a resposta se perde, o checkout diz "Seu pedido ainda não foi enviado" e, ao voltar à sacola ou recarregar e confirmar de novo, a loja recebe dois pedidos iguais (checkout) | 08 | Pendente | | A chave de idempotência (checkoutKey(), app/checkout.tsx:41) fica só no useState (linha 71) e não é guardada com pagamento, gorjeta e troco. Ficando na tela e tocando de novo, não duplica. |
@@ -76,7 +76,7 @@ Relatórios das personas 11 e 12 ficaram em `.qa/reports/rodada-3/` e se perdera
 | R3-61 | P2 | A cliente não recebe notificação quando o pedido sai para entrega; chegam só Aceito, Preparando, Pronto e Entregue (notificações) | 15 | Pendente | |  |
 | R3-62 | P3 | "Cheguei na loja" do motoboy fica atrás da barra de abas (central do entregador) | 15 | Pendente | | Deixa o R3-14 parcial. |
 | R3-63 | P3 | "Avaliar pedido" continua aparecendo depois de avaliar (pedidos) | 15 | Pendente | |  |
-| R3-64 | P3 | Mapa do motoboy: o aviso de falha fala em "salvar" e o botão "Mover o mapa" tem 44 dp (central do entregador) | 15 | Pendente | |  |
+| R3-64 | P3 | Mapa do motoboy: o aviso de falha fala em "salvar" e o botão "Mover o mapa" tem 44 dp (central do entregador) | 15, 07 | Pendente |  | A persona 07 viu o mesmo aviso "salvar" no mapa do acompanhamento da cliente. |
 | R3-65 | P2 | Meus pedidos com fonte grande: o selo "Pedido recebido" passa da borda do cartão e da tela, os rótulos da barra de etapas grudam ("PendenteAceitoPreparando…") e a barra não tem papel nem valor para o leitor de tela (pedidos) | 06 | Pendente | |  |
 | R3-66 | P2 | Lista de lojas do Início corta a taxa em "Entrega R$ …" com fonte grande, nas 5 lojas, no claro e no escuro (início) | 06 | Pendente | | O leitor de tela lê o valor certo. Deixa o R2-28 parcial. |
 | R3-67 | P2 | Barra "Ver sacola": nome da loja com contraste 2,72:1 (11 px, branco a 80% sobre o rosa) e cortado em "Loja Simu…" (sacola) | 06 | Pendente | |  |
@@ -86,11 +86,18 @@ Relatórios das personas 11 e 12 ficaram em `.qa/reports/rodada-3/` e se perdera
 | R3-71 | P3 | Leitor de tela perde contexto: erro sem aria-describedby, grupo "Ponto da carne" sem nome, campo só de leitura que repete o endereço no checkout, status sem aviso falado (vários) | 06 | Pendente | |  |
 | R3-72 | P3 | "?" amarelo em Meus pedidos parece botão, mas não faz nada (pedidos) | 06 | Pendente | |  |
 | R3-73 | P3 | Sugestões para baixa visão, como "Mostrar senha" (login / cadastro) | 06 | Pendente | | Melhoria. |
+| R3-74 | P2 | Só no computador, a apresentação ocupa a tela toda fora da coluna de 600 px: fotos apagadas atrás do círculo, balões longe do mascote, cartão "Novo pedido!" com ~1.130 px e Continuar de ponta a ponta (apresentação) | 07 | Pendente | | No tablet a mesma tela está certa. |
+| R3-75 | P3 | No computador, o aviso "foi para a sacola" fica no canto esquerdo, fora da coluna, por cima do cabeçalho da loja (loja) | 07 | Pendente | | Parecido com o R3-43 (aviso cobrindo a Busca). |
+| R3-76 | P3 | No mapa do acompanhamento da cliente, os nomes dos pontos ficam cortados (acompanhar pedido) | 07 | Pendente | |  |
+| R3-77 | P3 | Círculos decorativos do fundo cortados em linha reta na borda da coluna (tela larga) | 07 | Pendente | |  |
+| R3-78 | P3 | Enter no campo Nome do cadastro tira o foco do formulário (criar conta) | 07 | Pendente | |  |
+| R3-79 | P3 | Pequenos polimentos de tela larga (vários) | 07 | Pendente | | Lista no relatório. |
 
 ### Reverificação (rodada 3)
 
 | Persona | Itens reconferidos | Confirmados | Parciais | Voltaram | Observação |
 |---|---|---|---|---|---|
+| 07-cliente-tablet-desktop | 9 | 9 | 0 | 0 | R2-31, R2-32, R2-79 a R2-83, R1-38 e R1-50 (frente H). R2-96 (lojista no tablet) fora da área. Play: 32 telas, sem alvo pequeno, rótulo faltando, crash ou 5xx. Também viu R3-41, R3-44 e R3-64. Relatório em `qa/reports/rodada-3/07-cliente-tablet-desktop.md`. |
 | 06-cliente-acessibilidade | 25 | 24 | 1 | 0 | R2-28 parcial (R3-66). Confirmados os da frente F e do cliente, inclusive R2-39, R1-18 (lado do cliente), R1-38/R3-26, R3-02 e R3-32. Play: 69 auditorias, sem rótulo/papel faltando, crash ou 5xx; os 33 alvos pequenos são as abas Início/Perfil (R3-69). Leitor de tela lido no navegador, não com TalkBack. Também viu R3-44 e R3-46. Relatório em `qa/reports/rodada-3/06-cliente-acessibilidade.md`. |
 | 15-ponta-a-ponta | 21 | 19 | 2 | 0 | R2-65 parcial (R3-59) e R3-14 parcial (R3-62). Três telas em tempo real (0–6 s) em todas as etapas, inclusive cancelamento e recusa. Contêiner reiniciou no meio e tudo foi refeito na base nova; pontos do Clube gravados direto no banco. Não verificados: excluir conta, privacidade, R1-03, R1-50, R2-84 e R3-09 a R3-12. Relatório em `qa/reports/rodada-3/15-ponta-a-ponta.md`. |
 | 03-cliente-assistente | 9 | 8 | 1 | 0 | R2-16 parcial: "Repetir último pedido" responde, mas o Confirmar dá 500 (R3-52). Confirmados R2-17, R2-18, R2-61 a R2-64, R1-31 e R1-14 (Ajuda sem o chat). R2-62 só no web. O contêiner reiniciou no meio; conta e endereço recriados pela API local. Relatório em `qa/reports/rodada-3/03-cliente-assistente.md`. |
