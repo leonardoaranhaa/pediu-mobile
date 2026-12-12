@@ -5,7 +5,7 @@ Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens 
 
 Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Voltou (R2)** / **Voltou (R3)** (estava corrigido e a rodada seguinte viu o problema de novo) · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
 
-Rodada 3: 32 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 19 pendentes, de 51. Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+Rodada 3: 32 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 25 pendentes, de 57. Rodada 2: 100 corrigidos, 3 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
 
 ## Rodada 3 (reverificação sobre a versão com as correções da rodada 2)
 
@@ -49,7 +49,7 @@ Relatórios das personas 11 e 12 ficaram em `.qa/reports/rodada-3/` e se perdera
 | R3-34 | P2 | Cliente sem nenhum endereço salvo abre o fechamento com erro vermelho "Este endereço ainda não tem um ponto no mapa… salve de novo" e um "Tentar de novo" que não faz nada; "Cadastrar endereço" fica três telas abaixo (checkout) | 05, 04, 02 | Pendente | | O servidor manda o mesmo motivo para endereço sem ponto e para nenhum endereço (server/domain/serviceability.ts:159). Conferir se o R3-24 piorou o caso. |
 | R3-35 | P2 | Item vendido por kg aparece como unidade: produto sem "kg" nem meio quilo, sacola "R$ 6,90 cada", fechamento "2 × Banana prata" e a barra conta quilos como itens (18 itens) (produto / sacola / checkout) | 05 | Pendente | | A busca mostra "/ kg". |
 | R3-36 | P3 | Trocar a sacola apaga tudo sem dizer quanto se perde e sem desfazer (sacola) | 05 | Pendente | |  |
-| R3-37 | P3 | Busca não tolera erro de digitação e cartões de mercado usam ícone de talher (busca) | 05, 02 | Pendente | |  |
+| R3-37 | P3 | Busca não tolera erro de digitação e cartões de mercado usam ícone de talher (busca) | 05, 02, 03 | Pendente | |  |
 | R3-38 | P3 | Depois de cadastrar o endereço vindo do fechamento, o app fica em Meus endereços em vez de voltar ao fechamento (endereço / checkout) | 05, 02 | Pendente | |  |
 | R3-39 | P2 | Cupom abaixo do mínimo diz só "Valor mínimo não atingido", sem o mínimo nem quanto falta, seguido de "Confira o código…" (que está certo); a mesma dica genérica aparece para cupom já usado; "Seus cupons" do Clube não mostram mínimo nem teto (checkout / clube) | 04 | Pendente | | O Vantagens mostra mínimo e teto. |
 | R3-40 | P3 | Pediu Vantagens vazio diz "Os cupons abaixo valem…" sem cupom abaixo, e os cupons pessoais não aparecem ali (vantagens) | 04 | Pendente | |  |
@@ -64,11 +64,18 @@ Relatórios das personas 11 e 12 ficaram em `.qa/reports/rodada-3/` e se perdera
 | R3-49 | P2 | Toque duplo atravessa a folha que está fechando: o segundo toque em Adicionar cai na aba Pedidos; uma vez o segundo "Pular" da abertura abriu Notificações (início / abertura) | 08 | Pendente | |  |
 | R3-50 | P2 | Loja aberta sem internet diz "Esta loja ainda não está disponível." em vez de "Sem conexão" (loja) | 08 | Pendente | | Volta sozinha quando a internet volta. |
 | R3-51 | P3 | Notificações sem conta não tem botão para entrar (notificações) | 08 | Pendente | |  |
+| R3-52 | P1 | "Confirmar" do assistente sempre falha: em "Repetir último pedido", Confirmar mostra "Não consegui confirmar agora" e a API responde 500 em pediu.assistant.confirm; Cancelar também dá 500 (3 de 3) (assistente) | 03 | Pendente | | Causa provável pelo log: new Date dentro de um sql`` em server/assistant-confirmations.ts:161, recusado pelo driver; deve quebrar toda confirmação do assistente (loja e motoboy também). Pelo código, se funcionasse, faria o pedido na hora em PIX sem mostrar pagamento, endereço nem valor. |
+| R3-53 | P2 | Depois de abrir o assistente pela Ajuda, o voltar cai no Início com o endereço em /?tab=profile (ajuda / assistente) | 03 | Pendente | | Mesma família do R3-25; sem abrir o chat, a Ajuda volta certo ao Perfil. |
+| R3-54 | P3 | Conversa reaberta mostra "Toque em Confirmar" sem o botão Confirmar (assistente) | 03 | Pendente | |  |
+| R3-55 | P3 | Perguntas comuns sem a palavra "pedido" viram uma busca com resposta estranha (assistente) | 03 | Pendente | |  |
+| R3-56 | P3 | O aviso "Sem conexão: a voz precisa de internet" continua depois que a internet volta (assistente) | 03 | Pendente | |  |
+| R3-57 | P3 | Links do chat não voltam para o chat, e o rascunho se perde ao fechar (assistente) | 03 | Pendente | |  |
 
 ### Reverificação (rodada 3)
 
 | Persona | Itens reconferidos | Confirmados | Parciais | Voltaram | Observação |
 |---|---|---|---|---|---|
+| 03-cliente-assistente | 9 | 8 | 1 | 0 | R2-16 parcial: "Repetir último pedido" responde, mas o Confirmar dá 500 (R3-52). Confirmados R2-17, R2-18, R2-61 a R2-64, R1-31 e R1-14 (Ajuda sem o chat). R2-62 só no web. O contêiner reiniciou no meio; conta e endereço recriados pela API local. Relatório em `qa/reports/rodada-3/03-cliente-assistente.md`. |
 | 08-cliente-impaciente | 15 | 15 | 0 | 0 | R2-33/R1-16, R2-34, R2-35, R2-84 a R2-88, R1-17, R1-34, R1-50, R1-52, P-10, R1-04. R2-86 confirmado pela página do produto (a folha da home quebra antes: R3-48). Internet ruim simulada cortando a resposta da criação do pedido; pedidos de teste #12–#16 cancelados no fim. Relatório em `qa/reports/rodada-3/08-cliente-impaciente.md`. |
 | 02-cliente-noturno-temas | 27 | 26 | 1 | 0 | R2-60 parcial: "Aparência" ainda abre "Configurações" (tema no botão "Personalizar") e o visitante segue sem Aparência no Perfil. R1-13 não reverificado. Play: 46 telas, sem alvo pequeno, rótulo faltando, crash ou 5xx. Também viu R3-34, R3-37 e R3-38. Relatório em `qa/reports/rodada-3/02-cliente-noturno-temas.md`. |
 | 04-cliente-cupons | 13 | 13 | 0 | 0 | R1-02, R1-15, R1-49, R2-19, R2-20, R2-34, R2-65 a R2-70, R2-82. Quase tudo rodou num Metro na :8082 enquanto a :8081 estava parada; o cupom abaixo do mínimo foi refeito na :8081. Sem cupons semeados: a persona criou 2 cupons pessoais e deu pontos do Clube à própria conta. Também viu o R3-34. Relatório em `qa/reports/rodada-3/04-cliente-cupons.md`. |
@@ -99,7 +106,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R2-13 | P2 | Ilustrações do onboarding ilegíveis no escuro e com cores do Clássico (onboarding) | 02 | Corrigido | 04b0ac2 | As cores das ilustrações seguem a paleta e o modo: topo, cartões, balões, chips e o ✓ da paleta em uso ficam legíveis no escuro e sem o vermelho do Clássico. |
 | R2-14 | P2 | Com fonte grande, Termos de uso vira uma letra por linha (segurança e privacidade) | 02 | Corrigido | df9f2cf | O "Aceito/Pendente" fica embaixo do título, então "Termos de uso" não vira uma letra por linha com fonte grande. |
 | R2-15 | P2 | Botões rosa com texto branco abaixo do contraste no escuro (tour/busca/ajuda) | 02 | Corrigido | 7ac409d | Botões e chips na cor da paleta usam a cor de texto própria dela (escura no escuro): tour, chip Tudo/Preço/Aplicar da Busca, Ajuda e Mercado. |
-| R2-16 | P2 | Sugestões do assistente não fazem nada sem IA, nem o que o app já sabe (assistente) | 03 | Corrigido | d59ceda, d395355, 984fa4e | Sem IA, as sugestões e perguntas simples (perto, pedidos, repetir último pedido, sacola, cupons, busca) respondem com os dados do app, com aviso de que o assistente inteligente está desligado e link para a tela certa. |
+| R2-16 | P2 | Sugestões do assistente não fazem nada sem IA, nem o que o app já sabe (assistente) | 03 | Parcial | d59ceda, d395355, 984fa4e | Sem IA, as sugestões e perguntas simples (perto, pedidos, repetir último pedido, sacola, cupons, busca) respondem com os dados do app, com aviso de que o assistente inteligente está desligado e link para a tela certa. Rodada 3: "Repetir último pedido" responde, mas o Confirmar falha com 500 (R3-52). |
 | R2-17 | P2 | Sem internet o chat fica mudo, perde a 2ª mensagem e culpa o assistente (assistente) | 03 | Corrigido | d395355 | Sem internet aparece "Sem conexão", cada mensagem fica como "Não enviada" com "Enviar de novo", o campo guarda o texto e há um "Pensando…" na espera. |
 | R2-18 | P2 | Texto 'Ele reage quando…' com contraste 2,11 no Estúdio (claro) (aparência/estúdio) | 03 | Corrigido | bada947 | No Estúdio, a frase do preview vivo usa a cor de texto cheia sobre o cartão escuro, sem transparência. |
 | R2-19 | P2 | Cupom aplicado some sem aviso ao sair do checkout ou recarregar (checkout) | 04 | Corrigido | 12495a6 | Cupom, pagamento e gorjeta ficam salvos por loja (1 dia) e voltam ao sair do checkout ou recarregar; cupom recusado mostra o motivo. |
