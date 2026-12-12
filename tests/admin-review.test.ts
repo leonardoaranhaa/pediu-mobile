@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appRouter } from "../server/routers";
 import * as db from "../server/db";
+import * as passwordAuth from "../server/password-auth";
 import { describeAuditEntry } from "../shared/admin-audit";
 import { courierDocumentGaps, reviewReasonError } from "../shared/admin-review";
 
@@ -160,6 +161,49 @@ describe("Admin reviews say why and refuse unsafe approvals", () => {
     expect(list).toHaveBeenLastCalledWith(50, 0, undefined);
   });
 
+  it("lists a refused store with the reason the team gave (QA R3-20)", async () => {
+    vi.spyOn(db, "listAdminStores").mockResolvedValue([{ id: 7, name: "Lanchonete" }] as any);
+    vi.spyOn(db, "attachStoreOps").mockImplementation(async (rows: any[]) =>
+      rows.map((row) => ({ ...row, approvalStatus: "rejected" })) as any,
+    );
+    const reasons = vi
+      .spyOn(db, "attachStoreReviewReasons")
+      .mockImplementation(async (rows: any[]) => rows.map((row) => ({ ...row, reviewReason: "Cardápio sem preços" })));
+    await expect(caller().admin.stores({ limit: 50, offset: 0 })).resolves.toMatchObject([
+      { id: 7, approvalStatus: "rejected", reviewReason: "Cardápio sem preços" },
+    ]);
+    expect(reasons).toHaveBeenCalledWith([{ id: 7, name: "Lanchonete", approvalStatus: "rejected" }]);
+  });
+
+  it("records each password reset code in the audit trail (QA R3-18)", async () => {
+    vi.spyOn(passwordAuth, "issuePasswordReset").mockResolvedValue({
+      code: "12345678",
+      expiresAt: "2026-12-12T15:30:00.000Z",
+      userId: 42,
+      email: "maria@test.local",
+    });
+    const audit = vi.spyOn(db, "createAdminAuditLog").mockResolvedValue(1);
+    await expect(caller().admin.issuePasswordReset({ email: "maria@test.local" })).resolves.toEqual({
+      code: "12345678",
+      expiresAt: "2026-12-12T15:30:00.000Z",
+      email: "maria@test.local",
+    });
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({ actorId: 1, action: "password_reset_issued", entityType: "user", entityId: 42 }),
+    );
+    expect(auditMetadata(audit)).not.toHaveProperty("code");
+    const view = describeAuditEntry({
+      action: "password_reset_issued",
+      entityType: "user",
+      entityId: 42,
+      metadata: JSON.stringify(auditMetadata(audit)),
+      actorName: "Admin Simulação",
+      entityName: "Maria",
+    });
+    expect(view.title).toBe("Código de nova senha gerado para Maria (maria@test.local)");
+    expect(view.detail).toContain("Por Admin Simulação");
+  });
+
   it("opens one order with its items for the team", async () => {
     vi.spyOn(db, "getAdminOrderDetail").mockResolvedValue({
       order: { id: 6 },
@@ -189,6 +233,8 @@ describe("Review rules shared by the screens and the server", () => {
 });
 
 describe("Audit trail in plain Portuguese", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("names the decision, the store and who made it", () => {
     const view = describeAuditEntry({
       action: "store_reviewed",
@@ -198,9 +244,56 @@ describe("Audit trail in plain Portuguese", () => {
       actorName: "Admin Simulação",
       entityName: "Loja Simulada 2",
     });
-    expect(view.title).toBe("Loja Loja Simulada 2 recusada");
+    expect(view.title).toBe("Loja Simulada 2 recusada");
     expect(view.detail).toContain("Por Admin Simulação");
     expect(view.detail).toContain("Motivo: Cardápio sem preços");
+  });
+
+  it("does not repeat \"Loja\" and says what changed in the AI settings (QA R3-21)", () => {
+    const store = (entityName: string) =>
+      describeAuditEntry({
+        action: "store_reviewed",
+        entityType: "store",
+        entityId: 6,
+        metadata: JSON.stringify({ decision: "approved" }),
+        entityName,
+      }).title;
+    expect(store("Loja Simulada 5")).toBe("Loja Simulada 5 aprovada");
+    expect(store("Padaria Nova")).toBe("Loja Padaria Nova aprovada");
+
+    const ai = describeAuditEntry({
+      action: "ai_settings_updated",
+      entityType: "platform_settings",
+      entityId: 1,
+      metadata: JSON.stringify({
+        changes: { creditPrice: { from: "1.00", to: "0.50" }, dailyCap: { from: "40", to: "20" } },
+      }),
+    });
+    expect(ai.title).toBe(
+      "Configuração de IA: preço do crédito de R$ 1,00 para R$ 0,50; limite diário de 40 para 20",
+    );
+  });
+
+  it("records the old and new AI settings (QA R3-21)", async () => {
+    vi.spyOn(db, "getPlatformSettings").mockResolvedValue({
+      textModel: "gpt-x",
+      imageModel: "img-x",
+      imageQuality: "medium",
+      speechModel: "voz-x",
+      creditPrice: "1.00",
+      dailyCap: 40,
+    } as any);
+    vi.spyOn(db, "updatePlatformSettings").mockResolvedValue({} as any);
+    const audit = vi.spyOn(db, "createAdminAuditLog").mockResolvedValue(1);
+    await caller().admin.intelligenceUpdate({
+      textModel: "gpt-x",
+      imageModel: "img-x",
+      imageQuality: "medium",
+      speechModel: "voz-x",
+      creditPrice: "0,5",
+      dailyCap: "40",
+    });
+    expect(auditMetadata(audit).changes).toEqual({ creditPrice: { from: "1.00", to: "0.50" } });
   });
 
   it("never shows the raw codes", () => {

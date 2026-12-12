@@ -76,8 +76,9 @@ export const adminRouter = router({
   issuePasswordReset: adminProcedure
     .input(z.object({ email: z.string().trim().email().max(320) }))
     .mutation(async ({ ctx, input }) => {
+      let issued: Awaited<ReturnType<typeof issuePasswordReset>>;
       try {
-        return await issuePasswordReset({
+        issued = await issuePasswordReset({
           email: input.email,
           createdByUserId: ctx.user.id,
         });
@@ -90,6 +91,15 @@ export const adminRouter = router({
               : "Não foi possível gerar o código.",
         });
       }
+      // A code opens someone else's account: the trail says who made it, for whom.
+      await db.createAdminAuditLog({
+        actorId: ctx.user.id,
+        action: "password_reset_issued",
+        entityType: "user",
+        entityId: issued.userId,
+        metadata: JSON.stringify({ email: issued.email, expiresAt: issued.expiresAt }),
+      });
+      return { code: issued.code, expiresAt: issued.expiresAt, email: issued.email };
     }),
 
   stores: adminProcedure
@@ -99,8 +109,10 @@ export const adminRouter = router({
       }),
     )
     .query(async ({ input }) =>
-      db.attachStoreOps(
-        await db.listAdminStores(input.limit, input.offset, input.approval),
+      db.attachStoreReviewReasons(
+        await db.attachStoreOps(
+          await db.listAdminStores(input.limit, input.offset, input.approval),
+        ),
       ),
     ),
 
@@ -444,7 +456,17 @@ export const adminRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      const before = await db.getPlatformSettings();
       const settings = await db.updatePlatformSettings(input);
+      // The trail says what changed: "preço do crédito de R$ 1,00 para R$ 0,50".
+      const changes: Record<string, { from: string; to: string }> = {};
+      for (const key of Object.keys(input) as (keyof typeof input)[]) {
+        const from = before[key] == null ? "" : String(before[key]);
+        const to = String(input[key]);
+        const same =
+          key === "creditPrice" ? Number(from) === Number(to) : from === to;
+        if (!same) changes[key] = { from, to };
+      }
       await db.createAdminAuditLog({
         actorId: ctx.user.id,
         action: "ai_settings_updated",
@@ -453,9 +475,11 @@ export const adminRouter = router({
         metadata: JSON.stringify({
           textModel: input.textModel,
           imageModel: input.imageModel,
+          imageQuality: input.imageQuality,
           speechModel: input.speechModel,
           creditPrice: input.creditPrice,
           dailyCap: input.dailyCap,
+          changes,
         }),
       });
       return settings;

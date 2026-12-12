@@ -27,6 +27,7 @@ const ENTITY_LABELS: Record<string, string> = {
   platform_settings: "Configuração de IA",
   generated_ad: "Anúncio",
   review: "Avaliação",
+  user: "Conta",
 };
 
 const TICKET_STATUS: Record<string, string> = {
@@ -58,8 +59,11 @@ function text(value: unknown) {
 
 function subject(entry: AuditEntryInput, metadata: Record<string, unknown>) {
   const label = ENTITY_LABELS[entry.entityType] ?? "Registro";
+  // There is one platform configuration: "#1" says nothing.
+  if (entry.entityType === "platform_settings") return label;
   const name = text(entry.entityName) ?? text(metadata.storeName) ?? text(metadata.courierName);
-  if (name) return `${label} ${name}`;
+  // "Loja Simulada 5" stays as is, not "Loja Loja Simulada 5".
+  if (name) return name.toLowerCase().startsWith(`${label.toLowerCase()} `) ? name : `${label} ${name}`;
   return entry.entityId ? `${label} #${entry.entityId}` : label;
 }
 
@@ -72,6 +76,37 @@ function storeChanges(metadata: Record<string, unknown>) {
   if (typeof metadata.flashEtaMaxMinutes === "number")
     parts.push(`Flash em até ${metadata.flashEtaMaxMinutes} min`);
   return parts.join(", ");
+}
+
+const AI_SETTING_LABELS: Record<string, string> = {
+  textModel: "modelo de texto",
+  imageModel: "modelo de imagem",
+  imageQuality: "qualidade das imagens",
+  speechModel: "modelo de voz",
+  creditPrice: "preço do crédito",
+  dailyCap: "limite diário",
+};
+
+const IMAGE_QUALITY: Record<string, string> = { low: "baixa", medium: "média", high: "alta" };
+
+function aiSettingValue(key: string, value: unknown) {
+  const raw = typeof value === "string" || typeof value === "number" ? String(value) : "";
+  if (key === "creditPrice") return raw ? formatBrl(raw) : "sem valor";
+  if (key === "imageQuality") return IMAGE_QUALITY[raw] ?? (raw || "sem valor");
+  return raw || "sem valor";
+}
+
+/** "preço do crédito de R$ 1,00 para R$ 0,50; limite diário de 40 para 20". */
+function aiSettingChanges(metadata: Record<string, unknown>) {
+  const changes = metadata.changes;
+  if (!changes || typeof changes !== "object") return null;
+  const parts = Object.entries(changes as Record<string, { from?: unknown; to?: unknown }>)
+    .filter(([key, change]) => AI_SETTING_LABELS[key] && change && typeof change === "object")
+    .map(
+      ([key, change]) =>
+        `${AI_SETTING_LABELS[key]} de ${aiSettingValue(key, change.from)} para ${aiSettingValue(key, change.to)}`,
+    );
+  return parts.length ? parts.join("; ") : "salva sem mudanças";
 }
 
 function headline(entry: AuditEntryInput, metadata: Record<string, unknown>) {
@@ -109,8 +144,10 @@ function headline(entry: AuditEntryInput, metadata: Record<string, unknown>) {
         ? `${who} concluída: ${mismatches} diferença(s)`
         : `${who} concluída`;
     }
-    case "ai_settings_updated":
-      return `${who} alterada`;
+    case "ai_settings_updated": {
+      const changes = aiSettingChanges(metadata);
+      return changes ? `${who}: ${changes}` : `${who} alterada`;
+    }
     case "ad_publish":
       return `${who} publicado`;
     case "ad_archive":
@@ -119,6 +156,12 @@ function headline(entry: AuditEntryInput, metadata: Record<string, unknown>) {
       return `${who} retirada após denúncia`;
     case "review_kept":
       return `${who} mantida após denúncia`;
+    case "password_reset_issued": {
+      const email = text(metadata.email);
+      const name = text(entry.entityName);
+      const account = name && email && name !== email ? `${name} (${email})` : email ?? who;
+      return `Código de nova senha gerado para ${account}`;
+    }
     default:
       return `${who}: ação registrada`;
   }

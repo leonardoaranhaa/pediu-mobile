@@ -6,6 +6,7 @@ import { AdminGate, AdminListState } from "@/components/admin/admin-ui";
 import { Card, Page, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
+import { formatBrl } from "@/shared/admin-audit";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
@@ -32,7 +33,11 @@ export default function AdminDashboard() {
   const data = overview.data;
 
   return (
-      <Page title="Painel do Pediu" eyebrow="EQUIPE PEDIU" back={false}>
+      <Page
+        title="Painel do Pediu"
+        eyebrow="EQUIPE PEDIU"
+        onBack={() => (router.canGoBack() ? router.back() : router.replace("/account/profile"))}
+      >
       <View style={styles.hero}>
         <MaterialIcons name="dashboard" size={22} color={THEMED_TOKENS.accent} />
         <Text style={styles.heroTitle}>Painel da equipe</Text>
@@ -50,7 +55,7 @@ export default function AdminDashboard() {
           <Metric label="Pagamentos pendentes" value={data.pendingPayments} tone="accent" />
           <Metric label="Pagamentos falhos" value={data.failedPayments} tone="primary" />
           <Metric label="Gorjetas repassadas" value={data.tipsSettled} />
-          <Metric label="Volume de gorjetas" value={`R$ ${Number(data.tipsSettledAmount).toFixed(0)}`} tone="accent" />
+          <Metric label="Volume de gorjetas" value={formatBrl(data.tipsSettledAmount)} tone="accent" />
           <Metric label="Chamados abertos" value={data.openSupportTickets} />
           <Metric label="Lojas Flash" value={data.flashStores} tone="accent" />
         </View>
@@ -71,11 +76,11 @@ export default function AdminDashboard() {
         onPress={() => router.push("/admin/stores")}
       />
       <Row icon="receipt-long" title="Pedidos" subtitle={data ? `${data.pendingOrders} na fila · ${data.flashOrdersToday} Flash hoje` : "Fila e filtros"} onPress={() => router.push("/admin/orders")} />
-      <Row icon="savings" title="Gorjetas" subtitle={data ? `${data.tipsSettled} repassadas · R$ ${Number(data.tipsSettledAmount).toFixed(2).replace(".", ",")}` : "Valores pagos depois da entrega"} onPress={() => router.push("/admin/tips")} />
+      <Row icon="savings" title="Gorjetas" subtitle={data ? `${data.tipsSettled} repassadas · ${formatBrl(data.tipsSettledAmount)}` : "Valores pagos depois da entrega"} onPress={() => router.push("/admin/tips")} />
       <Row icon="payments" title="Pagamentos" subtitle={data ? `${data.pendingPayments} pendentes · ${data.failedPayments} falhos` : "Cobranças e falhas"} onPress={() => router.push("/admin/payments")} />
       <Row icon="account-balance-wallet" title="Crédito / Fiado" subtitle={data ? `${data.creditAccounts} contas de fiado` : "Contas de fiado das lojas"} onPress={() => router.push("/admin/credit")} />
       <Row icon="support-agent" title="Suporte" subtitle={data ? `${data.openSupportTickets} abertos` : "Chamados e respostas"} onPress={() => router.push("/admin/support")} />
-      <Row icon="outlined-flag" title="Denúncias" subtitle="Avaliações denunciadas por clientes e lojas" onPress={() => router.push("/admin/reports" as never)} />
+      <Row icon="outlined-flag" title="Denúncias" subtitle={data ? `${data.openReviewReports} aguardando · avaliações denunciadas` : "Avaliações denunciadas por clientes e lojas"} onPress={() => router.push("/admin/reports" as never)} />
       <Row icon="security" title="Auditoria" subtitle="Quem decidiu o quê, e por quê" onPress={() => router.push("/admin/audit")} />
       <Row icon="auto-awesome" title="Inteligência e créditos" subtitle="Modelos, preço, uso por loja e anúncios" onPress={() => router.push("/admin/intelligence" as never)} />
 
@@ -103,7 +108,8 @@ const styles = themedStyleSheet(() => ({
   heroBody: { color: "rgba(255,244,232,0.72)", fontSize: 12, lineHeight: 18 },
   metrics: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   metric: {
-    width: "48%",
+    flexGrow: 1,
+    flexBasis: "40%",
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,

@@ -76,6 +76,7 @@ import {
   accountRoles,
   accountPrefs,
   storeOps,
+  reviewReports,
   adCredits,
   adCreditPurchases,
   platformSettings,
@@ -991,6 +992,22 @@ export async function listAdminStores(
   }
 }
 
+/** Reported reviews still waiting for the team's decision. */
+async function countOpenReviewReports(): Promise<number> {
+  const db = await getDb();
+  if (!db) return 0;
+  try {
+    const [row] = await db
+      .select({ value: sql<number>`count(*)` })
+      .from(reviewReports)
+      .where(eq(reviewReports.status, "open"));
+    return Number(row?.value ?? 0);
+  } catch (error) {
+    if (isMissingRelation(error)) return 0;
+    throw error;
+  }
+}
+
 /** Stores waiting for the team's review. */
 async function countPendingStores(): Promise<number> {
   const db = await getDb();
@@ -1348,10 +1365,11 @@ export async function listAdminAuditLogs(
         .from(courierProfiles)
         .where(inArray(courierProfiles.id, courierIds))
     : [];
-  const [actors, storeNames, courierNames] = await Promise.all([
+  const [actors, storeNames, courierNames, accountNames] = await Promise.all([
     adminUserNames(rows.map((row) => row.actorId)),
     adminStoreNames(idsOf("store")),
     adminUserNames(courierUsers.map((row) => row.userId)),
+    adminUserNames(idsOf("user")),
   ]);
   const courierUserByProfile = new Map(courierUsers.map((row) => [row.id, row.userId]));
   return rows.map((row) => {
@@ -1361,8 +1379,45 @@ export async function listAdminAuditLogs(
       const userId = courierUserByProfile.get(row.entityId);
       entityName = userId ? courierNames.get(userId) ?? null : null;
     }
+    if (row.entityId && row.entityType === "user") entityName = accountNames.get(row.entityId) ?? null;
     return { ...row, actorName: actors.get(row.actorId) ?? null, entityName };
   });
+}
+
+/**
+ * The reason the team gave when it refused each rejected store, so the admin
+ * list shows it without opening the audit trail (QA R3-20).
+ */
+export async function attachStoreReviewReasons<
+  T extends { id: number; approvalStatus: StoreApprovalStatus },
+>(rows: T[]): Promise<Array<T & { reviewReason: string | null }>> {
+  const rejected = rows.filter((row) => row.approvalStatus === "rejected").map((row) => row.id);
+  const reasons = new Map<number, string | null>();
+  const db = await getDb();
+  if (db && rejected.length) {
+    const logs = await db
+      .select({ entityId: adminAuditLogs.entityId, metadata: adminAuditLogs.metadata })
+      .from(adminAuditLogs)
+      .where(
+        and(
+          eq(adminAuditLogs.action, "store_reviewed"),
+          eq(adminAuditLogs.entityType, "store"),
+          inArray(adminAuditLogs.entityId, rejected),
+        ),
+      )
+      .orderBy(desc(adminAuditLogs.createdAt), desc(adminAuditLogs.id));
+    for (const log of logs) {
+      if (log.entityId === null || reasons.has(log.entityId)) continue;
+      let reason: unknown = null;
+      try {
+        reason = log.metadata ? JSON.parse(log.metadata).reason : null;
+      } catch {
+        reason = null;
+      }
+      reasons.set(log.entityId, typeof reason === "string" && reason.trim() ? reason.trim() : null);
+    }
+  }
+  return rows.map((row) => ({ ...row, reviewReason: reasons.get(row.id) ?? null }));
 }
 
 /** The team's last decision about a store, with the reason it gave. */
@@ -1451,6 +1506,7 @@ export async function getAdminOverview() {
       tipsSettledAmount: "0.00",
       pendingCouriers: 0,
       pendingStores: 0,
+      openReviewReports: 0,
     };
   }
 
@@ -1519,6 +1575,7 @@ export async function getAdminOverview() {
     .from(courierProfiles)
     .where(eq(courierProfiles.status, "pending"));
   const pendingStores = await countPendingStores();
+  const openReviewReports = await countOpenReviewReports();
 
   return {
     users: Number(usersCount?.value ?? 0),
@@ -1539,6 +1596,7 @@ export async function getAdminOverview() {
     tipsSettledAmount: Number(tipsSettledAmount?.value ?? 0).toFixed(2),
     pendingCouriers: Number(pendingCouriers?.value ?? 0),
     pendingStores,
+    openReviewReports,
   };
 }
 

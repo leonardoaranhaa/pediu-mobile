@@ -298,7 +298,7 @@ export async function issuePasswordReset(input: {
     expiresAt,
     createdByUserId: input.createdByUserId,
   });
-  return { code, expiresAt: expiresAt.toISOString() };
+  return { code, expiresAt: expiresAt.toISOString(), userId: user.id, email };
 }
 
 export async function resetAccountPassword(input: {

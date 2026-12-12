@@ -4,6 +4,7 @@ import { AdminGate, AdminListState } from "@/components/admin/admin-ui";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Field, Page, PEDIU, PrimaryButton, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
+import { confirmAction } from "@/lib/confirm";
 import { trpc } from "@/lib/trpc";
 
 const roleLabel: Record<string, string> = {
@@ -28,7 +29,28 @@ export default function AdminUsersPage() {
     { enabled: allowed },
   );
   const [email, setEmail] = useState("");
-  const reset = trpc.admin.issuePasswordReset.useMutation();
+  const utils = trpc.useUtils();
+  const reset = trpc.admin.issuePasswordReset.useMutation({
+    onSuccess: () => void utils.admin.audit.invalidate(),
+  });
+  // A code gives access to someone else's account: say for whom, and ask to
+  // check who is asking before making it (QA R3-18).
+  const issueCode = async () => {
+    const account = email.trim();
+    const confirmed = await confirmAction({
+      title: `Gerar código para ${account}?`,
+      message:
+        "Quem tiver o código entra nesta conta. Confira antes que o pedido veio do dono: responda só para o e-mail cadastrado desta conta, nunca para outro e-mail, telefone ou rede social. O código fica registrado na Auditoria com o seu nome.",
+      confirmText: "Gerar código",
+      cancelText: "Voltar",
+    });
+    if (confirmed) reset.mutate({ email: account });
+  };
+  const changeEmail = (value: string) => {
+    setEmail(value);
+    // A code on screen always matches the e-mail typed above it.
+    if (reset.data || reset.error) reset.reset();
+  };
 
   return (
     <AdminGate title="Usuários" loading={loading} allowed={allowed}>
@@ -47,16 +69,24 @@ export default function AdminUsersPage() {
         </Card>
         <Card>
           <Text style={s.sectionTitle}>Código de nova senha</Text>
-          <Text style={s.muted}>O Pediu não envia e-mail. O código aparece só aqui, vale 30 minutos e deve ser passado para a pessoa.</Text>
-          <Field label="E-mail da conta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+          <Text style={s.muted}>
+            O código aparece só aqui e vale 30 minutos. Antes de gerar, confira que quem pediu é o dono da conta e mande o código só para o e-mail cadastrado nela. Cada código fica na Auditoria.
+          </Text>
+          <Field label="E-mail da conta" value={email} onChangeText={changeEmail} autoCapitalize="none" keyboardType="email-address" />
           {reset.data ? (
-            <Text style={{ color: PEDIU.ink, fontSize: 28, fontWeight: "900", letterSpacing: 4 }}>{reset.data.code}</Text>
+            <View accessibilityLiveRegion="polite" style={{ gap: 4 }}>
+              <Text style={s.label}>
+                {`CÓDIGO PARA ${reset.data.email.toUpperCase()} · VALE ATÉ ${new Date(reset.data.expiresAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`}
+              </Text>
+              <Text selectable style={{ color: PEDIU.ink, fontSize: 28, fontWeight: "900", letterSpacing: 4 }}>{reset.data.code}</Text>
+              <Text style={s.muted}>Mande só para {reset.data.email}. Gerar outro código anula este.</Text>
+            </View>
           ) : null}
           {reset.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{reset.error.message}</Text> : null}
           <PrimaryButton
             title={reset.isPending ? "Gerando..." : "Gerar código"}
             disabled={reset.isPending || !email.includes("@")}
-            onPress={() => reset.mutate({ email: email.trim() })}
+            onPress={() => void issueCode()}
           />
         </Card>
         <AdminListState

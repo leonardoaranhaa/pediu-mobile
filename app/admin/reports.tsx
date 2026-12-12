@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
-import { useRouter } from "expo-router";
-import { AdminListState } from "@/components/admin/admin-ui";
+import { Text, View } from "react-native";
+import { AdminGate, AdminListState } from "@/components/admin/admin-ui";
 import { Pressable } from "@/components/pressable";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Page, PEDIU, s, themedStyleSheet } from "@/components/pediu-page";
@@ -30,7 +29,6 @@ const FILTERS = [
  * everyone (its author gets the reason) or keeps it; either can be undone.
  */
 export default function AdminReportsPage() {
-  const router = useRouter();
   const { user, loading } = useAuth();
   const allowed = user?.role === "admin";
   const [filter, setFilter] = useState<"open" | "all">("open");
@@ -42,27 +40,20 @@ export default function AdminReportsPage() {
     },
   });
 
-  if (loading) return <Page title="Denúncias" eyebrow="OPERAÇÃO"><ActivityIndicator color={PEDIU.coral} /></Page>;
-  if (!allowed) {
-    return (
-      <Page title="Acesso restrito" eyebrow="OPERAÇÃO">
-        <EmptyState icon="lock-outline" title="Somente administradores" body="Denúncias de avaliações exigem papel admin." actionLabel="Voltar" onAction={() => router.back()} />
-      </Page>
-    );
-  }
+  if (loading || !allowed) return <AdminGate title="Denúncias" loading={loading} allowed={allowed}>{null}</AdminGate>;
 
-  const decide = async (reportId: number, decision: "remove" | "keep", authorName: string) => {
+  const decide = async (reportId: number, decision: "remove" | "keep", target: string) => {
     const ok = await confirmAction(
       decision === "remove"
         ? {
-            title: `Retirar a avaliação de ${authorName}?`,
+            title: `Retirar a avaliação de ${target}?`,
             message: "Ela some da página da loja e da nota média para todos. O autor recebe um aviso com o motivo.",
             confirmText: "Retirar",
             cancelText: "Voltar",
             destructive: true,
           }
         : {
-            title: `Manter a avaliação de ${authorName}?`,
+            title: `Manter a avaliação de ${target}?`,
             message: "Ela continua na página da loja. Quem denunciou segue sem vê-la.",
             confirmText: "Manter",
             cancelText: "Voltar",
@@ -72,7 +63,7 @@ export default function AdminReportsPage() {
   };
 
   return (
-    <Page title="Denúncias" eyebrow="OPERAÇÃO">
+    <Page title="Denúncias" eyebrow="PAINEL DO PEDIU">
       <Card>
         <Text style={s.sectionTitle}>Avaliações denunciadas</Text>
         <Text style={s.muted}>
@@ -109,14 +100,17 @@ export default function AdminReportsPage() {
         }
       />
       {query.data?.map((report) => {
-        const authorName = reviewAuthorFirstName(report.authorName);
+        // The whole name: "Cliente 1" and "Cliente 5" must not both read "Cliente".
+        const authorName = report.authorName?.trim() || reviewAuthorFirstName(report.authorName);
+        const storeName = report.storeName ?? `loja #${report.storeId}`;
+        const target = `${authorName} sobre ${storeName}`;
         const status = report.status as ReviewReportStatus;
         const hidden = Boolean(report.hiddenAt);
         const busy = resolve.isPending && resolve.variables?.reportId === report.id;
         return (
           <Card key={report.id}>
             <Text style={s.rowTitle}>
-              {`Avaliação de ${report.authorName?.trim() || authorName} · ${report.storeName ?? `loja #${report.storeId}`}`}
+              {`Avaliação de ${authorName} · ${storeName}`}
             </Text>
             <Text style={s.muted}>
               {`${report.rating} de 5 · escrita em ${when(report.reviewCreatedAt)}${hidden ? " · fora do ar" : ""}`}
@@ -136,10 +130,10 @@ export default function AdminReportsPage() {
             <View style={styles.actions}>
               {status !== "removed" ? (
                 <Pressable
-                  accessibilityLabel={`Retirar avaliação de ${authorName}`}
+                  accessibilityLabel={`Retirar avaliação de ${target}`}
                   disabled={busy}
                   accessibilityState={{ disabled: busy }}
-                  onPress={() => void decide(report.id, "remove", authorName)}
+                  onPress={() => void decide(report.id, "remove", target)}
                   style={[styles.action, styles.actionDanger, busy && styles.disabled]}
                 >
                   <Text style={styles.actionDangerText}>{busy ? "Salvando..." : "Retirar avaliação"}</Text>
@@ -147,10 +141,10 @@ export default function AdminReportsPage() {
               ) : null}
               {status !== "kept" ? (
                 <Pressable
-                  accessibilityLabel={`${status === "removed" ? "Voltar a mostrar" : "Manter"} avaliação de ${authorName}`}
+                  accessibilityLabel={`${status === "removed" ? "Voltar a mostrar" : "Manter"} avaliação de ${target}`}
                   disabled={busy}
                   accessibilityState={{ disabled: busy }}
-                  onPress={() => void decide(report.id, "keep", authorName)}
+                  onPress={() => void decide(report.id, "keep", target)}
                   style={[styles.action, busy && styles.disabled]}
                 >
                   <Text style={styles.actionText}>{status === "removed" ? "Voltar a mostrar" : "Manter avaliação"}</Text>

@@ -29,9 +29,23 @@ describe("Pediu support message contract", () => {
     vi.spyOn(db, "getSupportTicket").mockResolvedValue(ticket);
     vi.spyOn(db, "getSupportTicketMessageByIdempotencyKey").mockResolvedValue(undefined);
     vi.spyOn(db, "createSupportTicketMessage").mockResolvedValue({ id: 603, duplicate: false });
+    const status = vi.spyOn(db, "updateSupportTicketStatus").mockResolvedValue(undefined);
+    vi.spyOn(db, "createAdminAuditLog").mockResolvedValue(1);
     const caller = appRouter.createCaller({ user: admin } as any);
     const result = await caller.pediu.experience.support.messages.send({ ticketId: 501, body: "Estamos analisando.", idempotencyKey: "support-501-3" });
     expect(result.messageId).toBe(603);
+    // QA R3-22: answering an open ticket puts it in progress.
+    expect(status).toHaveBeenCalledWith(501, "in_progress");
+  });
+
+  it("keeps the status of a ticket that is already past open when the team answers", async () => {
+    vi.spyOn(db, "getSupportTicket").mockResolvedValue({ ...ticket, status: "resolved" });
+    vi.spyOn(db, "getSupportTicketMessageByIdempotencyKey").mockResolvedValue(undefined);
+    vi.spyOn(db, "createSupportTicketMessage").mockResolvedValue({ id: 604, duplicate: false });
+    const status = vi.spyOn(db, "updateSupportTicketStatus").mockResolvedValue(undefined);
+    const caller = appRouter.createCaller({ user: admin } as any);
+    await caller.pediu.experience.support.messages.send({ ticketId: 501, body: "Mais algo?", idempotencyKey: "support-501-4" });
+    expect(status).not.toHaveBeenCalled();
   });
 
   it("returns the existing message for a repeated key", async () => {
