@@ -147,6 +147,19 @@ describe("Admin reviews say why and refuse unsafe approvals", () => {
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
+  it("filters stores by review state and counts the ones waiting (QA R3-15)", async () => {
+    const list = vi.spyOn(db, "listAdminStores").mockResolvedValue([{ id: 6, name: "Padaria Nova" }] as any);
+    vi.spyOn(db, "attachStoreOps").mockImplementation(async (rows: any[]) =>
+      rows.map((row) => ({ ...row, approvalStatus: "pending" })) as any,
+    );
+    await expect(caller().admin.stores({ limit: 50, offset: 0, approval: "pending" })).resolves.toMatchObject([
+      { id: 6, approvalStatus: "pending" },
+    ]);
+    expect(list).toHaveBeenCalledWith(50, 0, "pending");
+    await caller().admin.stores({ limit: 50, offset: 0 });
+    expect(list).toHaveBeenLastCalledWith(50, 0, undefined);
+  });
+
   it("opens one order with its items for the team", async () => {
     vi.spyOn(db, "getAdminOrderDetail").mockResolvedValue({
       order: { id: 6 },

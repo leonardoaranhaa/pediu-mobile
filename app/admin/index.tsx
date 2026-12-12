@@ -74,7 +74,12 @@ export default function AdminDashboard() {
         subtitle={data ? `${data.pendingCouriers} em análise` : "Aprovar cadastros"}
         onPress={() => router.push("/admin/couriers")}
       />
-      <Row icon="storefront" title="Estabelecimentos" subtitle={data ? `${data.stores} lojas · ${data.flashStores} Flash` : "Flash, vertical e abertura"} onPress={() => router.push("/admin/stores")} />
+      <Row
+        icon="storefront"
+        title="Estabelecimentos"
+        subtitle={data ? `${data.pendingStores} em análise · ${data.stores} lojas · ${data.flashStores} Flash` : "Aprovar lojas, Flash e abertura"}
+        onPress={() => router.push("/admin/stores")}
+      />
       <Row icon="receipt-long" title="Pedidos" subtitle={data ? `${data.pendingOrders} na fila · ${data.flashOrdersToday} Flash hoje` : "Fila e filtros"} onPress={() => router.push("/admin/orders")} />
       <Row icon="savings" title="Gorjetas" subtitle={data ? `${data.tipsSettled} repassadas · R$ ${Number(data.tipsSettledAmount).toFixed(2).replace(".", ",")}` : "Valores pagos depois da entrega"} onPress={() => router.push("/admin/tips")} />
       <Row icon="payments" title="Pagamentos" subtitle={data ? `${data.pendingPayments} pendentes · ${data.failedPayments} falhos` : "Cobranças e falhas"} onPress={() => router.push("/admin/payments")} />
