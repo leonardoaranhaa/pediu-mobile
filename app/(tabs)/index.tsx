@@ -627,6 +627,11 @@ export default function HomeScreen() {
     [globalCartItems],
   );
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  // The sheet keeps its product while it slides away, so a quick second tap lands on the
+  // sheet instead of going through to the tab bar under it (QA R3-49).
+  const lastSheetProduct = useRef<Product | null>(null);
+  if (selectedProduct) lastSheetProduct.current = selectedProduct;
+  const sheetProduct = selectedProduct ?? lastSheetProduct.current;
   const [showCart, setShowCart] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
   const [deliveryAddress, setDeliveryAddress] = useState("");
@@ -1582,12 +1587,13 @@ export default function HomeScreen() {
           onRequestClose={() => setSelectedProduct(null)}
           {...edgeModalProps}
         >
-          {selectedProduct ? (
+          {sheetProduct ? (
             <ProductModal
-              product={selectedProduct}
+              product={sheetProduct}
+              closing={!selectedProduct}
               onClose={() => setSelectedProduct(null)}
               onAdd={(options, unitPrice, selection) =>
-                addToCart(selectedProduct, options, unitPrice, selection)
+                addToCart(sheetProduct, options, unitPrice, selection)
               }
             />
           ) : null}
@@ -2128,10 +2134,13 @@ function CustomerDiscover({
 
 function ProductModal({
   product,
+  closing = false,
   onClose,
   onAdd,
 }: {
   product: Product;
+  /** The sheet is sliding away: taps are ignored. */
+  closing?: boolean;
   onClose: () => void;
   onAdd: (options: CartOption[], unitPrice: string, selection: OptionSelection) => void;
 }) {
@@ -2149,6 +2158,7 @@ function ProductModal({
   const extra = chosen.reduce((sum, { choice }) => sum + Number(choice.priceDelta ?? 0), 0);
   const unitPrice = (Number.isFinite(base) ? base + extra : 0).toFixed(2);
   const confirm = () => {
+    if (closing) return;
     if (!product.available || detail.data?.storeOpen === false) return;
     if (detail.isLoading || !detail.data) return;
     const missing = missingOptionChoice(groups, selected);
@@ -2275,7 +2285,12 @@ function ProductModal({
             </Text>
             <MaterialIcons name="add" size={19} color={COLORS.white} />
           </PediuPressable>
-          <PediuPressable style={[styles.textButton, { minHeight: 48, justifyContent: "center" }]} onPress={onClose}>
+          <PediuPressable
+            style={[styles.textButton, { minHeight: 48, justifyContent: "center" }]}
+            onPress={() => {
+              if (!closing) onClose();
+            }}
+          >
             <Text style={styles.textButtonLabel}>Voltar</Text>
           </PediuPressable>
         </ScrollView>

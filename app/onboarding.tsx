@@ -141,10 +141,18 @@ export default function OnboardingScreen() {
     setIndex(next);
   }, []);
 
+  // A quick second tap on "Pular" used to land on the bell that takes its place on the
+  // home (QA R3-49): later taps are ignored and the next screen opens once a double tap is over.
+  const leaving = useRef(false);
   const finish = useCallback(async (target: string = routeAfterWelcome()) => {
+    if (leaving.current) return;
+    leaving.current = true;
     rememberOnboardingComplete();
-    await AsyncStorage.setItem(ONBOARDING_STORAGE_KEY, ONBOARDING_COMPLETE_VALUE).catch(() => undefined);
-    await AsyncStorage.removeItem(ONBOARDING_PAGE_KEY).catch(() => undefined);
+    await Promise.all([
+      AsyncStorage.setItem(ONBOARDING_STORAGE_KEY, ONBOARDING_COMPLETE_VALUE).catch(() => undefined),
+      AsyncStorage.removeItem(ONBOARDING_PAGE_KEY).catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, 300)),
+    ]);
     router.replace(target as never);
   }, []);
 
