@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { ActivityIndicator, Image, Text, View } from "react-native";
-import { AdminChip, AdminGate, ReasonPanel } from "@/components/admin/admin-ui";
+import { Text, View } from "react-native";
+import { AdminChip, AdminGate, AdminListState, ReasonPanel } from "@/components/admin/admin-ui";
+import { DocumentPhotos, type DocumentPhoto } from "@/components/admin/document-photos";
 import { useAuth } from "@/hooks/use-auth";
 import { confirmAction } from "@/lib/confirm";
 import { trpc } from "@/lib/trpc";
@@ -61,12 +62,13 @@ export default function AdminCouriersPage() {
         <Card>
           <Text style={s.sectionTitle}>Cadastros para revisão</Text>
           <Text style={s.muted}>
-            A aprovação libera o motoboy para receber corridas perto das lojas. Confira a CNH, o veículo e a foto antes de aprovar.
+            A aprovação libera o motoboy para receber corridas perto das lojas. Confira a CNH, o veículo e a foto antes de aprovar: toque numa foto para vê-la em tamanho grande.
           </Text>
-          {couriers.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-          {!couriers.isLoading && !couriers.data?.length ? (
-            <Text style={s.muted}>Nenhum cadastro encontrado.</Text>
-          ) : null}
+          <AdminListState
+            query={couriers}
+            what="os cadastros de entregadores"
+            empty={<Text style={s.muted}>Nenhum cadastro de entregador ainda.</Text>}
+          />
           {couriers.data?.map((item) => {
             const name = item.user.name?.trim() || "Entregador";
             const gaps = courierDocumentGaps(item.profile);
@@ -98,13 +100,14 @@ export default function AdminCouriersPage() {
                     </Text>
                   }
                 />
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  {[item.profile.documentPhoto, item.profile.vehiclePhoto, item.profile.selfiePhoto]
-                    .filter((photo): photo is string => Boolean(photo))
-                    .map((photo, index) => (
-                      <Image key={`${item.profile.id}-${index}`} source={{ uri: photo }} style={{ width: 72, height: 72, borderRadius: 12 }} />
-                    ))}
-                </View>
+                <DocumentPhotos
+                  owner={name}
+                  photos={[
+                    { label: "Foto da CNH", uri: item.profile.documentPhoto },
+                    { label: "Foto do veículo", uri: item.profile.vehiclePhoto },
+                    { label: "Selfie", uri: item.profile.selfiePhoto },
+                  ].filter((photo): photo is DocumentPhoto => Boolean(photo.uri))}
+                />
                 {gaps.length ? (
                   <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>
                     Documentos que faltam: {gaps.join(", ")}.

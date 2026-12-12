@@ -1,10 +1,9 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
-import { AdminGate } from "@/components/admin/admin-ui";
-import { EmptyState } from "@/components/pediu/empty-state";
-import { Card, Page, PEDIU, Row, s } from "@/components/pediu-page";
+import { AdminGate, AdminListState } from "@/components/admin/admin-ui";
+import { Card, Page, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
@@ -42,16 +41,7 @@ export default function AdminDashboard() {
         </Text>
       </View>
 
-      {overview.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-      {overview.error ? (
-        <EmptyState
-          icon="cloud-off"
-          title="Não foi possível carregar os números"
-          body="Confira a conexão e tente de novo."
-          actionLabel="Recarregar"
-          onAction={() => void overview.refetch()}
-        />
-      ) : null}
+      <AdminListState query={overview} what="os números" empty={null} />
 
       {data ? (
         <View style={styles.metrics}>
@@ -74,7 +64,12 @@ export default function AdminDashboard() {
         subtitle={data ? `${data.pendingCouriers} em análise` : "Aprovar cadastros"}
         onPress={() => router.push("/admin/couriers")}
       />
-      <Row icon="storefront" title="Estabelecimentos" subtitle={data ? `${data.stores} lojas · ${data.flashStores} Flash` : "Flash, vertical e abertura"} onPress={() => router.push("/admin/stores")} />
+      <Row
+        icon="storefront"
+        title="Estabelecimentos"
+        subtitle={data ? `${data.pendingStores} em análise · ${data.stores} lojas · ${data.flashStores} Flash` : "Aprovar lojas, Flash e abertura"}
+        onPress={() => router.push("/admin/stores")}
+      />
       <Row icon="receipt-long" title="Pedidos" subtitle={data ? `${data.pendingOrders} na fila · ${data.flashOrdersToday} Flash hoje` : "Fila e filtros"} onPress={() => router.push("/admin/orders")} />
       <Row icon="savings" title="Gorjetas" subtitle={data ? `${data.tipsSettled} repassadas · R$ ${Number(data.tipsSettledAmount).toFixed(2).replace(".", ",")}` : "Valores pagos depois da entrega"} onPress={() => router.push("/admin/tips")} />
       <Row icon="payments" title="Pagamentos" subtitle={data ? `${data.pendingPayments} pendentes · ${data.failedPayments} falhos` : "Cobranças e falhas"} onPress={() => router.push("/admin/payments")} />

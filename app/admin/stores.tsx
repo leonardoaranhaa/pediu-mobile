@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { EmptyState } from "@/components/pediu/empty-state";
-import { AdminChip, AdminGate, ReasonPanel } from "@/components/admin/admin-ui";
+import { AdminChip, AdminGate, AdminListState, ReasonPanel } from "@/components/admin/admin-ui";
 import { Card, Page, PEDIU, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
@@ -12,16 +12,29 @@ const kindLabel: Record<string, string> = {
   service: "Serviço",
 };
 
+type Approval = "pending" | "approved" | "rejected";
+
+const FILTERS: { label: string; value: Approval | undefined }[] = [
+  { label: "Todas", value: undefined },
+  { label: "Em análise", value: "pending" },
+  { label: "Aprovadas", value: "approved" },
+  { label: "Recusadas", value: "rejected" },
+];
+
 export default function AdminStoresPage() {
   const { user, loading } = useAuth();
   const allowed = user?.role === "admin";
   const utils = trpc.useUtils();
   const [refusing, setRefusing] = useState<number | null>(null);
-  const query = trpc.admin.stores.useQuery({ limit: 50, offset: 0 }, { enabled: allowed });
+  const [approval, setApproval] = useState<Approval | undefined>(undefined);
+  const query = trpc.admin.stores.useQuery({ limit: 50, offset: 0, approval }, { enabled: allowed });
+  const overview = trpc.admin.overview.useQuery(undefined, { enabled: allowed, staleTime: 15_000 });
+  const pending = overview.data?.pendingStores;
   const review = trpc.admin.storeReview.useMutation({
     onSuccess: async () => {
       setRefusing(null);
       await utils.admin.stores.invalidate();
+      await utils.admin.overview.invalidate();
       await utils.admin.audit.invalidate();
     },
   });
@@ -38,16 +51,37 @@ export default function AdminStoresPage() {
         <Card>
           <Text style={s.sectionTitle}>Lojas, Flash e tipo</Text>
           <Text style={s.muted}>
-            Aprove ou recuse lojas, ligue o Flash e marque o tipo. Cada mudança fica na Auditoria.
+            Aprove ou recuse lojas, ligue o Flash e marque o tipo. As lojas em análise aparecem primeiro. Cada mudança fica na Auditoria.
           </Text>
+          {pending ? (
+            <Text style={{ color: PEDIU.coral, fontWeight: "900" }}>
+              {pending === 1 ? "1 loja esperando análise" : `${pending} lojas esperando análise`}
+            </Text>
+          ) : null}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {FILTERS.map((item) => (
+              <AdminChip
+                key={item.label}
+                label={item.value === "pending" && pending ? `${item.label} (${pending})` : item.label}
+                tone={approval === item.value ? "selected" : "neutral"}
+                onPress={() => setApproval(item.value)}
+              />
+            ))}
+          </View>
         </Card>
-        {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-        {query.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>Não foi possível carregar as lojas.</Text> : null}
-        {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
-          <EmptyState icon="storefront" title="Nenhuma loja cadastrada" body="Quando lojistas concluírem o cadastro, as lojas aparecem aqui." />
-        ) : null}
+        <AdminListState
+          query={query}
+          what="as lojas"
+          empty={approval ? (
+            <EmptyState icon="storefront" title="Nenhuma loja neste filtro" body={approval === "pending" ? "Nenhum cadastro esperando análise agora." : "Escolha outro filtro para ver as demais lojas."} />
+          ) : (
+            <EmptyState icon="storefront" title="Nenhuma loja cadastrada" body="Quando lojistas concluírem o cadastro, as lojas aparecem aqui." />
+          )}
+        />
         {query.data?.map((store) => {
           const open = Boolean(store.isOpen);
+          // Clients only see approved stores, so "Aberta" is not green before that.
+          const listed = store.approvalStatus === "approved";
           const flash = Boolean(store.flashEnabled);
           const busy = (update.isPending && update.variables?.storeId === store.id) || (review.isPending && review.variables?.storeId === store.id);
           return (
@@ -102,7 +136,7 @@ export default function AdminStoresPage() {
                 <AdminChip
                   label={open ? "Aberta" : "Fechada"}
                   accessibilityLabel={open ? "Loja aberta. Toque para fechar" : "Loja fechada. Toque para abrir"}
-                  tone={open ? "positive" : "neutral"}
+                  tone={open && listed ? "positive" : "neutral"}
                   disabled={busy}
                   onPress={() => update.mutate({ storeId: store.id, isOpen: !open })}
                 />
@@ -114,6 +148,13 @@ export default function AdminStoresPage() {
                   onPress={() => update.mutate({ storeId: store.id, flashEnabled: !flash })}
                 />
               </View>
+              {!listed ? (
+                <Text style={s.muted}>
+                  {store.approvalStatus === "pending"
+                    ? "Fora do app até ser aprovada: clientes ainda não veem esta loja."
+                    : "Fora do app: clientes não veem uma loja recusada."}
+                </Text>
+              ) : null}
 
               <Text style={[s.label, { marginTop: 10 }]}>TIPO</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>

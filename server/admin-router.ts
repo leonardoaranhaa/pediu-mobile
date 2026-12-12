@@ -93,9 +93,15 @@ export const adminRouter = router({
     }),
 
   stores: adminProcedure
-    .input(pagination)
+    .input(
+      pagination.extend({
+        approval: z.enum(["pending", "approved", "rejected"]).optional(),
+      }),
+    )
     .query(async ({ input }) =>
-      db.attachStoreOps(await db.listAdminStores(input.limit, input.offset)),
+      db.attachStoreOps(
+        await db.listAdminStores(input.limit, input.offset, input.approval),
+      ),
     ),
 
   storeReview: adminProcedure

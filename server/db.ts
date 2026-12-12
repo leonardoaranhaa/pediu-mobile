@@ -960,10 +960,51 @@ async function adminStoreNames(ids: Array<number | null | undefined>) {
   return names;
 }
 
-export async function listAdminStores(limit = 50, offset = 0) {
+/**
+ * Stores for the team, the ones waiting for review first (oldest first) so a
+ * new sign-up is never at the bottom of a long list. `approval` filters by the
+ * review state; a store with no ops row counts as approved.
+ */
+export async function listAdminStores(
+  limit = 50,
+  offset = 0,
+  approval?: StoreApprovalStatus,
+) {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(stores).limit(limit).offset(offset);
+  const status = sql<string>`coalesce(${storeOps.approvalStatus}, 'approved')`;
+  try {
+    const rows = await db
+      .select({ store: stores })
+      .from(stores)
+      .leftJoin(storeOps, eq(storeOps.storeId, stores.id))
+      .where(approval ? sql`${status} = ${approval}` : undefined)
+      .orderBy(sql`case when ${status} = 'pending' then 0 else 1 end`, asc(stores.id))
+      .limit(limit)
+      .offset(offset);
+    return rows.map((row) => row.store);
+  } catch (error) {
+    if (!isMissingRelation(error)) throw error;
+    // Without the ops table every store is approved.
+    if (approval && approval !== "approved") return [];
+    return db.select().from(stores).orderBy(asc(stores.id)).limit(limit).offset(offset);
+  }
+}
+
+/** Stores waiting for the team's review. */
+async function countPendingStores(): Promise<number> {
+  const db = await getDb();
+  if (!db) return 0;
+  try {
+    const [row] = await db
+      .select({ value: sql<number>`count(*)` })
+      .from(storeOps)
+      .where(eq(storeOps.approvalStatus, "pending"));
+    return Number(row?.value ?? 0);
+  } catch (error) {
+    if (isMissingRelation(error)) return 0;
+    throw error;
+  }
 }
 
 export async function listAdminOrders(
@@ -1409,6 +1450,7 @@ export async function getAdminOverview() {
       tipsPending: 0,
       tipsSettledAmount: "0.00",
       pendingCouriers: 0,
+      pendingStores: 0,
     };
   }
 
@@ -1476,6 +1518,7 @@ export async function getAdminOverview() {
     .select({ value: sql<number>`count(*)` })
     .from(courierProfiles)
     .where(eq(courierProfiles.status, "pending"));
+  const pendingStores = await countPendingStores();
 
   return {
     users: Number(usersCount?.value ?? 0),
@@ -1495,6 +1538,7 @@ export async function getAdminOverview() {
     tipsPending: Number(tipsPending?.value ?? 0),
     tipsSettledAmount: Number(tipsSettledAmount?.value ?? 0).toFixed(2),
     pendingCouriers: Number(pendingCouriers?.value ?? 0),
+    pendingStores,
   };
 }
 

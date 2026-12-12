@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
-import { AdminGate } from "@/components/admin/admin-ui";
+import { AdminGate, AdminListState } from "@/components/admin/admin-ui";
 import { Card, Field, OutlineButton, Page, PEDIU, PrimaryButton, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
@@ -147,11 +147,11 @@ export default function AdminIntelligencePage() {
         </Card>
         <Card>
           <Text style={s.sectionTitle}>Uso de IA por loja (30 dias)</Text>
-          {usage.isLoading ? <Text style={s.muted}>Carregando…</Text> : null}
-          {usage.error ? <Text style={{ color: PEDIU.danger }}>Não foi possível carregar o uso de IA.</Text> : null}
-          {!usage.isLoading && !usage.error && !(usage.data?.length ?? 0) ? (
-            <Text style={s.muted}>Nenhuma loja usou IA nos últimos 30 dias.</Text>
-          ) : null}
+          <AdminListState
+            query={usage}
+            what="o uso de IA"
+            empty={<Text style={s.muted}>Nenhuma loja usou IA nos últimos 30 dias.</Text>}
+          />
           {usage.data?.map((row) => (
             <Row
               key={row.storeId}
@@ -164,7 +164,7 @@ export default function AdminIntelligencePage() {
         </Card>
         <Card>
           <Text style={s.sectionTitle}>Anúncios em análise</Text>
-          {(review.data ?? []).length === 0 ? <Text style={s.muted}>Nenhum anúncio esperando.</Text> : null}
+          <AdminListState query={review} what="os anúncios" empty={<Text style={s.muted}>Nenhum anúncio esperando.</Text>} />
           {(review.data ?? []).map((ad) => (
             <Card key={ad.id}>
               <Text style={s.sectionTitle}>{ad.headline}</Text>
