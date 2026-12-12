@@ -102,11 +102,13 @@ export default function PersonalDataPage() {
       <Text style={s.sectionTitle}>Telefone</Text>
       <Text style={s.muted}>A loja e o entregador usam este número se precisarem falar com você sobre um pedido.</Text>
       <Field
-        label="TELEFONE"
+        // "Com DDD" goes in the label: in the placeholder it pushed the example
+        // past the edge with large text ("(11) 98765-") (QA R3-32).
+        label="TELEFONE COM DDD"
         value={phone}
         onChangeText={(value) => { setPhone(maskPhoneTyping(value)); setPhoneNotice(null); }}
         onBlur={() => setPhoneTouched(true)}
-        placeholder={`Com DDD, ex.: ${PHONE_EXAMPLE}`}
+        placeholder={`Ex.: ${PHONE_EXAMPLE}`}
         keyboardType="phone-pad"
         autoComplete="tel"
         error={phoneTouched && phoneChanged ? phoneProblem : undefined}
@@ -132,7 +134,19 @@ export default function PersonalDataPage() {
             tone="info"
             text="Para trocar o e-mail, o Pediu precisa mandar um link de confirmação, e o envio de e-mail ainda não está ligado. Peça a troca ao suporte."
           />
-          <OutlineButton title="Pedir a troca ao suporte" onPress={() => router.push("/support")} />
+          <OutlineButton
+            title="Pedir a troca ao suporte"
+            onPress={() =>
+              // Opens the chamado already filled in, so there is nothing to explain from scratch (QA R3-29).
+              router.push({
+                pathname: "/support",
+                params: {
+                  subject: "Trocar o e-mail da conta",
+                  body: `Quero trocar o e-mail da minha conta.\nE-mail atual: ${profile.data?.email ?? ""}\nE-mail novo: `,
+                },
+              })
+            }
+          />
         </>
       ) : (
         <>

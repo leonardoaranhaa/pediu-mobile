@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { Pressable } from "@/components/pressable";
 import { askToJoin } from "@/components/auth-prompt";
@@ -12,37 +13,20 @@ import { lookupCep, placeAddressOnMap } from "@/lib/address-lookup";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { addressFieldErrors, type AddressFieldErrors } from "@/lib/signup-validation";
 import { userFacingError } from "@/lib/user-message";
-
-type AddressForm = {
-  label: string;
-  recipientName: string;
-  street: string;
-  number: string;
-  complement: string;
-  neighborhood: string;
-  city: string;
-  state: string;
-  postalCode: string;
-};
-
-const EMPTY_FORM: AddressForm = {
-  label: "Casa",
-  recipientName: "",
-  street: "",
-  number: "",
-  complement: "",
-  neighborhood: "",
-  city: "",
-  state: "",
-  postalCode: "",
-};
+import {
+  addressDraftKey,
+  addressFormChanged,
+  EMPTY_ADDRESS_FORM as EMPTY_FORM,
+  parseAddressDraft,
+  type AddressForm,
+} from "@/lib/address-draft";
 
 function formatAddress(address: { street: string; number: string; complement: string | null }) {
   return `${address.street}, ${address.number}${address.complement ? ` · ${address.complement}` : ""}`;
 }
 
 export default function AddressesPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { theme } = useAppPreferences();
   const { width, fontScale } = useWindowDimensions();
   // Narrow screen or large text: Rua/Número and Cidade/UF one under the other,
@@ -70,10 +54,47 @@ export default function AddressesPage() {
 
   // Compared with the empty form, which starts with "Casa": counting that as a
   // change hid "Endereço salvo" right after every save (QA R3-26).
-  const hasFormChanges = useMemo(
-    () => (Object.keys(form) as (keyof AddressForm)[]).some((field) => form[field].trim() !== EMPTY_FORM[field]),
-    [form],
-  );
+  const hasFormChanges = useMemo(() => addressFormChanged(form), [form]);
+
+  // The address being typed is kept on the device, so closing and reopening
+  // the app brings it back instead of an empty form (QA R3-31).
+  const draftKey = user?.id ? addressDraftKey(user.id) : null;
+  const draftLoaded = useRef<string | null>(null);
+  useEffect(() => {
+    if (!draftKey || draftLoaded.current === draftKey) return;
+    let alive = true;
+    void AsyncStorage.getItem(draftKey)
+      .then((raw) => {
+        if (!alive) return;
+        draftLoaded.current = draftKey;
+        const draft = parseAddressDraft(raw);
+        if (!draft) return;
+        setForm(draft.form);
+        setEditingId(draft.editingId);
+        if (draft.pin && draft.pinCep) {
+          setPin(draft.pin);
+          setPinCep(draft.pinCep);
+          setPinKey((value) => value + 1);
+        }
+      })
+      .catch(() => {
+        draftLoaded.current = draftKey;
+      });
+    return () => {
+      alive = false;
+    };
+  }, [draftKey]);
+  useEffect(() => {
+    if (!draftKey || draftLoaded.current !== draftKey) return;
+    if (!hasFormChanges && editingId === null) {
+      void AsyncStorage.removeItem(draftKey).catch(() => undefined);
+      return;
+    }
+    void AsyncStorage.setItem(
+      draftKey,
+      JSON.stringify({ form, editingId, pin, pinCep, savedAt: Date.now() }),
+    ).catch(() => undefined);
+  }, [draftKey, form, editingId, pin, pinCep, hasFormChanges]);
   const isSaving = create.isPending || update.isPending;
   const error = create.error ?? update.error ?? remove.error ?? setDefault.error;
 

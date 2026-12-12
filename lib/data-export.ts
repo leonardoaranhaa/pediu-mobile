@@ -10,6 +10,17 @@ type Exported = {
   supportTickets: unknown[];
   paymentPreferences: { pixEnabled?: number; cardEnabled?: number; cashEnabled?: number } | null;
   courierProfile?: ExportedCourier | null;
+  notificationPreferences?: {
+    orderUpdates?: number;
+    supportMessages?: number;
+    promotions?: number;
+    pushEnabled?: number;
+  } | null;
+  loyalty?: { account: { points?: number } | null; history: unknown[] };
+  couponsUsed?: unknown[];
+  reviews?: unknown[];
+  orderChatMessages?: unknown[];
+  supportTicketMessages?: unknown[];
 };
 
 type ExportedCourier = {
@@ -64,6 +75,17 @@ function courierLines(courier: ExportedCourier): ExportLine[] {
   ];
 }
 
+function notificationLine(prefs: NonNullable<Exported["notificationPreferences"]> | null | undefined) {
+  if (!prefs) return "Padrão do app";
+  const on = [
+    prefs.orderUpdates ? "pedidos" : null,
+    prefs.supportMessages ? "suporte" : null,
+    prefs.promotions ? "ofertas" : null,
+  ].filter(Boolean);
+  const kinds = on.length ? `Avisos de ${on.join(", ")}` : "Nenhum aviso ligado";
+  return `${kinds} · push ${prefs.pushEnabled ? "ligado" : "desligado"}`;
+}
+
 /** One line per kind of data the file carries, in plain words. */
 export function dataExportSummary(data: Exported): ExportLine[] {
   const pay = data.paymentPreferences;
@@ -81,6 +103,15 @@ export function dataExportSummary(data: Exported): ExportLine[] {
     { label: "Consentimentos", value: count(data.consents, "registro", "registros") },
     { label: "Chamados de suporte", value: count(data.supportTickets, "chamado", "chamados") },
     { label: "Formas de pagamento ligadas", value: methods.length ? methods.join(", ") : "Padrão do app" },
+    { label: "Notificações", value: notificationLine(data.notificationPreferences) },
+    {
+      label: "Clube Pediu",
+      value: `${data.loyalty?.account?.points ?? 0} pontos · ${count(data.loyalty?.history ?? [], "movimento", "movimentos").toLowerCase()}`,
+    },
+    { label: "Cupons usados", value: count(data.couponsUsed ?? [], "cupom", "cupons") },
+    { label: "Avaliações", value: count(data.reviews ?? [], "avaliação", "avaliações") },
+    { label: "Mensagens dos pedidos", value: count(data.orderChatMessages ?? [], "mensagem", "mensagens") },
+    { label: "Mensagens dos chamados", value: count(data.supportTicketMessages ?? [], "mensagem", "mensagens") },
     ...(data.courierProfile ? courierLines(data.courierProfile) : []),
   ];
 }

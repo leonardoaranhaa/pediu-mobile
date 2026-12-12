@@ -549,6 +549,10 @@ export const EXPORTED_PROFILE_COLUMNS = {
   lastSignedIn: users.lastSignedIn,
 };
 
+function firstOrNull<T>(rows: T[]): T | null {
+  return rows.length > 0 ? rows[0] : null;
+}
+
 export async function exportUserData(userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
@@ -561,6 +565,14 @@ export async function exportUserData(userId: number) {
     tickets,
     paymentPreferences,
     courierProfileRows,
+    notificationPreferenceRows,
+    loyaltyAccountRows,
+    loyaltyHistory,
+    couponsUsed,
+    reviews,
+    orderChat,
+    ticketMessages,
+    accountPrefRows,
   ] = await Promise.all([
     db
       .select(EXPORTED_PROFILE_COLUMNS)
@@ -603,6 +615,74 @@ export async function exportUserData(userId: number) {
       .from(courierProfiles)
       .where(eq(courierProfiles.userId, userId))
       .limit(1),
+    // Everything below is kept about the person too, so "um arquivo com tudo"
+    // holds (LGPD access request, QA R3-27).
+    db
+      .select()
+      .from(notificationPreferences)
+      .where(eq(notificationPreferences.userId, userId))
+      .limit(1),
+    db
+      .select()
+      .from(loyaltyAccounts)
+      .where(eq(loyaltyAccounts.userId, userId))
+      .limit(1),
+    db
+      .select()
+      .from(loyaltyLedger)
+      .where(eq(loyaltyLedger.userId, userId))
+      .orderBy(desc(loyaltyLedger.createdAt)),
+    db
+      .select({
+        id: couponRedemptions.id,
+        orderId: couponRedemptions.orderId,
+        code: coupons.code,
+        type: coupons.type,
+        value: coupons.value,
+        createdAt: couponRedemptions.createdAt,
+      })
+      .from(couponRedemptions)
+      .innerJoin(coupons, eq(coupons.id, couponRedemptions.couponId))
+      .where(eq(couponRedemptions.userId, userId))
+      .orderBy(desc(couponRedemptions.createdAt)),
+    db
+      .select()
+      .from(orderReviews)
+      .where(eq(orderReviews.userId, userId))
+      .orderBy(desc(orderReviews.createdAt)),
+    // The whole conversation of each of the person's orders: what they wrote
+    // and what the store or the courier answered.
+    db
+      .select()
+      .from(chatMessages)
+      .where(
+        or(
+          eq(chatMessages.userId, userId),
+          inArray(
+            chatMessages.orderId,
+            db.select({ id: orders.id }).from(orders).where(eq(orders.customerId, userId)),
+          ),
+        ),
+      )
+      .orderBy(asc(chatMessages.createdAt)),
+    db
+      .select()
+      .from(supportTicketMessages)
+      .where(
+        or(
+          eq(supportTicketMessages.userId, userId),
+          inArray(
+            supportTicketMessages.ticketId,
+            db.select({ id: supportTickets.id }).from(supportTickets).where(eq(supportTickets.userId, userId)),
+          ),
+        ),
+      )
+      .orderBy(asc(supportTicketMessages.createdAt)),
+    db
+      .select()
+      .from(accountPrefs)
+      .where(eq(accountPrefs.userId, userId))
+      .limit(1),
   ]);
   if (!profile[0]) throw new Error("User profile not found");
   const paymentPreference: CustomerPaymentPreferences | null =
@@ -619,6 +699,16 @@ export async function exportUserData(userId: number) {
     supportTickets: tickets,
     paymentPreferences: paymentPreference,
     courierProfile,
+    notificationPreferences: firstOrNull(notificationPreferenceRows),
+    loyalty: {
+      account: firstOrNull(loyaltyAccountRows),
+      history: loyaltyHistory,
+    },
+    couponsUsed,
+    reviews,
+    orderChatMessages: orderChat,
+    supportTicketMessages: ticketMessages,
+    accountPreferences: firstOrNull(accountPrefRows),
   };
 }
 

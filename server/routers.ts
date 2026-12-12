@@ -458,12 +458,13 @@ export const appRouter = router({
           });
         }),
         close: protectedProcedure
-          .input(z.object({ password: z.string().min(1).max(72) }))
+          .input(z.object({ password: z.string().min(1).max(72), checkOnly: z.boolean().optional() }))
           .mutation(async ({ ctx, input }) => {
             try {
               return await closeAccount({
                 userId: ctx.user.id,
                 password: input.password,
+                checkOnly: input.checkOnly,
               });
             } catch (error) {
               throw new TRPCError({
