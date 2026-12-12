@@ -4,11 +4,14 @@ import { Text, View } from "react-native";
 
 import { Card, Page, Row, s } from "@/components/pediu-page";
 import { ThemePicker } from "@/components/theme-picker";
-import { ACCOUNT_PREFERENCE_SECTIONS } from "@/lib/account-preferences";
+import { useAuth } from "@/hooks/use-auth";
+import { accountPreferenceSectionsFor } from "@/lib/account-preferences";
 import { useAppPreferences } from "@/lib/app-preferences";
 
 export default function SettingsPage() {
   const { theme, customization } = useAppPreferences();
+  const { user } = useAuth();
+  const sections = accountPreferenceSectionsFor(user);
 
   return (
     <Page title="Configurações" eyebrow="PREFERÊNCIAS">
@@ -92,7 +95,7 @@ export default function SettingsPage() {
         />
       </Card>
 
-      {ACCOUNT_PREFERENCE_SECTIONS.map((section) => (
+      {sections.map((section) => (
         <Card key={section.key}>
           <Text style={[s.label, { color: theme.muted }]}>{section.label}</Text>
           {section.links.map((link) => (

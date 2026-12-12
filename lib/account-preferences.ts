@@ -9,6 +9,8 @@ export type AccountPreferenceLink = {
   title: string;
   subtitle: string;
   path: string;
+  /** Only for people who order (saved delivery addresses, Pediu Pay): left out for couriers and store owners. */
+  customerOnly?: boolean;
 };
 
 export type AccountPreferenceSection = {
@@ -62,6 +64,7 @@ export const ACCOUNT_PREFERENCE_SECTIONS: readonly AccountPreferenceSection[] = 
         title: "Endereços e localização",
         subtitle: "Casa, trabalho e endereço padrão de entrega",
         path: "/account/addresses",
+        customerOnly: true,
       },
       {
         key: "payments",
@@ -69,6 +72,7 @@ export const ACCOUNT_PREFERENCE_SECTIONS: readonly AccountPreferenceSection[] = 
         title: "Pagamento e Pediu Pay",
         subtitle: "Preferências de PIX, cartão e dinheiro",
         path: "/account/payment-methods",
+        customerOnly: true,
       },
     ],
   },
@@ -97,3 +101,30 @@ export const ACCOUNT_PREFERENCE_SECTIONS: readonly AccountPreferenceSection[] = 
 export const ACCOUNT_PREFERENCE_LINK_KEYS = ACCOUNT_PREFERENCE_SECTIONS.flatMap(
   (section) => section.links.map((link) => link.key),
 );
+
+type AccountUser = { role?: string | null; roles?: readonly string[] | null } | null | undefined;
+
+/**
+ * Gets the customer areas, as on the profile screen: a customer (or an account
+ * with no work role, guests too) that is neither a courier nor a store owner.
+ */
+export function isCustomerAccount(user: AccountUser): boolean {
+  const roles = new Set(user?.roles ?? []);
+  const has = (role: string) => user?.role === role || roles.has(role);
+  if (has("merchant") || has("courier")) return false;
+  return roles.has("customer") || !has("admin");
+}
+
+/**
+ * The settings sections for this account: a courier or store owner does not
+ * see a customer's addresses and Pediu Pay (R3-04), and a section left with
+ * only "Dados pessoais" drops "checkout" from its name.
+ */
+export function accountPreferenceSectionsFor(user: AccountUser): readonly AccountPreferenceSection[] {
+  if (isCustomerAccount(user)) return ACCOUNT_PREFERENCE_SECTIONS;
+  return ACCOUNT_PREFERENCE_SECTIONS.map((section) => {
+    const links = section.links.filter((link) => !link.customerOnly);
+    if (links.length === section.links.length) return section;
+    return { ...section, label: section.key === "account" ? "CONTA" : section.label, links };
+  }).filter((section) => section.links.length > 0);
+}
