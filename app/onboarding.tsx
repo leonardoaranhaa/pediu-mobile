@@ -38,6 +38,7 @@ import {
 } from "@/lib/onboarding-gate";
 import { ONBOARDING_SLIDES, type OnboardingSlide } from "@/lib/onboarding-content";
 import { isDarkTheme, withAlpha } from "@/lib/app-preferences-core";
+import { contentMaxWidth } from "@/lib/content-width";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
@@ -79,8 +80,11 @@ export default function OnboardingScreen() {
   const { theme, customization, updateCustomization } = useAppPreferences();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
+  // Tablets and computers: the same centered column as the rest of the app, so the
+  // drawings keep their proportions instead of stretching across a wide window (QA R3-74).
+  const column = contentMaxWidth({ width: windowWidth, height: windowHeight });
   // Fallbacks cover the first static web paint, before the window is measured.
-  const width = windowWidth || 375;
+  const width = Math.min(windowWidth || 375, column ?? Infinity);
   // Top bar: 36dp of margins, about 76dp for "Pular" and its gap, 6dp between bars.
   const segmentWidth = (width - 36 - 76 - 6 * (SLIDES.length - 1)) / SLIDES.length;
   const height = windowHeight || 812;
@@ -237,7 +241,7 @@ export default function OnboardingScreen() {
       // Scrolls when large text makes the page taller than the screen.
       <ScrollView
         style={[styles.root, { backgroundColor: theme.canvas }]}
-        contentContainerStyle={[styles.where, { flexGrow: 1, backgroundColor: theme.canvas, paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
+        contentContainerStyle={[styles.where, { flexGrow: 1, width: "100%", maxWidth: column, alignSelf: "center", backgroundColor: theme.canvas, paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
       >
         <StatusBar style={isDarkTheme(theme) ? "light" : "dark"} />
         <Pressable
@@ -300,6 +304,7 @@ export default function OnboardingScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.canvas }]}>
+    <View style={{ flex: 1, width, alignSelf: "center" }}>
       <StatusBar style={palette.onStage === "light" ? "light" : "dark"} />
       <FlatList
         ref={listRef}
@@ -372,6 +377,7 @@ export default function OnboardingScreen() {
           <View style={styles.secondary} />
         )}
       </View>
+    </View>
     </View>
   );
 }
