@@ -4682,7 +4682,7 @@ export async function markCourierPickup(orderId: number, courierUserId: number) 
     const outcome = courierPickupOutcome(assignment.status);
     if ("refusal" in outcome) throw new Error(outcome.refusal);
     // A retry after the pickup went through (answer lost on a bad connection).
-    if (outcome.action === "keep") return { status: "A caminho" as const };
+    if (outcome.action === "keep") return { status: "A caminho" as const, dispatched: false };
     await tx
       .update(deliveryAssignments)
       .set({ status: "in_transit", updatedAt: new Date() })
@@ -4691,10 +4691,12 @@ export async function markCourierPickup(orderId: number, courierUserId: number) 
       .update(orders)
       .set({ status: "A caminho", updatedAt: new Date() })
       .where(and(eq(orders.id, orderId), eq(orders.status, "Pronto")));
-    if (getAffectedRows(updated) === 1) {
+    // True only for the tap that moved the order: the customer is told once (QA R3-61).
+    const dispatched = getAffectedRows(updated) === 1;
+    if (dispatched) {
       await tx.insert(deliveryEvents).values({ orderId, eventType: "A caminho" });
     }
-    return { status: "A caminho" as const };
+    return { status: "A caminho" as const, dispatched };
   });
 }
 

@@ -1003,7 +1003,9 @@ async function updateDelivery(args: Record<string, unknown>, ctx: AssistantConte
   const orderId = positive(args.orderId);
   if (!orderId) return empty("Qual entrega?");
   if (args.step === "picked_up") {
-    await db.markCourierPickup(orderId, ctx.user.id);
+    // Through the router, so the customer is told the order left (QA R3-61).
+    const caller = await callerFor(ctx);
+    await caller.pediu.experience.delivery.pickup({ orderId });
     return empty(`Pedido ${orderId} retirado. Você está a caminho.`);
   }
   if (args.step === "delivered") {
