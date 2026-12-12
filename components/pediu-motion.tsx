@@ -112,6 +112,8 @@ export function PediuPressable({
           ? {
               flexGrow: flat?.flexGrow ?? (typeof flat?.flex === "number" ? flat.flex : undefined),
               flexShrink: flat?.flexShrink ?? 1,
+              // An explicit basis (equal tabs in a bar) must reach the wrapper too (QA R3-69).
+              flexBasis: flat?.flexBasis,
               alignSelf: "stretch",
               minWidth: 0,
             }

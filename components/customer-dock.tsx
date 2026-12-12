@@ -102,7 +102,9 @@ const styles = themedStyleSheet(() => ({
   },
   // Edge to edge when the side margins would make a tab narrower than 48dp.
   barEdge: { left: 0, right: 0, borderRadius: 0, borderLeftWidth: 0, borderRightWidth: 0, paddingHorizontal: 0 },
-  item: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center", gap: 3, height: 56, borderRadius: 20 },
+  // Equal shares whatever the label: a bold or longer label used to widen its own tab and
+  // leave Início/Perfil at 46dp with large text (QA R3-69).
+  item: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, alignItems: "center", justifyContent: "center", gap: 3, height: 56, borderRadius: 20 },
   pill: { width: "100%", maxWidth: 52, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
-  label: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 11 },
+  label: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 11, maxWidth: "100%" },
 }));
