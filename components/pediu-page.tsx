@@ -245,6 +245,9 @@ export function Field({
 }: TextInputProps & { label: string; /** Shown under the field, in the danger color. */ error?: string }) {
   const { theme } = useAppPreferences();
   const errorId = `field-error-${useId().replace(/:/g, "")}`;
+  // Passwords can be shown, so people who see poorly can check what they typed (QA R3-73).
+  const [passwordShown, setPasswordShown] = useState(false);
+  const password = Boolean(props.secureTextEntry);
   // Web: the field says it is invalid and points at its message, so coming back to it
   // reads what is wrong (QA R3-71). Native reads the hint.
   const webErrorProps =
@@ -257,6 +260,7 @@ export function Field({
         accessibilityHint={error}
         {...webErrorProps}
         {...props}
+        secureTextEntry={password && !passwordShown}
         placeholderTextColor={placeholderColor(theme)}
         style={[
           s.input,
@@ -268,6 +272,20 @@ export function Field({
         <Text nativeID={errorId} accessibilityLiveRegion="polite" style={{ color: theme.danger, fontSize: 13, fontWeight: "700" }}>
           {error}
         </Text>
+      ) : null}
+      {password ? (
+        <PediuPressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: passwordShown }}
+          accessibilityLabel="Mostrar senha"
+          onPress={() => setPasswordShown((shown) => !shown)}
+          style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-end", marginTop: -6 }}
+        >
+          <MaterialIcons name={passwordShown ? "visibility-off" : "visibility"} size={20} color={theme.primary} />
+          <Text style={{ color: theme.primary, fontSize: 14, fontWeight: "800" }}>
+            {passwordShown ? "Ocultar senha" : "Mostrar senha"}
+          </Text>
+        </PediuPressable>
       ) : null}
     </View>
   );
