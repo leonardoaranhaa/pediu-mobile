@@ -118,11 +118,26 @@ describe("assistant suggestions without the AI model (simple mode)", () => {
   it("prepares 'Repetir último pedido' and waits for Confirmar", async () => {
     vi.spyOn(db, "listAccountRoles").mockResolvedValue(["customer"]);
     vi.spyOn(db, "listOrdersForCustomer").mockResolvedValue([
-      { id: 41, customerId: 7, storeName: "Forno", total: "42.50", status: "Entregue" },
+      { id: 41, customerId: 7, storeId: 2, storeName: "Forno", total: "42.50", status: "Entregue", fulfillmentMode: "delivery" },
     ] as never);
+    vi.spyOn(db, "getOrderItems").mockResolvedValue([
+      { productId: 1, quantity: 1, unitPrice: "39.50", note: null },
+    ] as never);
+    vi.spyOn(db, "listCustomerAddresses").mockResolvedValue([
+      { id: 6, street: "Rua A", number: "10", isDefault: 1 },
+    ] as never);
+    vi.spyOn(db, "getPaymentForOrder").mockResolvedValue({ id: 9, method: "cash" } as never);
+    vi.spyOn(appRouter, "createCaller").mockReturnValue({
+      pediu: { checkout: { quote: async () => ({ total: "45.00" }) } },
+    } as never);
     const create = vi.spyOn(db, "createOrderWithPayment");
     const turn = await ask("Repetir último pedido", customer);
     expect(turn.reply).toMatch(/Confirmar/);
+    // Before Confirmar: a new order, with payment, address and the price of now (R3-52).
+    expect(turn.reply).toMatch(/pedido novo/);
+    expect(turn.reply).toMatch(/dinheiro/);
+    expect(turn.reply).toMatch(/Rua A, 10/);
+    expect(turn.reply).toMatch(/R\$ 45,00/);
     expect(turn.pendingConfirmation?.token).toBeTruthy();
     expect(turn.pendingConfirmation?.summary).toMatch(/Forno/);
     expect(create).not.toHaveBeenCalled();
