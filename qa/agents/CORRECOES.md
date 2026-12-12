@@ -5,7 +5,7 @@ Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens 
 
 Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Voltou (R2)** / **Voltou (R3)** (estava corrigido e a rodada seguinte viu o problema de novo) · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
 
-Rodada 3: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 10 pendentes, de 23. Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+Rodada 3: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 20 pendentes, de 33. Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 50 corrigidos, 1 parciais, 1 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
 
 ## Rodada 3 (reverificação sobre a versão com as correções da rodada 2)
 
@@ -36,12 +36,23 @@ Relatórios das personas 11 e 12 ficaram em `.qa/reports/rodada-3/` e se perdera
 | R3-21 | P3 | Auditoria: "Loja Loja Simulada 5" e mudança de IA sem dizer o que mudou (/admin/audit) | 14 | Pendente | |  |
 | R3-22 | P3 | Suporte: responder não muda a situação e a bolinha vermelha continua depois de resolvido (/admin/support) | 14 | Pendente | |  |
 | R3-23 | P3 | Polimentos do painel: sem voltar, cartões desalinhados, "R$ 5" vs "R$ 5,00" (/admin) | 14 | Pendente | |  |
+| R3-24 | P1 | Endereço novo é salvo com o ponto no mapa do anterior: depois de salvar um, o próximo não pede "Ver no mapa" e vai com as coordenadas antigas (São Paulo gravado com o ponto do Rio) (meus endereços) | 09 | Pendente | | Pelo código, resetForm não limpa o ponto; trocar o CEP ou cancelar a edição também não. |
+| R3-25 | P2 | Seta do topo e voltar do Android em Endereços, Dados pessoais e Aparência levam ao Início, não ao Perfil (perfil) | 09 | Pendente | | Regressão do R1-14 (5 de 5 tentativas). Suspeita: 4dec031 (R1-50, voltar do navegador em Pedidos/Perfil vai ao Início). |
+| R3-26 | P2 | "Endereço salvo" e "Endereço atualizado" nunca aparecem: o formulário vazio volta com Identificação "Casa", conta como alteração e esconde o aviso (meus endereços) | 09 | Pendente | | Deixa o R1-38 parcial. |
+| R3-27 | P2 | Exportação promete "um arquivo com tudo", mas faltam as preferências de notificação; pelo código, também pontos do Clube, cupons usados, avaliações, chat do pedido e mensagens dos chamados (termos e privacidade) | 09 | Pendente | | Só as preferências de notificação foram vistas no arquivo; o resto é leitura do código (a conta não tinha pedidos). |
+| R3-28 | P3 | Trocar senha mostra o erro anterior depois de corrigido (segurança) | 09 | Pendente | |  |
+| R3-29 | P3 | "Pedir a troca ao suporte" (e-mail) abre o chamado em branco (dados pessoais) | 09 | Pendente | |  |
+| R3-30 | P3 | Excluir conta pergunta "Excluir sua conta?" antes de conferir a senha (minha conta) | 09 | Pendente | |  |
+| R3-31 | P3 | Reabrir o app perde o endereço que estava sendo digitado (meus endereços) | 09 | Pendente | |  |
+| R3-32 | P3 | Com fonte grande, o exemplo do telefone fica cortado (dados pessoais) | 09 | Pendente | |  |
+| R3-33 | P3 | Mapa depende do unpkg; sem ele fica cinza com erro "L is not defined" (endereço) | 09 | Pendente | | Incerto, ambiente: o sandbox bloqueia unpkg, BrasilAPI, ViaCEP e Nominatim; a persona simulou CEP e geocodificação no navegador do teste. Vale embutir o Leaflet no bundle em vez do CDN. |
 
 ### Reverificação (rodada 3)
 
 | Persona | Itens reconferidos | Confirmados | Parciais | Voltaram | Observação |
 |---|---|---|---|---|---|
 | 12-motoboy-novo | 15 | 13 | 2 | 0 | R2-54 parcial só porque a aprovação sem documentos não foi tentada (coberta pelo smoke de CI); R1-18 parcial pela seleção de chips, que a frente F já mudou. |
+| 09-cliente-conta-privacidade | 18 | 16 | 1 | 1 | R1-14 voltou (R3-25); R1-38 parcial (R3-26). R2-39 e R2-36 confirmados na área do cliente. CEP, mapa e geocodificação simulados no navegador do teste (sandbox bloqueia esses serviços). Relatório em `qa/reports/rodada-3/09-cliente-conta-privacidade.md`. |
 | 14-admin | 11 | 10 | 1 | 0 | R2-102 parcial, sem mudança desde a rodada 2: o admin ainda cai na Home de cliente ao entrar e o rascunho do suporte some ao reabrir. Relatório em `qa/reports/rodada-3/14-admin.md`. |
 | 11-lojista-operacao | 16 | 14 | 0 | 2 | R1-18 e R2-39 voltaram nos interruptores do lojista (R3-06); R2-53 e R2-65 não verificados. Rodou em 19eb3fe, antes da frente F. |
 
@@ -172,7 +183,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R1-11 | P2 | Apresentação promete chat com o entregador que não existe para o cliente | 01-cliente-primeira-vez | Corrigido | 4206022 | Apresentação fala em atualizações e no caminho da entrega no mapa; não promete chat |
 | R1-12 | P2 | Cadastro: botão apagado sem dizer o que está errado (e-mail sem @) | 01-cliente-primeira-vez | Corrigido | 4206022 | Mensagem em cada campo (falta o @, faltam N caracteres) e o botão continua tocável, dizendo o que falta |
 | R1-13 | P2 | Adicionar sem escolha obrigatória não avisa nada | 01-cliente-primeira-vez | Corrigido | 4206022 | Adicionar sem a escolha obrigatória contorna o grupo em vermelho, rola até ele e avisa acima do botão |
-| R1-14 | P2 | Voltar de telas do Perfil cai no Início; voltar do formulário pula escolha do papel | 01-cliente-primeira-vez | Corrigido | 4206022 | Aba guardada no endereço (?tab=): voltar de Endereços/Aparência cai no Perfil; o formulário do cadastro abre como tela própria e o voltar retorna à escolha do papel |
+| R1-14 | P2 | Voltar de telas do Perfil cai no Início; voltar do formulário pula escolha do papel | 01-cliente-primeira-vez | Voltou (R3) | 4206022 | Aba guardada no endereço (?tab=): voltar de Endereços/Aparência cai no Perfil; o formulário do cadastro abre como tela própria e o voltar retorna à escolha do papel Rodada 3: voltou em Endereços, Dados pessoais e Aparência (R3-25). |
 | R1-15 | P2 | Fonte grande corta a aba Perfil e espreme o cupom | 01-cliente-primeira-vez | Corrigido | 1e3f99e | Dock do cliente divide a largura, encolhe o rótulo e vai de ponta a ponta antes de cortar "Perfil"; campo de cupom passa o botão para baixo com letra grande. playAudit 1,4×: 0 alvos pequenos |
 | R1-16 | P2 | Sem internet, checkout culpa o endereço em vez da conexão | 01-cliente-primeira-vez | Corrigido | 4206022, 12495a6 | Sem internet o checkout diz "Sem conexão", com Tentar de novo, e se recupera sozinho (web e celular); rodada 2: voltou/parcial (visto por 03, 08); rodada 2: corrigido de novo (12495a6): o Confirmar offline avisa na hora e não enfileira o pedido |
 | R1-17 | P2 | Controles pequenos na sacola e estrelas de avaliação com contraste 1,32 | 01-cliente-primeira-vez | Corrigido | 8f352e6, 7a936ac, 6236f5e, ced98fb, 1e3f99e | Contraste feito antes; agora −/+ com área de 48 dp, Remover/Limpar 48 dp e estrelas 48×48 |
@@ -196,7 +207,7 @@ Relatórios completos em `qa/reports/rodada-2/` (um por persona + `SUMMARY.md`).
 | R1-35 | P2 | Outros textos ilegíveis no escuro (produto, sacola, checkout, ganhos, código) | 15-ponta-a-ponta | Corrigido | 8f352e6, 7a936ac, 6236f5e | Produto, sacola, checkout, ganhos e código; playAudit: 0 falhas reais de contraste em 29 telas, 3 temas × claro/escuro |
 | R1-36 | P2 | Tema Oceano volta para Clássico após login | 15-ponta-a-ponta | Corrigido | 4206022 | No primeiro login neste aparelho, a paleta escolhida como visitante vai para a conta nova ou ainda no padrão (salva no servidor) |
 | R1-37 | P2 | Acessibilidade: estrelas 31x36, interruptores/senha sem rótulo, contraste do Continuar, opção obrigatória sem aviso | 15-ponta-a-ponta | Corrigido | 8f352e6, 7a936ac, 6236f5e, 1e3f99e | Rótulos dos interruptores e da senha, estrelas 48×48 com "Nota N de 5"; opção obrigatória já avisa (R1-13); contraste feito antes |
-| R1-38 | P3 | Endereço: cabeçalho só GPS no web, exemplos parecem preenchidos, CEP por último, sem confirmação | 01-cliente-primeira-vez | Corrigido | 4206022, 1e3f99e, 1927a96, 70616e0 | No web o topo abre a escolha de endereço e leva ao formulário com CEP primeiro; todos os campos de exemplo começam com "Ex.:". |
+| R1-38 | P3 | Endereço: cabeçalho só GPS no web, exemplos parecem preenchidos, CEP por último, sem confirmação | 01-cliente-primeira-vez | Parcial | 4206022, 1e3f99e, 1927a96, 70616e0 | No web o topo abre a escolha de endereço e leva ao formulário com CEP primeiro; todos os campos de exemplo começam com "Ex.:". Rodada 3: CEP preenche rua, bairro e cidade, mas o aviso "Endereço salvo" não aparece (R3-26). |
 | R1-39 | P3 | Termos difíceis, prazo divergente, preço quebrado, botões concorrentes, alfinetes iguais no mapa | 01-cliente-primeira-vez | Corrigido | 4206022, 6b0e6a2, fb0d32e, 3a9409c | Preço, botões e pinos de R1; prazo da loja igual ao da home (mesma função) e o texto de entrega sem "rota Pediu Entregas". |
 | R1-40 | P3 | Primeira abertura levou 15 s (provável bundle de desenvolvimento) | 01-cliente-primeira-vez | Corrigido | — | Confirmado: só a primeira carga do bundle de desenvolvimento (10 MB, dev=true) leva ~15 s; as aberturas seguintes são rápidas. Medir no build de produção |
 | R1-41 | P3 | CNPJ com dígito verificador errado é aceito | 10-lojista-novo | Corrigido | 53d1131 | shared/br-documents.ts valida CNPJ/CPF (loja e responsável) no formulário e em stores.create/update. |
