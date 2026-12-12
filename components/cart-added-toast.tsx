@@ -1,11 +1,12 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router, usePathname } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { subscribeCartAdded } from "@/lib/cart-feedback";
+import { bottomSafeInset, TAB_BAR_HEIGHT } from "@/lib/screen-space";
 
 const VISIBLE_MS = 4500;
 
@@ -31,12 +32,20 @@ export function CartAddedToast() {
 
   // The bag itself already says what is in it.
   if (!message || pathname === "/cart" || pathname === "/checkout") return null;
+  const overSearch = pathname === "/search";
 
   return (
     <View
       pointerEvents="box-none"
-      // Below the page header: the notice no longer covers the back arrow (R2-83).
-      style={{ position: "absolute", left: 0, right: 0, top: insets.top + 64, alignItems: "center", zIndex: 50 }}
+      style={[
+        { position: "absolute", left: 0, right: 0, alignItems: "center", zIndex: 50 },
+        // The Search keeps its title and field at the top, so the notice sits above
+        // its tab bar instead of covering them (QA R3-43).
+        overSearch
+          ? { bottom: bottomSafeInset(insets.bottom, Platform.OS) + TAB_BAR_HEIGHT + 16 }
+          : // Below the page header: the notice no longer covers the back arrow (R2-83).
+            { top: insets.top + 64 },
+      ]}
     >
       <View
         accessibilityLiveRegion="polite"
