@@ -4512,7 +4512,8 @@ const styles = themedStyleSheet(() => ({
     flexShrink: 1,
     textAlign: "center",
   },
-  textButton: { alignItems: "center", padding: 6 },
+  // "Cancelar" under the sheets: a 48dp target, not just the text (QA R3-11).
+  textButton: { alignItems: "center", justifyContent: "center", minHeight: 48, paddingHorizontal: 16 },
   textButtonLabel: { color: COLORS.coral, fontWeight: "800", fontSize: 13 },
   disabledButton: { opacity: 0.45 },
   pressed: { transform: [{ scale: 0.98 }], opacity: 0.9 },
@@ -6383,8 +6384,9 @@ function SaleModal({
                   return (
                     <Pressable
                       key={customer.id}
-                      accessibilityRole="button"
+                      accessibilityRole="radio"
                       accessibilityLabel={`Lançar fiado para ${customer.name}`}
+                      accessibilityState={{ checked: selected }}
                       onPress={() => onChangeCustomerId(String(customer.id))}
                       style={[
                         saleStyles.method,

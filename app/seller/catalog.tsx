@@ -318,7 +318,7 @@ export default function SellerCatalogPage() {
             <Text style={s.sectionTitle}>
               {editingId ? `Editando: ${editingLabel || name}` : "Novo produto"}
             </Text>
-            <Pressable accessibilityRole="button" onPress={closeComposer} style={{ alignSelf: "flex-start", minHeight: 44, justifyContent: "center" }}>
+            <Pressable accessibilityRole="button" onPress={closeComposer} style={{ alignSelf: "flex-start", minHeight: 48, justifyContent: "center", paddingRight: 16 }}>
               <Text style={{ color: PEDIU.coral, fontWeight: "800" }}>{editingId ? "Cancelar edição" : "Cancelar"}</Text>
             </Pressable>
         <Field label="NOME DO PRODUTO" value={name} onChangeText={setName} placeholder={isMarket ? catalogPlaceholder.marketName : catalogPlaceholder.productName} />
@@ -339,6 +339,7 @@ export default function SellerCatalogPage() {
               return (
                 <Pressable
                   key={suggestion}
+                  accessibilityState={{ selected }}
                   onPress={() => {
                     setCategory(suggestion);
                     if (isMarket) setSaleUnit(suggestedSaleUnitForCategory(suggestion, "market"));
@@ -348,8 +349,9 @@ export default function SellerCatalogPage() {
                     borderColor: selected ? THEMED_TOKENS.primary : THEMED_TOKENS.line,
                     backgroundColor: selected ? THEMED_TOKENS.primary : THEMED_TOKENS.surface,
                     borderRadius: 999,
-                    paddingHorizontal: 11,
-                    paddingVertical: 8,
+                    paddingHorizontal: 14,
+                    minHeight: 48,
+                    justifyContent: "center",
                   }}
                 >
                   <Text style={{ color: selected ? THEMED_TOKENS.primaryFg : THEMED_TOKENS.muted, fontSize: 11, fontWeight: "800" }}>
@@ -373,9 +375,10 @@ export default function SellerCatalogPage() {
                 return (
                   <Pressable
                     key={unit}
+                    accessibilityState={{ selected: on }}
                     onPress={() => setSaleUnit(unit)}
                     style={{
-                      height: 34,
+                      minHeight: 48,
                       paddingHorizontal: 12,
                       borderRadius: 999,
                       borderWidth: 1,
@@ -411,7 +414,7 @@ export default function SellerCatalogPage() {
           <Pressable
             accessibilityRole="button"
             onPress={() => confirmArchive({ id: editingId, name: editingLabel || name })}
-            style={{ minHeight: 44, justifyContent: "center" }}
+            style={{ alignSelf: "flex-start", minHeight: 48, justifyContent: "center", paddingRight: 16 }}
           >
             <Text style={{ color: PEDIU.danger, fontWeight: "800" }}>Arquivar produto</Text>
           </Pressable>

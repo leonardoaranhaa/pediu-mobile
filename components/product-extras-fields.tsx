@@ -28,6 +28,8 @@ const inputStyles = themedStyleSheet(() => ({
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    // 48dp like the other fields of the product form (QA R3-11).
+    minHeight: 48,
     color: PEDIU.ink,
   },
 }));
