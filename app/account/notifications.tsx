@@ -1,7 +1,8 @@
 import { Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
 import { router } from "expo-router";
-import { Page, Card, ToggleRow, s } from "@/components/pediu-page";
+import { askToJoin } from "@/components/auth-prompt";
+import { Page, Card, PrimaryButton, ToggleRow, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { trpc } from "@/lib/trpc";
@@ -19,7 +20,7 @@ export default function NotificationsPage() {
     if (notification.actionPath) router.push(notification.actionPath as never);
   };
 
-  if (!isAuthenticated) return <Page title="Notificações" eyebrow="AVISOS" back><Card><Text style={s.sectionTitle}>Entre para consultar seus avisos</Text><Text style={s.muted}>As notificações e preferências ficam associadas à sua sessão.</Text></Card></Page>;
+  if (!isAuthenticated) return <Page title="Notificações" eyebrow="AVISOS" back><Card><Text style={s.sectionTitle}>Entre para consultar seus avisos</Text><Text style={s.muted}>As notificações e preferências ficam associadas à sua sessão.</Text><PrimaryButton title="Criar conta ou entrar" onPress={() => askToJoin({ action: "account", returnTo: "/account/notifications" })} /></Card></Page>;
 
   const pref = preferences.data;
   return <Page title="Notificações" eyebrow="AVISOS">
