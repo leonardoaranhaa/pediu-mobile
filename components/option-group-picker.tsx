@@ -1,4 +1,5 @@
-import { Pressable, Text, View, type TextStyle } from "react-native";
+import { Text, View, type TextStyle } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { MaterialIcons } from "@expo/vector-icons";
 import { optionGroupHint, optionGroupLimits, type OptionGroupRule, type OptionSelection } from "@/lib/option-selection";
 
@@ -47,7 +48,8 @@ export function OptionGroupPicker({
             key={choice.id}
             onPress={() => onToggle(choice.id)}
             accessibilityRole={multiple ? "checkbox" : "radio"}
-            accessibilityState={multiple ? { checked: on } : { selected: on }}
+            // "checked" for radios too: that is what TalkBack and the web read (R2-24).
+            accessibilityState={{ checked: on }}
             accessibilityLabel={`${choice.name}${price}`}
             style={{
               flexDirection: "row",

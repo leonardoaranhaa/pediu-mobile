@@ -1,14 +1,16 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, OutlineButton, Page, PEDIU, PrimaryButton, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppPreferences } from "@/lib/app-preferences";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { useCart } from "@/providers/cart-provider";
 import { router } from "expo-router";
 import { trpc } from "@/lib/trpc";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
+import { canCopyText, copyText } from "@/lib/copy-text";
 
 const PERKS = [
   { title: "Pontos em todo pedido", body: "R$ 1 vira 1 ponto após entrega. No Prata, 1,2×." },
@@ -33,14 +35,8 @@ function validUntil(expiresAt: Date | string | null | undefined) {
     : "";
 }
 
-// The app has no native clipboard module; the browser has its own.
-function canCopyOnWeb() {
-  return (
-    Platform.OS === "web" &&
-    typeof navigator !== "undefined" &&
-    typeof navigator.clipboard?.writeText === "function"
-  );
-}
+/** Points a redeem costs (100 points = R$ 5). */
+const REDEEM_POINTS = 100;
 
 function ClubCoupon({
   heading,
@@ -56,12 +52,7 @@ function ClubCoupon({
   const { theme } = useAppPreferences();
   const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
   const copyCode = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopy("done");
-    } catch {
-      setCopy("failed");
-    }
+    setCopy((await copyText(code)) ? "done" : "failed");
   };
   return (
     <Card>
@@ -79,7 +70,7 @@ function ClubCoupon({
         {code}
       </Text>
       <Text style={s.muted}>{detail}</Text>
-      {canCopyOnWeb() ? (
+      {canCopyText() ? (
         <OutlineButton
           title={copy === "done" ? "Código copiado" : "Copiar código"}
           onPress={() => void copyCode()}
@@ -90,8 +81,9 @@ function ClubCoupon({
         </Text>
       )}
       {copy === "failed" ? (
-        <Text style={[styles.hint, { color: theme.muted }]}>
-          Não deu para copiar. Selecione o código e copie.
+        // The browser refused the copy: say how to do it by hand, right here.
+        <Text accessibilityLiveRegion="polite" style={[styles.hint, styles.copyFailed, { color: theme.text, borderColor: theme.line }]}>
+          Este navegador não deixou copiar. Selecione o código acima (toque e segure, ou clique duas vezes) e copie. Ou toque em Usar no pedido.
         </Text>
       ) : null}
       {cartHasItems ? (
@@ -134,7 +126,7 @@ export default function ClubScreen() {
     <Page title="Clube Pediu" eyebrow="FIDELIDADE">
       <View style={styles.hero}>
         <Text style={styles.kicker}>
-          <MaterialIcons name="bolt" size={14} color={PEDIU_TOKENS.accent} /> Clube Pediu · {tierLabel}
+          <MaterialIcons name="bolt" size={14} color={THEMED_TOKENS.accent} /> Clube Pediu · {tierLabel}
         </Text>
         <Text style={styles.points}>{isAuthenticated ? points : "—"}</Text>
         <Text style={styles.pointsLabel}>
@@ -179,7 +171,7 @@ export default function ClubScreen() {
         <>
           <PrimaryButton
             title={redeem.isPending ? "Resgatando…" : "Resgatar 100 pts (R$ 5)"}
-            disabled={redeem.isPending || points < 100}
+            disabled={redeem.isPending || points < REDEEM_POINTS}
             onPress={() =>
               redeem.mutate({
                 blocks: 1,
@@ -187,6 +179,12 @@ export default function ClubScreen() {
               })
             }
           />
+          {points < REDEEM_POINTS && loyalty.data ? (
+            // Says why the button is off instead of a silent faded button (QA R2-66).
+            <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: theme.text, textAlign: "center" }]}>
+              Faltam {REDEEM_POINTS - points} pts para o resgate. Os pontos entram depois que cada pedido é entregue.
+            </Text>
+          ) : null}
           {newCode && redeem.data ? (
             <ClubCoupon
               heading="Cupom gerado"
@@ -195,7 +193,7 @@ export default function ClubScreen() {
               cartHasItems={items.length > 0}
             />
           ) : null}
-          {redeem.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>{redeem.error.message}</Text> : null}
+          {redeem.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{redeem.error.message}</Text> : null}
           {savedCoupons.length ? (
             <>
               <Text style={s.sectionTitle}>Seus cupons</Text>
@@ -217,23 +215,23 @@ export default function ClubScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   hero: {
-    backgroundColor: PEDIU_TOKENS.ink,
+    backgroundColor: THEMED_TOKENS.ink,
     borderRadius: 28,
     padding: 20,
     gap: 8,
   },
-  kicker: { color: PEDIU_TOKENS.accent, fontSize: 11, fontWeight: "800", letterSpacing: 0.8, textTransform: "uppercase" },
-  points: { color: PEDIU_TOKENS.white, fontSize: 48, fontWeight: "900", letterSpacing: -1.5, marginTop: 4 },
+  kicker: { color: THEMED_TOKENS.accent, fontSize: 11, fontWeight: "800", letterSpacing: 0.8, textTransform: "uppercase" },
+  points: { color: THEMED_TOKENS.white, fontSize: 48, fontWeight: "900", letterSpacing: -1.5, marginTop: 4 },
   pointsLabel: { color: "rgba(255,244,232,0.65)", fontSize: 13 },
   track: { height: 8, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.15)", overflow: "hidden", marginTop: 8 },
-  fill: { height: 8, backgroundColor: PEDIU_TOKENS.accent, borderRadius: 999 },
+  fill: { height: 8, backgroundColor: THEMED_TOKENS.accent, borderRadius: 999 },
   progressHint: { color: "rgba(255,244,232,0.55)", fontSize: 11, marginTop: 4 },
   stats: { flexDirection: "row", gap: 10 },
   stat: { flex: 1, gap: 4 },
-  statLabel: { color: PEDIU_TOKENS.muted, fontSize: 11, fontWeight: "800", letterSpacing: 0.6, textTransform: "uppercase" },
-  statValue: { color: PEDIU_TOKENS.ink, fontSize: 22, fontWeight: "900" },
+  statLabel: { color: THEMED_TOKENS.muted, fontSize: 11, fontWeight: "800", letterSpacing: 0.6, textTransform: "uppercase" },
+  statValue: { color: THEMED_TOKENS.text, fontSize: 22, fontWeight: "900" },
   statHint: { fontSize: 12, lineHeight: 16 },
   code: {
     fontSize: 22,
@@ -248,4 +246,5 @@ const styles = StyleSheet.create({
   },
   longCode: { fontSize: 15, letterSpacing: 0.5 },
   hint: { fontSize: 12, lineHeight: 17 },
-});
+  copyFailed: { fontSize: 13, lineHeight: 18, borderWidth: 1, borderRadius: 12, padding: 10 },
+}));

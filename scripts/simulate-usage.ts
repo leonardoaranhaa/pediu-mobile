@@ -27,6 +27,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import postgres from "postgres";
+import { completeCnpj } from "../shared/br-documents";
+import { CONSENT_VERSION } from "../shared/legal";
 
 // ---------------------------------------------------------------- settings
 
@@ -221,7 +223,9 @@ const notMine = (error: ApiError) =>
 async function signup(name: string, email: string, intent: "customer" | "merchant" | "courier", index: number) {
   const result = await call<{ token: string; user: { id: number } }>(
     "auth.signup",
-    { name, email, phone: phoneFor(index), password: PASSWORD, intent },
+    // The app's sign-up screen sends the accepted terms version; without it the
+    // sample accounts showed the Terms and the Privacy Policy as "Pendente".
+    { name, email, phone: phoneFor(index), password: PASSWORD, intent, acceptedLegalVersion: CONSENT_VERSION },
     { mutation: true },
   );
   bump(`signup:${intent}`);
@@ -266,6 +270,7 @@ async function adminWorker(stop: () => boolean) {
 
 async function runMerchant(index: number) {
   const name = `Loja Simulada ${index + 1}`;
+  const market = index % 5 === 4;
   const { token } = await signup(`Lojista ${index + 1}`, emailFor("m", index), "merchant", index);
   const point = near(CENTER, 3);
   await think();
@@ -280,10 +285,10 @@ async function runMerchant(index: number) {
       deliveryRadiusKm: "8.00",
       latitude: point.latitude,
       longitude: point.longitude,
-      kind: index % 5 === 4 ? "market" : "restaurant",
+      kind: market ? "market" : "restaurant",
       legalName: `${name} LTDA`,
       taxIdKind: "cnpj",
-      taxId: `12.345.678/0001-${String(10 + (index % 89)).padStart(2, "0")}`,
+      taxId: completeCnpj(`1234567800${String(index % 100).padStart(2, "0")}`),
       responsibleName: `Lojista ${index + 1}`,
       prepMinutes: between(10, 30),
     },
@@ -295,7 +300,18 @@ async function runMerchant(index: number) {
     finding("New store is not pending review", `store ${mine.id} started as ${mine.approvalStatus}`);
   await call("pediu.stores.deliverySettings", { cardCreditEnabled: true, cardDebitEnabled: true }, { token, mutation: true });
 
-  const menu = [
+  // A market sells groceries by weight, by unit and by pack, so the sample
+  // market store can be used to test those (R2-73); restaurants keep the
+  // burger with required add-ons, and some also sell pizza.
+  const marketMenu = [
+    { name: "Banana prata", category: "Hortifruti", description: "Preço por kg; o peso final pode variar um pouco", price: "6.90", saleUnit: "kg" as const },
+    { name: "Tomate italiano", category: "Hortifruti", description: "Preço por kg", price: money(between(8, 11)), saleUnit: "kg" as const },
+    { name: "Arroz tipo 1 5 kg", category: "Mercearia", description: "Pacote de 5 kg", price: money(between(24, 30)) },
+    { name: "Ovos brancos", category: "Mercearia", description: "Caixa com 12", price: "14.90", saleUnit: "pack" as const, packSize: "12" },
+    { name: "Leite integral 1 L", category: "Frios e laticínios", description: "Caixinha de 1 litro", price: "5.49" },
+    { name: `Refrigerante lata (${name})`, category: "Bebidas", description: "350 ml", price: "6.00", inventoryTracked: true, stockQuantity: STOCK_PER_TRACKED_ITEM },
+  ];
+  const restaurantMenu = [
     {
       name: `X-Burguer da ${name}`,
       category: "Lanches",
@@ -308,8 +324,12 @@ async function runMerchant(index: number) {
     },
     { name: `Refrigerante lata (${name})`, category: "Bebidas", description: "350 ml", price: "6.00", inventoryTracked: true, stockQuantity: STOCK_PER_TRACKED_ITEM },
     { name: `Batata frita (${name})`, category: "Porções", description: "Porção média", price: money(between(12, 18)) },
-    { name: `Açaí 500 ml (${name})`, category: "Sobremesas", description: "Com granola e banana", price: money(between(16, 22)) },
+    { name: `Açaí 500 ml (${name})`, category: "Doces", description: "Com granola e banana", price: money(between(16, 22)) },
+    ...(index % 2 === 1
+      ? [{ name: `Pizza margherita (${name})`, category: "Pizza", description: "Molho de tomate, muçarela e manjericão", price: money(between(38, 52)) }]
+      : []),
   ];
+  const menu: Array<Record<string, unknown>> = market ? marketMenu : restaurantMenu;
   for (const item of menu) {
     await think(100, 300);
     await call("pediu.products.create", { storeId: mine.id, ...item }, { token, mutation: true });
@@ -437,7 +457,8 @@ async function runCourier(index: number) {
 
   await new Promise<void>((resolve) => {
     adminQueue.push(async () => {
-      await call("admin.courierReview", { profileId: profile.id, status: "approved" }, { token: adminToken, mutation: true });
+      // Simulated couriers send no document photos, so the admin override is explicit (QA R2-54).
+      await call("admin.courierReview", { profileId: profile.id, status: "approved", allowMissingDocuments: true }, { token: adminToken, mutation: true });
       bump("admin:courierApproved");
       resolve();
     });
@@ -766,11 +787,15 @@ async function checkInvariants() {
     const events = await sql<{ orderId: number; seq: string }[]>`
       select "orderId", string_agg("eventType", '>' order by id) as seq from pediu_delivery_events
       where "orderId" in ${sql(ids)} group by "orderId"`;
-    const goodDelivered = "Pendente>Aceito>Preparando>Pronto>A caminho>Entregue";
+    // "Motoboy na loja" is recorded when the courier taps "Cheguei na loja"; it is optional.
+    const goodDelivered = new Set([
+      "Pendente>Aceito>Preparando>Pronto>A caminho>Entregue",
+      "Pendente>Aceito>Preparando>Pronto>Motoboy na loja>A caminho>Entregue",
+    ]);
     const deliveredIds = new Set(
       (await sql<{ id: number }[]>`select id from pediu_orders where id in ${sql(ids)} and status = 'Entregue'`).map((row) => row.id),
     );
-    const badSeq = events.filter((row) => deliveredIds.has(row.orderId) && row.seq !== goodDelivered);
+    const badSeq = events.filter((row) => deliveredIds.has(row.orderId) && !goodDelivered.has(row.seq));
     results.push({
       check: "delivered orders followed every status in order",
       ok: badSeq.length === 0,

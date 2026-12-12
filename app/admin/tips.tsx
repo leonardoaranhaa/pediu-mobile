@@ -1,27 +1,26 @@
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Pressable,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { AdminChip, AdminGate } from "@/components/admin/admin-ui";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Page, PEDIU, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { trpc } from "@/lib/trpc";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 const DEST_LABEL: Record<string, string> = {
   courier: "Entregador",
   store: "Loja",
-  platform_pool: "Pool plataforma",
+  platform_pool: "Fundo do Pediu",
 };
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Pendente",
-  settled: "Liquidada",
+  settled: "Repassada",
   reversed: "Estornada",
 };
 
@@ -37,17 +36,10 @@ function Chip({
   active: boolean;
   onPress: () => void;
 }) {
-  return (
-    <Pressable onPress={onPress} style={[styles.chip, active && styles.chipOn]}>
-      <Text style={[styles.chipText, active && styles.chipTextOn]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
+  return <AdminChip label={label} tone={active ? "selected" : "neutral"} onPress={onPress} />;
 }
 
 export default function AdminTipsPage() {
-  const router = useRouter();
   const { user, loading } = useAuth();
   const allowed = user?.role === "admin";
   const [status, setStatus] = useState<TipStatus | undefined>(undefined);
@@ -71,36 +63,15 @@ export default function AdminTipsPage() {
       .reduce((sum, row) => sum + Number(row.amount), 0);
   }, [rows]);
 
-  if (loading) {
-    return (
-      <Page title="Gorjetas" eyebrow="OPS">
-        <ActivityIndicator color={PEDIU.coral} />
-      </Page>
-    );
-  }
-
-  if (!allowed) {
-    return (
-      <Page title="Acesso restrito" eyebrow="OPS">
-        <EmptyState
-          icon="lock-outline"
-          title="Somente administradores"
-          body="Liquidação de gorjetas exige papel admin."
-          actionLabel="Voltar"
-          onAction={() => router.back()}
-        />
-      </Page>
-    );
-  }
-
   return (
-    <Page title="Gorjetas" eyebrow="OPERAÇÃO">
+    <AdminGate title="Gorjetas" loading={loading} allowed={allowed}>
+    <Page title="Gorjetas" eyebrow="PAINEL DO PEDIU">
       <View style={styles.hero}>
-        <Text style={styles.heroEyebrow}>TIP OPS</Text>
-        <Text style={styles.heroTitle}>Settlements de gorjeta</Text>
+        <Text style={styles.heroEyebrow}>GORJETAS</Text>
+        <Text style={styles.heroTitle}>Para onde foi cada gorjeta</Text>
         <Text style={styles.heroBody}>
-          Visibilidade contábil pós-entrega. Payout via provider fica para a
-          próxima onda.
+          Depois da entrega, a gorjeta fica registrada para o entregador, a loja
+          ou o fundo do Pediu. O pagamento automático ainda não está ligado.
         </Text>
       </View>
 
@@ -108,21 +79,21 @@ export default function AdminTipsPage() {
         <View style={styles.metrics}>
           <View style={styles.metric}>
             <Text style={styles.metricValue}>{overview.data.tipsSettled}</Text>
-            <Text style={styles.metricLabel}>Liquidadas</Text>
+            <Text style={styles.metricLabel}>Repassadas</Text>
           </View>
           <View style={[styles.metric, styles.metricAccent]}>
             <Text
-              style={[styles.metricValue, { color: PEDIU_TOKENS.accentFg }]}
+              style={[styles.metricValue, { color: THEMED_TOKENS.accentFg }]}
             >
               R${" "}
               {Number(overview.data.tipsSettledAmount)
                 .toFixed(2)
                 .replace(".", ",")}
             </Text>
-            <Text style={styles.metricLabel}>Volume liquidado</Text>
+            <Text style={styles.metricLabel}>Valor repassado</Text>
           </View>
           <View style={styles.metric}>
-            <Text style={[styles.metricValue, { color: PEDIU_TOKENS.primary }]}>
+            <Text style={[styles.metricValue, { color: THEMED_TOKENS.primary }]}>
               {overview.data.tipsPending}
             </Text>
             <Text style={styles.metricLabel}>Pendentes</Text>
@@ -132,7 +103,7 @@ export default function AdminTipsPage() {
 
       <Card>
         <Text style={s.sectionTitle}>Filtros</Text>
-        <Text style={s.label}>STATUS</Text>
+        <Text style={s.label}>SITUAÇÃO</Text>
         <View style={styles.chips}>
           <Chip
             label="Todos"
@@ -140,7 +111,7 @@ export default function AdminTipsPage() {
             onPress={() => setStatus(undefined)}
           />
           <Chip
-            label="Liquidada"
+            label="Repassada"
             active={status === "settled"}
             onPress={() => setStatus("settled")}
           />
@@ -173,14 +144,14 @@ export default function AdminTipsPage() {
             onPress={() => setDestination("store")}
           />
           <Chip
-            label="Pool"
+            label="Fundo do Pediu"
             active={destination === "platform_pool"}
             onPress={() => setDestination("platform_pool")}
           />
         </View>
         {rows.length ? (
           <Text style={s.muted}>
-            Nesta página: {rows.length} registro(s) · liquidadas R${" "}
+            Nesta página: {rows.length} registro(s) · repassadas R${" "}
             {settledSum.toFixed(2).replace(".", ",")}
           </Text>
         ) : null}
@@ -191,7 +162,7 @@ export default function AdminTipsPage() {
         <EmptyState
           icon="cloud-off"
           title="Não foi possível carregar gorjetas"
-          body="Verifique a sessão admin e tente de novo."
+          body="Confira a conexão e tente de novo."
           actionLabel="Recarregar"
           onAction={() => void query.refetch()}
         />
@@ -199,8 +170,8 @@ export default function AdminTipsPage() {
       {!query.isLoading && !query.error && !rows.length ? (
         <EmptyState
           icon="savings"
-          title="Nenhuma gorjeta liquidada ainda"
-          body="Quando um pedido com tip for marcado como Entregue, o settlement aparece aqui."
+          title="Nenhuma gorjeta neste filtro"
+          body="Quando um pedido com gorjeta for entregue, o repasse aparece aqui."
         />
       ) : null}
 
@@ -215,28 +186,30 @@ export default function AdminTipsPage() {
                 : "account-balance"
           }
           title={`#${tip.id} · ${STATUS_LABEL[tip.status] ?? tip.status} · R$ ${Number(tip.amount).toFixed(2).replace(".", ",")}`}
-          subtitle={`Pedido #${tip.orderId} · loja #${tip.storeId} · ${DEST_LABEL[tip.destination] ?? tip.destination}${tip.recipientUserId ? ` · user #${tip.recipientUserId}` : " · sem destinatário"}${tip.note ? ` · ${tip.note}` : ""}`}
+          subtitle={`Pedido #${tip.orderId} · ${tip.storeName ?? `loja #${tip.storeId}`} · ${DEST_LABEL[tip.destination] ?? tip.destination}${tip.recipientUserId ? ` · para ${tip.recipientName ?? `conta #${tip.recipientUserId}`}` : " · sem destinatário"}${tip.note ? ` · ${tip.note}` : ""}`}
+          right={<View />}
         />
       ))}
     </Page>
+    </AdminGate>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   hero: {
-    backgroundColor: PEDIU_TOKENS.ink,
+    backgroundColor: THEMED_TOKENS.ink,
     borderRadius: 24,
     padding: 18,
     gap: 6,
   },
   heroEyebrow: {
-    color: PEDIU_TOKENS.accent,
+    color: THEMED_TOKENS.accent,
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 1.2,
   },
   heroTitle: {
-    color: PEDIU_TOKENS.white,
+    color: THEMED_TOKENS.white,
     fontSize: 22,
     fontWeight: "900",
     letterSpacing: -0.5,
@@ -252,33 +225,17 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
-    borderColor: PEDIU_TOKENS.line,
-    backgroundColor: PEDIU_TOKENS.surface,
+    borderColor: THEMED_TOKENS.line,
+    backgroundColor: THEMED_TOKENS.surface,
     gap: 4,
   },
   metricAccent: { backgroundColor: "#FFF3C4" },
   metricValue: {
-    color: PEDIU_TOKENS.ink,
+    color: THEMED_TOKENS.text,
     fontSize: 22,
     fontWeight: "900",
     letterSpacing: -0.6,
   },
-  metricLabel: { color: PEDIU_TOKENS.muted, fontSize: 11, fontWeight: "700" },
+  metricLabel: { color: THEMED_TOKENS.muted, fontSize: 11, fontWeight: "700" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    height: 34,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: PEDIU_TOKENS.line,
-    backgroundColor: PEDIU_TOKENS.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chipOn: {
-    backgroundColor: PEDIU_TOKENS.ink,
-    borderColor: PEDIU_TOKENS.ink,
-  },
-  chipText: { color: PEDIU_TOKENS.muted, fontSize: 12, fontWeight: "700" },
-  chipTextOn: { color: PEDIU_TOKENS.white },
-});
+}));

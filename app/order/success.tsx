@@ -1,4 +1,6 @@
-import { Image, Linking, Pressable, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, Linking, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   Card,
@@ -11,13 +13,19 @@ import {
 import { PediuMascot } from "@/components/pediu-mascot";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { trpc } from "@/lib/trpc";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
+import { brl } from "@/lib/order-copy";
 
 function money(value: string | undefined) {
   const amount = Number(value);
-  return Number.isFinite(amount)
-    ? `R$ ${amount.toFixed(2).replace(".", ",")}`
-    : "—";
+  return value && Number.isFinite(amount) ? brl(amount) : "—";
 }
+
+/**
+ * The buttons wake up a moment after the screen opens: an extra tap on
+ * "Confirmar pedido" landing here must not leave the screen (QA R2-88).
+ */
+const ARM_DELAY_MS = 700;
 
 export default function OrderSuccessPage() {
   const { orderId, paymentId, total } = useLocalSearchParams<{
@@ -26,6 +34,11 @@ export default function OrderSuccessPage() {
     total?: string;
   }>();
   const { theme, customization } = useAppPreferences();
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setArmed(true), ARM_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
   const paymentIdNumber = Number(paymentId);
   const paymentQuery = trpc.pediu.payments.get.useQuery(
     { paymentId: paymentIdNumber },
@@ -41,6 +54,11 @@ export default function OrderSuccessPage() {
   const pixPending =
     paymentQuery.data?.method === "pix" &&
     paymentQuery.data.status === "pending";
+  const pixHasCharge = Boolean(
+    paymentQuery.data?.pixQrCode ||
+      paymentQuery.data?.pixQrCodeBase64 ||
+      paymentQuery.data?.pixTicketUrl,
+  );
   const pixFailed =
     paymentQuery.data?.method === "pix" &&
     (paymentQuery.data.status === "failed" ||
@@ -71,20 +89,26 @@ export default function OrderSuccessPage() {
       eyebrow={pixPending ? "PIX" : pixFailed ? "PIX" : "TUDO CERTO"}
       onBack={() => router.replace("/(tabs)" as never)}
       dock={
-        <View style={{ gap: 10 }}>
-          <PrimaryButton
-            title="Acompanhar pedido"
-            onPress={() =>
-              router.replace({
-                pathname: "/order/track",
-                params: { orderId, paymentId: paymentId ?? "" },
-              })
-            }
-          />
-          <OutlineButton
-            title="Voltar ao início"
-            onPress={() => router.replace("/(tabs)" as never)}
-          />
+        // Same side margins as the content: the buttons no longer touch the edges (QA R2-11).
+        <View style={[styles.dock, { backgroundColor: theme.canvas, borderTopColor: theme.line }]}>
+          <View style={styles.dockInner}>
+            <PrimaryButton
+              title="Acompanhar pedido"
+              onPress={() => {
+                if (!armed) return;
+                router.replace({
+                  pathname: "/order/track",
+                  params: { orderId, paymentId: paymentId ?? "" },
+                });
+              }}
+            />
+            <OutlineButton
+              title="Voltar ao início"
+              onPress={() => {
+                if (armed) router.replace("/(tabs)" as never);
+              }}
+            />
+          </View>
         </View>
       }
     >
@@ -113,7 +137,9 @@ export default function OrderSuccessPage() {
         </Text>
         <Text style={s.body}>
           {pixPending
-            ? "A loja só recebe o pedido depois que o PIX for aprovado. Pague no QR Code abaixo."
+            ? pixHasCharge
+              ? "A loja só recebe o pedido depois que o PIX for aprovado. Pague com o QR Code ou o código abaixo."
+              : "A loja só recebe o pedido depois que o PIX for aprovado. Os dados para pagar aparecem abaixo assim que ficarem prontos."
             : pixFailed
               ? "A cobrança não foi concluída. O pedido não segue para a loja."
               : "O estabelecimento recebeu a solicitação e poderá atualizar o status a qualquer momento."}
@@ -187,7 +213,7 @@ export default function OrderSuccessPage() {
                     void Linking.openURL(paymentQuery.data!.pixTicketUrl!)
                   }
                   style={{
-                    minHeight: 44,
+                    minHeight: 48,
                     borderRadius: 13,
                     alignItems: "center",
                     justifyContent: "center",
@@ -203,12 +229,13 @@ export default function OrderSuccessPage() {
               !paymentQuery.data.pixQrCodeBase64 &&
               !paymentQuery.data.pixTicketUrl ? (
                 <Text style={s.muted}>
-                  A cobrança está pendente; os dados de pagamento ainda não
-                  chegaram. Esta tela atualizará o status automaticamente.
+                  Ainda não há QR Code nem código para pagar este PIX. Esta
+                  tela se atualiza sozinha; se nada aparecer em alguns
+                  minutos, fale com a loja antes de pagar de outro jeito.
                 </Text>
               ) : null}
               <Text style={s.muted}>
-                Aguardando confirmação do Mercado Pago.
+                Assim que o pagamento for confirmado, o pedido segue para a loja.
               </Text>
             </>
           ) : paymentQuery.data.status === "failed" ? (
@@ -226,3 +253,15 @@ export default function OrderSuccessPage() {
     </Page>
   );
 }
+
+const styles = themedStyleSheet(() => ({
+  dock: {
+    width: "100%",
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 12,
+    borderTopWidth: 1,
+    alignItems: "center",
+  },
+  dockInner: { width: "100%", maxWidth: 560, gap: 10 },
+}));

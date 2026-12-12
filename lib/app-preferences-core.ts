@@ -32,6 +32,8 @@ export type AppTheme = {
   label: string;
   tagline: string;
   primary: string;
+  /** Text and icons drawn on a `primary` background (buttons, bars, badges). */
+  onPrimary: string;
   primarySoft: string;
   canvas: string;
   ink: string;
@@ -44,6 +46,12 @@ export type AppTheme = {
   highlight: string;
   highlightText: string;
   iconBackground: string;
+  /** Errors and destructive actions: red in every theme, readable on card and canvas. */
+  danger: string;
+  /** Confirmations ("Aberta", "Entregue"), readable on card and canvas. */
+  success: string;
+  /** Warm tinted box for notes and fees (peach in light mode); text and muted stay readable on it. */
+  tint: string;
 };
 
 export const APP_THEMES: AppTheme[] = [
@@ -51,8 +59,9 @@ export const APP_THEMES: AppTheme[] = [
     id: "classic",
     label: "Clássico",
     tagline: "Vermelho vivo, calor local e muita atitude",
-    primary: "#E20D2A",
-    primarySoft: "#FFE7E7",
+    primary: "#DA0C28",
+    onPrimary: "#FFFFFF",
+    primarySoft: "#FFEDED",
     canvas: "#F7F6F4",
     ink: "#111111",
     text: "#1A120C",
@@ -63,18 +72,22 @@ export const APP_THEMES: AppTheme[] = [
     onDeep: "#FFFDF9",
     highlight: "#FFC400",
     highlightText: "#1A120C",
-    iconBackground: "#FFE7E7",
+    iconBackground: "#FFEDED",
+    danger: "#C81E1E",
+    success: "#0B7A51",
+    tint: "#FFF0D7",
   },
   {
     id: "ocean",
     label: "Onda local",
     tagline: "Fresco, confiante e vibrante",
-    primary: "#008C95",
+    primary: "#00787F",
+    onPrimary: "#FFFFFF",
     primarySoft: "#E2F7F5",
     canvas: "#F1FBFA",
     ink: "#073B4C",
     text: "#12343B",
-    muted: "#68858A",
+    muted: "#4E6B70",
     line: "#D8ECEB",
     card: "#FFFFFF",
     deep: "#073B4C",
@@ -82,17 +95,21 @@ export const APP_THEMES: AppTheme[] = [
     highlight: "#7BDFF2",
     highlightText: "#073B4C",
     iconBackground: "#E2F7F5",
+    danger: "#C81E1E",
+    success: "#0B7A51",
+    tint: "#FFF0D7",
   },
   {
     id: "sunset",
     label: "Pôr do sol",
     tagline: "Criativo, doce e compartilhável",
-    primary: "#E64980",
+    primary: "#CC2D66",
+    onPrimary: "#FFFFFF",
     primarySoft: "#FFF0F5",
     canvas: "#FFF8FC",
     ink: "#44213B",
     text: "#382332",
-    muted: "#92788D",
+    muted: "#7A5C72",
     line: "#F2DDE8",
     card: "#FFFFFF",
     deep: "#44213B",
@@ -100,6 +117,9 @@ export const APP_THEMES: AppTheme[] = [
     highlight: "#FFCB77",
     highlightText: "#44213B",
     iconBackground: "#FFF0F5",
+    danger: "#C81E1E",
+    success: "#0B7A51",
+    tint: "#FFF0D7",
   },
 ];
 
@@ -114,7 +134,8 @@ const DARK_THEME_OVERRIDES: Record<
   }
 > = {
   classic: {
-    primary: "#FF5268",
+    primary: "#FF6377",
+    onPrimary: "#1A120C",
     primarySoft: "#4A2026",
     canvas: "#1A120C",
     ink: "#FFF4E8",
@@ -127,9 +148,13 @@ const DARK_THEME_OVERRIDES: Record<
     highlight: "#FFD85C",
     highlightText: "#2B2018",
     iconBackground: "#4A2026",
+    danger: "#FF8A80",
+    success: "#5FD39A",
+    tint: "#3A2A1C",
   },
   ocean: {
     primary: "#4FD1D9",
+    onPrimary: "#06282C",
     primarySoft: "#163C41",
     canvas: "#071C20",
     ink: "#E9FFFF",
@@ -142,9 +167,13 @@ const DARK_THEME_OVERRIDES: Record<
     highlight: "#9BEAF0",
     highlightText: "#073B4C",
     iconBackground: "#163C41",
+    danger: "#FF8A80",
+    success: "#5FD39A",
+    tint: "#173A3F",
   },
   sunset: {
     primary: "#FF7DA5",
+    onPrimary: "#2A0D1B",
     primarySoft: "#4C2435",
     canvas: "#21101A",
     ink: "#FFF0F6",
@@ -157,6 +186,9 @@ const DARK_THEME_OVERRIDES: Record<
     highlight: "#FFD38D",
     highlightText: "#44213B",
     iconBackground: "#4C2435",
+    danger: "#FF8A80",
+    success: "#5FD39A",
+    tint: "#43242F",
   },
 };
 
@@ -203,8 +235,120 @@ export function normalizeCustomization(value: unknown): AppCustomization {
   };
 }
 
+/**
+ * Which palette to use when an account signs in on this device. The first time
+ * an account signs in here, a palette the visitor picked (anything but the
+ * default) is carried into the account while the account still has the
+ * default, so the choice made before signing up is not lost. Otherwise the
+ * account's saved palette wins, then the one remembered on this device.
+ */
+export function themeOnSignIn(input: {
+  account: string | null | undefined;
+  visitor: string | null | undefined;
+  rememberedForAccount: string | null | undefined;
+}): { themeId: AppThemeId | undefined; saveToAccount: boolean } {
+  const account = isAppThemeId(input.account) ? input.account : undefined;
+  const visitor = isAppThemeId(input.visitor) ? input.visitor : undefined;
+  const remembered = isAppThemeId(input.rememberedForAccount)
+    ? input.rememberedForAccount
+    : undefined;
+  if (
+    !remembered &&
+    visitor &&
+    visitor !== "classic" &&
+    (!account || account === "classic")
+  ) {
+    return { themeId: visitor, saveToAccount: true };
+  }
+  return { themeId: account ?? remembered, saveToAccount: false };
+}
+
 export function isAppThemeId(
   value: string | null | undefined,
 ): value is AppThemeId {
   return value === "classic" || value === "ocean" || value === "sunset";
+}
+
+function hexChannels(hex: string) {
+  const value = hex.replace("#", "");
+  return [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16));
+}
+
+function relativeLuminance(hex: string) {
+  const [r, g, b] = hexChannels(hex).map((channel) => {
+    const c = channel / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG 2.x contrast ratio between two #RRGGBB colors. */
+export function contrastRatio(a: string, b: string) {
+  const [light, dark] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/** True for the dark variant of a palette (its canvas is closer to black than to white). */
+export function isDarkTheme(theme: Pick<AppTheme, "canvas">) {
+  return contrastRatio(theme.canvas, "#FFFFFF") > contrastRatio(theme.canvas, "#000000");
+}
+
+/**
+ * The palette of a mascot style. "classic" (Pediu original) follows the app's
+ * palette; the other styles dress the mascot in their own palette, in the
+ * current light or dark mode, so the choice changes more than the scarf.
+ */
+export function mascotPalette(theme: AppTheme, styleId: AppMascotStyle): AppTheme {
+  if (styleId === "classic" || styleId === theme.id) return theme;
+  const base = APP_THEMES.find((item) => item.id === styleId);
+  if (!base) return theme;
+  return themeForMode(base, isDarkTheme(theme) ? "dark" : "light");
+}
+
+/** Body, face, features and scarf colors of the mascot for a style. */
+export function mascotColors(theme: AppTheme, styleId: AppMascotStyle) {
+  const palette = mascotPalette(theme, styleId);
+  return {
+    body: palette.primary,
+    face: palette.highlight,
+    // Eyes and mouth sit on the light face: its own text color keeps them visible in dark mode too.
+    ink: palette.highlightText,
+    scarf: palette.highlight,
+  };
+}
+
+/** "#RRGGBB" as an rgba() string with the given opacity. */
+export function withAlpha(hex: string, alpha: number) {
+  const [r, g, b] = hexChannels(hex);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function mixHex(from: string, to: string, amount: number) {
+  const a = hexChannels(from);
+  const b = hexChannels(to);
+  const mixed = a.map((channel, i) => Math.round(channel + (b[i] - channel) * amount).toString(16).padStart(2, "0"));
+  return `#${mixed.join("").toUpperCase()}`;
+}
+
+const placeholderCache = new Map<string, string>();
+
+/**
+ * Hint text inside empty inputs. The muted text color read like a typed value
+ * (above all in dark mode), so the hint is muted pulled toward the canvas: the
+ * faintest mix that still keeps 3:1 against both the canvas and the card.
+ */
+export function placeholderColor(theme: Pick<AppTheme, "muted" | "canvas" | "card">) {
+  const key = `${theme.muted}|${theme.canvas}|${theme.card}`;
+  const cached = placeholderCache.get(key);
+  if (cached) return cached;
+  let color = theme.muted;
+  for (let step = 12; step > 0; step -= 1) {
+    const candidate = mixHex(theme.muted, theme.canvas, step * 0.05);
+    if (contrastRatio(candidate, theme.canvas) >= 3 && contrastRatio(candidate, theme.card) >= 3) {
+      color = candidate;
+      break;
+    }
+  }
+  placeholderCache.set(key, color);
+  return color;
 }

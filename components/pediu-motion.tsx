@@ -1,5 +1,6 @@
 import { useEffect, type PropsWithChildren, type ReactNode, type Ref } from "react";
 import {
+  Platform,
   Pressable,
   StyleSheet,
   type View,
@@ -17,6 +18,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
+import { accessibleStateProps, type AccessibleStateInput } from "@/lib/accessible-state";
 
 export type PediuMotionVariant = "fadeUp" | "scaleIn" | "slideUp";
 
@@ -117,7 +119,9 @@ export function PediuPressable({
       ]}
     >
       <AnimatedPressable
+        {...defaultButtonRole(props)}
         {...props}
+        {...accessibleState(props)}
         disabled={disabled}
         onPressIn={(event) => {
           if (!reducedMotion && !disabled) {
@@ -141,6 +145,24 @@ export function PediuPressable({
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/**
+ * A tappable control with no role is announced by TalkBack/VoiceOver as plain
+ * text (and on the web as a bare focusable div). Default it to "button"; a
+ * caller's own role (switch, radio, tab, link...) always wins.
+ */
+export function defaultButtonRole(props: Pick<PressableProps, "accessibilityRole" | "role" | "onPress" | "onLongPress">) {
+  if (props.accessibilityRole || props.role || !(props.onPress || props.onLongPress)) return null;
+  return { accessibilityRole: "button" as const };
+}
+
+/**
+ * A chosen option announced as selected/checked, also on the web, where
+ * react-native-web ignores accessibilityState (see lib/accessible-state.ts).
+ */
+export function accessibleState(props: Pick<PressableProps, "accessibilityRole" | "role" | "accessibilityState" | "aria-checked" | "aria-selected" | "aria-disabled" | "aria-expanded" | "aria-busy">) {
+  return accessibleStateProps(props as AccessibleStateInput, Platform.OS);
+}
 
 /** Movimento ambiente discreto para radar, badges e elementos decorativos. */
 export function PediuFloating({

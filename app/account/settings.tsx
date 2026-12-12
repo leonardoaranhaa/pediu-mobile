@@ -4,11 +4,14 @@ import { Text, View } from "react-native";
 
 import { Card, Page, Row, s } from "@/components/pediu-page";
 import { ThemePicker } from "@/components/theme-picker";
-import { ACCOUNT_PREFERENCE_SECTIONS } from "@/lib/account-preferences";
+import { useAuth } from "@/hooks/use-auth";
+import { accountPreferenceSectionsFor } from "@/lib/account-preferences";
 import { useAppPreferences } from "@/lib/app-preferences";
 
 export default function SettingsPage() {
   const { theme, customization } = useAppPreferences();
+  const { user } = useAuth();
+  const sections = accountPreferenceSectionsFor(user);
 
   return (
     <Page title="Configurações" eyebrow="PREFERÊNCIAS">
@@ -48,7 +51,7 @@ export default function SettingsPage() {
         >
           O app de delivery de sempre, só que do seu jeito.
         </Text>
-        <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>
+        <Text style={{ color: theme.onDeep, opacity: 0.85, fontSize: 12, lineHeight: 18 }}>
           Escolha uma identidade, ajuste seus avisos e deixe o Pediu entender
           melhor o seu momento.
         </Text>
@@ -92,7 +95,7 @@ export default function SettingsPage() {
         />
       </Card>
 
-      {ACCOUNT_PREFERENCE_SECTIONS.map((section) => (
+      {sections.map((section) => (
         <Card key={section.key}>
           <Text style={[s.label, { color: theme.muted }]}>{section.label}</Text>
           {section.links.map((link) => (
@@ -108,7 +111,7 @@ export default function SettingsPage() {
       ))}
 
       <Text style={s.muted}>
-        Suas cores e o mascote ficam salvos nesta conta. Sem conta, ficam só neste celular.
+        Com conta, a paleta de cores fica salva nela e vale em outro celular. O mascote e as demais escolhas ficam salvos neste celular.
       </Text>
     </Page>
   );

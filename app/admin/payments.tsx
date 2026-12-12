@@ -1,9 +1,10 @@
-import { ActivityIndicator, Text } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
+import { AdminGate } from "@/components/admin/admin-ui";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Page, PEDIU, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
-import { useRouter } from "expo-router";
+import { formatBrl, paymentMethodLabel } from "@/shared/admin-audit";
 
 const statusLabel: Record<string, string> = {
   pending: "Pendente",
@@ -13,39 +14,44 @@ const statusLabel: Record<string, string> = {
 };
 
 export default function AdminPaymentsPage() {
-  const router = useRouter();
   const { user, loading } = useAuth();
   const allowed = user?.role === "admin";
   const query = trpc.admin.payments.useQuery({ limit: 50, offset: 0 }, { enabled: allowed });
-
-  if (loading) return <Page title="Pagamentos" eyebrow="OPS"><ActivityIndicator color={PEDIU.coral} /></Page>;
-  if (!allowed) {
-    return (
-      <Page title="Acesso restrito" eyebrow="OPS">
-        <EmptyState icon="lock-outline" title="Somente administradores" body="Pagamentos exige papel admin." actionLabel="Voltar" onAction={() => router.back()} />
-      </Page>
-    );
-  }
+  const rows = query.data ?? [];
+  const paidTotal = rows
+    .filter((payment) => payment.status === "paid")
+    .reduce((sum, payment) => sum + Number(payment.amount ?? 0), 0);
+  const pendingTotal = rows
+    .filter((payment) => payment.status === "pending")
+    .reduce((sum, payment) => sum + Number(payment.amount ?? 0), 0);
 
   return (
-      <Page title="Pagamentos" eyebrow="OPERAÇÃO FINANCEIRA">
+    <AdminGate title="Pagamentos" loading={loading} allowed={allowed}>
+      <Page title="Pagamentos" eyebrow="PAINEL DO PEDIU">
         <Card>
           <Text style={s.sectionTitle}>Cobranças</Text>
           <Text style={s.muted}>Acompanhe as cobranças e o que falhou. Estornos seguem a regra de pagamento combinada.</Text>
+          {rows.length ? (
+            <Text style={s.body}>
+              Nesta lista: {formatBrl(paidTotal)} pagos · {formatBrl(pendingTotal)} pendentes
+            </Text>
+          ) : null}
         </Card>
-      {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-      {query.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>Falha ao carregar pagamentos.</Text> : null}
-      {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
-        <EmptyState icon="payments" title="Nenhuma cobrança" body="Pedidos com pagamento geram registros aqui." />
-      ) : null}
-      {query.data?.map((payment) => (
-        <Row
-          key={payment.id}
-          icon={payment.status === "failed" ? "error-outline" : "payments"}
-          title={`#${payment.id} · ${statusLabel[payment.status] ?? payment.status}`}
-          subtitle={`Pedido #${payment.orderId} · ${payment.method.toUpperCase()}${payment.transactionId ? ` · ${payment.transactionId}` : ""}`}
-        />
-      ))}
-    </Page>
+        {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
+        {query.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>Não foi possível carregar os pagamentos.</Text> : null}
+        {!query.isLoading && !query.error && !rows.length ? (
+          <EmptyState icon="payments" title="Nenhuma cobrança" body="Pedidos com pagamento geram registros aqui." />
+        ) : null}
+        {rows.map((payment) => (
+          <Row
+            key={payment.id}
+            icon={payment.status === "failed" ? "error-outline" : "payments"}
+            title={`${payment.amount ? formatBrl(payment.amount) : "Valor indisponível"} · ${statusLabel[payment.status] ?? payment.status}`}
+            subtitle={`${paymentMethodLabel(payment.method)} · pedido #${payment.orderId}${payment.storeName ? ` · ${payment.storeName}` : ""} · ${new Date(payment.createdAt).toLocaleString("pt-BR")}${payment.transactionId ? ` · transação ${payment.transactionId}` : ""}`}
+            right={<View />}
+          />
+        ))}
+      </Page>
+    </AdminGate>
   );
 }

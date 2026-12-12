@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { Page, Card, Field, PrimaryButton, PEDIU, s } from "@/components/pediu-page";
+import { Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
+import { router } from "expo-router";
+import { Page, Card, Field, OutlineButton, PrimaryButton, PEDIU, s } from "@/components/pediu-page";
+import { SupportEmailContact } from "@/components/support-contact";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
 
@@ -23,7 +26,21 @@ export default function SupportScreen() {
     if (selectedTicketId !== null && messages.data?.length) void markReadAsync({ ticketId: selectedTicketId });
   }, [selectedTicketId, messages.data?.length, markReadAsync]);
 
-  if (!isAuthenticated) return <Page title="Falar com suporte" eyebrow="ATENDIMENTO" back><Card><Text style={s.sectionTitle}>Entre para abrir um chamado</Text><Text style={s.muted}>Sua sessão é necessária para acompanhar o histórico do atendimento.</Text></Card></Page>;
+  // Without a session (no account yet, or the password was forgotten) the
+  // support e-mail still works; chamados in the app need the account.
+  if (!isAuthenticated) return <Page title="Falar com suporte" eyebrow="ATENDIMENTO" back>
+    <Card>
+      <Text style={s.sectionTitle}>Fale com o suporte por e-mail</Text>
+      <Text style={s.muted}>Funciona sem entrar na conta. Conte o que aconteceu e, se tiver conta, use o e-mail dela.</Text>
+      <SupportEmailContact subject="Ajuda com o Pediu" body={"Olá, preciso de ajuda com o Pediu.\n\nE-mail da conta (se tiver):\nO que aconteceu:\n"} primary />
+      <OutlineButton title="Esqueci a senha" onPress={() => router.push("/forgot-password")} />
+    </Card>
+    <Card>
+      <Text style={s.sectionTitle}>Chamados no app</Text>
+      <Text style={s.muted}>Para abrir um chamado e acompanhar a conversa aqui, entre na sua conta.</Text>
+      <OutlineButton title="Entrar" onPress={() => router.push("/login")} />
+    </Card>
+  </Page>;
 
   const sendMessage = async () => {
     if (selectedTicketId === null || message.trim().length < 1) return;
@@ -38,7 +55,7 @@ export default function SupportScreen() {
       <Text style={s.muted}>Descreva o problema e inclua o número do pedido quando aplicável.</Text>
       <Field label="ASSUNTO" value={subject} onChangeText={setSubject} placeholder="Ex.: problema com pagamento" />
       <Field label="MENSAGEM" value={body} onChangeText={setBody} placeholder="Descreva o que aconteceu" multiline />
-      {create.error ? <Text style={{ color: PEDIU.coral, fontSize: 12 }}>{create.error.message}</Text> : null}
+      {create.error ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>{create.error.message}</Text> : null}
       <PrimaryButton title={create.isPending ? "Enviando..." : "Enviar solicitação"} onPress={() => create.mutate({ subject: subject.trim(), body: body.trim() })} disabled={create.isPending || subject.trim().length < 3 || body.trim().length < 10} />
     </Card>
     <Card>
@@ -52,7 +69,7 @@ export default function SupportScreen() {
       {messages.isLoading ? <Text style={s.muted}>Carregando mensagens...</Text> : null}
       {messages.data?.map((item) => <View key={item.id} style={{ gap: 3, alignSelf: item.role === "customer" ? "flex-end" : "flex-start", maxWidth: "92%", backgroundColor: item.role === "customer" ? PEDIU.coralSoft : PEDIU.canvas, borderRadius: 14, padding: 11 }}><Text style={{ color: PEDIU.ink, fontWeight: "900", fontSize: 11 }}>{item.role === "admin" ? "Suporte" : "Você"}</Text><Text style={s.body}>{item.body}</Text><Text style={s.muted}>{new Date(item.createdAt).toLocaleString()}</Text></View>)}
       <Field label="RESPOSTA" value={message} onChangeText={setMessage} placeholder="Escreva uma resposta" multiline />
-      {send.error ? <Text style={{ color: PEDIU.coral, fontSize: 12 }}>{send.error.message}</Text> : null}
+      {send.error ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>{send.error.message}</Text> : null}
       <PrimaryButton title={send.isPending ? "Enviando..." : "Enviar resposta"} onPress={() => void sendMessage()} disabled={send.isPending || message.trim().length < 1} />
     </Card> : null}
   </Page>;

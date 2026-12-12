@@ -1,17 +1,22 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
 import { useLocalSearchParams, router } from "expo-router";
-import { Image, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Image, Platform, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Pressable } from "@/components/pressable";
+import { StoreReviews } from "@/components/store-reviews";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { storeHeaderCopy } from "@/lib/store-header";
 import { minimumOrderShortfall } from "@/shared/pilot-ops";
-import { cardElevation, PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { matchesSearch } from "@/shared/search-text";
+import { cardElevation } from "@/lib/pediu-tokens";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
 import { bottomSafeInset } from "@/lib/screen-space";
 import { useCart } from "@/providers/cart-provider";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { trpc } from "@/lib/trpc";
+import { contentMaxWidth } from "@/lib/content-width";
 
-const T = PEDIU_TOKENS;
+const T = THEMED_TOKENS;
 
 function money(value: number | string) {
   return `R$ ${Number(value).toFixed(2).replace(".", ",")}`;
@@ -24,11 +29,15 @@ function goBack() {
 
 function InfoTile({ label, value }: { label: string; value: string }) {
   return (
+    // Tiles wrap to a new line with large text instead of cutting "25–35 min".
     <View
+      accessible
+      accessibilityLabel={`${label}: ${value}`}
       style={{
-        flex: 1,
-        minWidth: 0,
-        backgroundColor: T.white,
+        flexGrow: 1,
+        flexBasis: 96,
+        minWidth: 96,
+        backgroundColor: T.surface,
         borderWidth: 1,
         borderColor: T.line,
         borderRadius: 12,
@@ -37,7 +46,7 @@ function InfoTile({ label, value }: { label: string; value: string }) {
       }}
     >
       <Text style={{ fontFamily: T.fontBody, fontSize: 12, fontWeight: "600", color: T.muted }}>{label}</Text>
-      <Text numberOfLines={1} style={{ fontFamily: T.fontBody, fontSize: 15, fontWeight: "800", color: T.text }}>
+      <Text style={{ fontFamily: T.fontBody, fontSize: 15, fontWeight: "800", color: T.text }}>
         {value}
       </Text>
     </View>
@@ -50,6 +59,8 @@ export default function StoreScreen() {
   const cart = useCart();
   const PAGE = useAppPreferences().theme.canvas;
   const insets = useSafeAreaInsets();
+  // Tablets and computers: the same centered column as the other screens (QA R2-79).
+  const column = contentMaxWidth(useWindowDimensions());
   const [category, setCategory] = useState("Tudo");
   const [menuQuery, setMenuQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -80,7 +91,7 @@ export default function StoreScreen() {
   const visibleProducts = (store?.products ?? []).filter(
     (product) =>
       (activeCategory === "Tudo" || product.category === activeCategory) &&
-      product.name.toLowerCase().includes(menuQuery.trim().toLowerCase()),
+      matchesSearch(product.name, menuQuery),
   );
   const cartTotal = cart.items.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
   const bottom = bottomSafeInset(insets.bottom, Platform.OS);
@@ -91,7 +102,7 @@ export default function StoreScreen() {
   if (!store || !header) {
     return (
       <View style={{ flex: 1, backgroundColor: PAGE, paddingTop: insets.top, paddingHorizontal: 16, gap: 12 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={goBack} style={{ width: 44, height: 44, justifyContent: "center" }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={goBack} style={{ width: 48, height: 48, justifyContent: "center" }}>
           <MaterialIcons name="arrow-back" size={22} color={T.text} />
         </Pressable>
         <Text style={{ fontFamily: T.fontBody, fontSize: 15, color: query.error ? T.primary : T.muted, fontWeight: query.error ? "700" : "400" }}>
@@ -109,9 +120,11 @@ export default function StoreScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: PAGE }}>
+    <View style={{ flex: 1, width: "100%", maxWidth: column, alignSelf: "center" }}>
       <ScrollView
         stickyHeaderIndices={[1]}
-        contentContainerStyle={{ paddingBottom: (cart.itemCount ? 96 : 24) + bottom }}
+        // The bag bar (button plus the minimum-order line) must not cover the last product.
+        contentContainerStyle={{ paddingBottom: (cart.itemCount ? (shortfall ? 148 : 112) : 24) + bottom }}
         showsVerticalScrollIndicator={false}
       >
         <View>
@@ -127,10 +140,10 @@ export default function StoreScreen() {
                 position: "absolute",
                 top: insets.top + 12,
                 left: 16,
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                backgroundColor: T.white,
+                width: 48,
+                height: 48,
+                borderRadius: 24,
+                backgroundColor: T.surface,
                 alignItems: "center",
                 justifyContent: "center",
               }}
@@ -145,7 +158,7 @@ export default function StoreScreen() {
                 width: 72,
                 height: 72,
                 borderRadius: 18,
-                backgroundColor: T.white,
+                backgroundColor: T.surface,
                 borderWidth: 1,
                 borderColor: T.line,
                 overflow: "hidden",
@@ -165,7 +178,7 @@ export default function StoreScreen() {
               {store.name}
             </Text>
             <Text style={{ marginTop: 2, fontFamily: T.fontBody, fontSize: 14, fontWeight: "600", color: T.muted }}>
-              <Text style={{ color: header.closed ? T.muted : "#0B7A51", fontWeight: "800" }}>{subtitle[0]}</Text>
+              <Text style={{ color: header.closed ? T.muted : T.success, fontWeight: "800" }}>{subtitle[0]}</Text>
               {subtitle[1] ? ` · ${subtitle[1]}` : ""}
             </Text>
             {header.closedNote ? (
@@ -173,8 +186,8 @@ export default function StoreScreen() {
                 {header.closedNote}
               </Text>
             ) : null}
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
-              {header.timeLabel ? <InfoTile label="Entrega" value={header.timeLabel.replace("Cerca de ", "")} /> : null}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+              {header.timeLabel ? <InfoTile label="Entrega" value={header.timeLabel} /> : null}
               <InfoTile label="Taxa" value={header.feeLabel.replace("Entrega ", "").replace("grátis", "Grátis")} />
               {header.minOrderLabel ? <InfoTile label="Mínimo" value={header.minOrderLabel.replace("Pedido mínimo ", "")} /> : null}
             </View>
@@ -192,7 +205,7 @@ export default function StoreScreen() {
                     accessibilityRole="tab"
                     accessibilityState={{ selected }}
                     onPress={() => setCategory(item)}
-                    style={{ minHeight: 44, justifyContent: "center", borderBottomWidth: 3, borderBottomColor: selected ? T.primary : "transparent" }}
+                    style={{ minHeight: 48, minWidth: 48, alignItems: "center", justifyContent: "center", borderBottomWidth: 3, borderBottomColor: selected ? T.primary : "transparent" }}
                   >
                     <Text style={{ fontFamily: T.fontBody, fontSize: 15, fontWeight: selected ? "800" : "600", color: selected ? T.text : T.muted }}>
                       {item}
@@ -208,7 +221,7 @@ export default function StoreScreen() {
                 if (searchOpen) setMenuQuery("");
                 setSearchOpen(!searchOpen);
               }}
-              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+              style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
             >
               <MaterialIcons name={searchOpen ? "close" : "search"} size={22} color={T.text} />
             </Pressable>
@@ -216,18 +229,19 @@ export default function StoreScreen() {
           {searchOpen ? (
             <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
               <TextInput
+                accessibilityLabel="Buscar no cardápio"
                 autoFocus
                 value={menuQuery}
                 onChangeText={setMenuQuery}
                 placeholder="Buscar no cardápio"
-                placeholderTextColor={T.muted}
+                placeholderTextColor={T.placeholder}
                 style={{
-                  backgroundColor: T.white,
+                  backgroundColor: T.surface,
                   borderWidth: 1,
                   borderColor: T.line,
                   borderRadius: 14,
                   paddingHorizontal: 14,
-                  minHeight: 44,
+                  minHeight: 48,
                   color: T.text,
                   fontFamily: T.fontBody,
                   fontSize: 15,
@@ -265,11 +279,11 @@ export default function StoreScreen() {
                   </Text>
                 </View>
                 <View style={{ width: 96, height: 96 }}>
-                  <View style={{ width: 96, height: 96, borderRadius: 12, overflow: "hidden", backgroundColor: "#F3E6D8", alignItems: "center", justifyContent: "center" }}>
+                  <View style={{ width: 96, height: 96, borderRadius: 12, overflow: "hidden", backgroundColor: T.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
                     {product.imageData ? (
                       <Image source={{ uri: product.imageData }} style={{ width: 96, height: 96 }} />
                     ) : (
-                      <MaterialIcons name="restaurant" size={30} color="#B9A491" />
+                      <MaterialIcons name="restaurant" size={30} color={T.muted} />
                     )}
                   </View>
                   {product.available ? (
@@ -293,9 +307,9 @@ export default function StoreScreen() {
                       ]}
                     >
                       {inCart ? (
-                        <Text style={{ color: T.white, fontFamily: T.fontBody, fontWeight: "800", fontSize: 16 }}>{inCart}</Text>
+                        <Text style={{ color: T.primaryFg, fontFamily: T.fontBody, fontWeight: "800", fontSize: 16 }}>{inCart}</Text>
                       ) : (
-                        <MaterialIcons name="add" size={22} color={T.white} />
+                        <MaterialIcons name="add" size={22} color={T.primaryFg} />
                       )}
                     </View>
                   ) : null}
@@ -304,6 +318,7 @@ export default function StoreScreen() {
             );
           })}
         </View>
+        <StoreReviews storeId={storeId} style={{ paddingHorizontal: 20, paddingTop: 24 }} />
       </ScrollView>
 
       {cart.itemCount > 0 ? (
@@ -330,13 +345,14 @@ export default function StoreScreen() {
               cardElevation("rest"),
             ]}
           >
-            <Text style={{ color: T.white, fontFamily: T.fontBody, fontWeight: "800", fontSize: 16 }}>
+            <Text style={{ color: T.primaryFg, fontFamily: T.fontBody, fontWeight: "800", fontSize: 16 }}>
               {`Ver sacola · ${cart.itemCount} ${cart.itemCount === 1 ? "item" : "itens"}`}
             </Text>
-            <Text style={{ color: T.white, fontFamily: T.fontBody, fontWeight: "800", fontSize: 16 }}>{money(cartTotal)}</Text>
+            <Text style={{ color: T.primaryFg, fontFamily: T.fontBody, fontWeight: "800", fontSize: 16 }}>{money(cartTotal)}</Text>
           </Pressable>
         </View>
       ) : null}
+    </View>
     </View>
   );
 }

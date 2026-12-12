@@ -31,3 +31,53 @@ export const catalogPlaceholder = {
   description: "Ex.: ingredientes, tamanho, marca ou cuidados",
   price: "Ex.: 35,00",
 } as const;
+
+function folded(value: string | null | undefined) {
+  return (value ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+}
+
+const CATEGORY_EMOJI: [RegExp, string][] = [
+  [/doce|sobremesa|bolo|torta|confeit|brigadeiro|chocolate/, "🍰"],
+  [/acai|sorvete|gelad/, "🍧"],
+  [/lanche|hamburg|burger|sanduiche|hot ?dog/, "🍔"],
+  [/pizza/, "🍕"],
+  [/bebida|suco|refri|cerveja/, "🥤"],
+  [/hortifruti|fruta|verdura|legume/, "🥬"],
+  [/servico/, "🛠️"],
+];
+
+/**
+ * The stand-in picture of a product without a photo, by its category: the
+ * cake only for sweets, not for fries or a pizza (QA R3-14).
+ */
+export function productEmoji(category: string | null | undefined, storeKind?: string | null) {
+  const key = folded(category);
+  const match = CATEGORY_EMOJI.find(([pattern]) => pattern.test(key));
+  if (match) return match[1];
+  if (storeKind === "market") return "🛒";
+  if (storeKind === "service") return "🛠️";
+  return "🍽️";
+}
+
+/**
+ * The category a new product starts with: the one the store uses most, so a
+ * burger place does not get "Doces" (QA R3-14). Empty when the store has no
+ * product yet, so the owner picks one instead of keeping a wrong guess.
+ */
+export function defaultProductCategory(products: readonly { category?: string | null }[] | undefined) {
+  const counts = new Map<string, { label: string; count: number }>();
+  for (const product of products ?? []) {
+    const label = product.category?.trim();
+    if (!label) continue;
+    const key = folded(label);
+    const entry = counts.get(key) ?? { label, count: 0 };
+    entry.count += 1;
+    counts.set(key, entry);
+  }
+  let best: { label: string; count: number } | undefined;
+  for (const entry of counts.values()) if (!best || entry.count > best.count) best = entry;
+  return best?.label ?? "";
+}

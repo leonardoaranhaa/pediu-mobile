@@ -1,44 +1,40 @@
-import { ActivityIndicator, Text } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
+import { AdminGate } from "@/components/admin/admin-ui";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Page, PEDIU, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
-import { useRouter } from "expo-router";
+import { formatBrl } from "@/shared/admin-audit";
 
 export default function AdminCreditPage() {
-  const router = useRouter();
   const { user, loading } = useAuth();
   const allowed = user?.role === "admin";
   const query = trpc.admin.credit.useQuery({ limit: 50, offset: 0 }, { enabled: allowed });
 
-  if (loading) return <Page title="Crédito / Fiado" eyebrow="OPS"><ActivityIndicator color={PEDIU.coral} /></Page>;
-  if (!allowed) {
-    return (
-      <Page title="Acesso restrito" eyebrow="OPS">
-        <EmptyState icon="lock-outline" title="Somente administradores" body="Contas de fiado exigem papel admin." actionLabel="Voltar" onAction={() => router.back()} />
-      </Page>
-    );
-  }
-
   return (
-    <Page title="Crédito / Fiado" eyebrow="OPERAÇÃO">
-      <Card>
-        <Text style={s.sectionTitle}>Contas lojista</Text>
-        <Text style={s.muted}>Ledger de fiado é separado do Clube Pediu (loyalty). Aqui só crédito mercante.</Text>
-      </Card>
-      {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
-      {query.error ? <Text style={{ color: PEDIU.coral, fontWeight: "700" }}>Falha ao carregar crédito.</Text> : null}
-      {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
-        <EmptyState icon="account-balance-wallet" title="Nenhuma conta de fiado" body="Lojistas habilitam clientes no painel da loja." />
-      ) : null}
-      {query.data?.map((customer) => (
-        <Row
-          key={customer.id}
-          icon="account-balance-wallet"
-          title={customer.name}
-          subtitle={`Loja #${customer.storeId} · saldo R$ ${Number(customer.balance).toFixed(2).replace(".", ",")} · limite R$ ${Number(customer.creditLimit).toFixed(2).replace(".", ",")}`}
-        />
-      ))}
-    </Page>
+    <AdminGate title="Crédito / Fiado" loading={loading} allowed={allowed}>
+      <Page title="Crédito / Fiado" eyebrow="PAINEL DO PEDIU">
+        <Card>
+          <Text style={s.sectionTitle}>Contas de fiado das lojas</Text>
+          <Text style={s.muted}>
+            Cada loja libera fiado para os próprios clientes. Aqui aparecem só essas contas; os pontos do Clube Pediu ficam separados.
+          </Text>
+        </Card>
+        {query.isLoading ? <ActivityIndicator color={PEDIU.coral} /> : null}
+        {query.error ? <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>Não foi possível carregar as contas de fiado.</Text> : null}
+        {!query.isLoading && !query.error && !(query.data?.length ?? 0) ? (
+          <EmptyState icon="account-balance-wallet" title="Nenhuma conta de fiado" body="Os lojistas liberam fiado para clientes no painel da loja." />
+        ) : null}
+        {query.data?.map((customer) => (
+          <Row
+            key={customer.id}
+            icon="account-balance-wallet"
+            title={customer.name}
+            subtitle={`Loja #${customer.storeId} · deve ${formatBrl(customer.balance)} · limite ${formatBrl(customer.creditLimit)}`}
+            right={<View />}
+          />
+        ))}
+      </Page>
+    </AdminGate>
   );
 }

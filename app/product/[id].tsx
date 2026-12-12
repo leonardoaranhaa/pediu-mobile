@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { useMemo, useRef, useState } from "react";
+import { Image, ScrollView, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, router } from "expo-router";
 import { askToJoin } from "@/components/auth-prompt";
@@ -16,6 +17,10 @@ import {
 import { OptionGroupPicker } from "@/components/option-group-picker";
 import { formatCatalogPrice, unitSubtitle } from "@/shared/market-units";
 import { formatMoney } from "@/shared/pilot-ops";
+import { announceCartAdded, cartAddedMessage } from "@/lib/cart-feedback";
+import { addOrOfferBagSwap } from "@/lib/cart-swap";
+import { rememberProductDraft, takeProductDraft } from "@/lib/product-draft";
+import { productEmoji } from "@/lib/catalog-copy";
 
 export default function ProductDetailPage() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -26,10 +31,18 @@ export default function ProductDetailPage() {
   );
   const { isAuthenticated } = useAuth();
   const { addItem } = useCart();
-  const [quantity, setQuantity] = useState(1);
-  const [notice, setNotice] = useState("");
+  // Choices made before signing in come back with the visitor (R2-86).
+  const [draft] = useState(() => takeProductDraft(productId));
+  const [quantity, setQuantity] = useState(draft?.quantity ?? 1);
+  const [notice, setNotice] = useState(
+    draft ? "Suas escolhas continuam aqui. Toque em Adicionar para pôr na sacola." : "",
+  );
   // Nothing starts selected: the customer picks every add-on themselves.
-  const [selected, setSelected] = useState<OptionSelection>({});
+  const [selected, setSelected] = useState<OptionSelection>(draft?.selected ?? {});
+  // A required group left empty is outlined and scrolled into view on "Adicionar".
+  const [missingGroupId, setMissingGroupId] = useState<number | null>(null);
+  const scrollRef = useRef<ScrollView | null>(null);
+  const groupY = useRef<Record<number, number>>({});
 
   const detail = query.data;
   const product = detail?.product;
@@ -71,6 +84,7 @@ export default function ProductDetailPage() {
 
   const unitPrice = Number(product.price) + extra;
   const storeClosed = detail.storeOpen === false;
+  const canAdd = !storeClosed && Boolean(product.available);
   const chosen = selectedOptionChoices(detail.options, selected).map(({ group, choice }) => ({
     id: choice.id,
     groupId: group.id,
@@ -79,7 +93,7 @@ export default function ProductDetailPage() {
     priceDelta: String(choice.priceDelta),
   }));
 
-  const addToCart = () => {
+  const addToCart = async () => {
     if (storeClosed) {
       setNotice(detail.nextOpenLabel ?? "Esta loja está fechada agora.");
       return;
@@ -87,14 +101,17 @@ export default function ProductDetailPage() {
     const missing = missingOptionChoice(detail.options, selected);
     if (missing) {
       setNotice(missing.message);
+      setMissingGroupId(missing.group.id);
+      const y = groupY.current[missing.group.id];
+      if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
       return;
     }
     if (!isAuthenticated) {
+      rememberProductDraft(product.id, { selected, quantity });
       askToJoin({ action: "cart", returnTo: `/product/${product.id}` });
       return;
     }
-    const result = addItem(
-      {
+    const cartProduct = {
         id: product.id,
         storeId: product.storeId,
         name: product.name,
@@ -108,16 +125,22 @@ export default function ProductDetailPage() {
         saleUnit: product.saleUnit,
         packSize: product.packSize,
         options: chosen,
-        emoji: product.category === "Lanches" ? "🍔" : product.category === "Doces" ? "🍰" : detail.storeKind === "market" ? "🛒" : "🍽️",
-      },
-      quantity,
+        emoji: productEmoji(product.category, detail.storeKind),
+    };
+    // Another store's items in the bag: offer to swap the bag instead of only refusing (R2-23).
+    const result = await addOrOfferBagSwap(
+      (options) => addItem(cartProduct, quantity, options),
+      product.name,
     );
+    if (result.cancelled) {
+      setNotice("Sua sacola continua como estava.");
+      return;
+    }
     if (!result.ok) {
       setNotice(result.error ?? "Não foi possível adicionar o produto.");
       return;
     }
-    const label = quantity === 1 ? "1 item foi para a sacola." : `${quantity} itens foram para a sacola.`;
-    setNotice(label);
+    announceCartAdded(cartAddedMessage(quantity, product.name));
     router.back();
   };
 
@@ -126,12 +149,32 @@ export default function ProductDetailPage() {
       title={detail.storeName}
       eyebrow="PRODUTO"
       back
+      scrollRef={scrollRef}
       dock={
-        <View style={{ marginHorizontal: 16, marginBottom: 8 }}>
+        <View style={{ marginHorizontal: 16, marginBottom: 8, gap: 8 }}>
+          {notice ? (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{
+                color: missingGroupId != null ? PEDIU.danger : PEDIU.ink,
+                backgroundColor: PEDIU.card,
+                borderColor: missingGroupId != null ? PEDIU.danger : PEDIU.line,
+                borderWidth: 1,
+                borderRadius: 14,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                fontWeight: "800",
+                textAlign: "center",
+              }}
+            >
+              {notice}
+            </Text>
+          ) : null}
           <PrimaryButton
             title={storeClosed ? "Loja fechada" : product.available ? "Adicionar" : "Esgotado"}
-            onPress={addToCart}
-            disabled={storeClosed || !product.available}
+            onPress={() => void addToCart()}
+            disabled={!canAdd}
+            icon={canAdd ? "add-shopping-cart" : null}
           />
         </View>
       }
@@ -167,7 +210,21 @@ export default function ProductDetailPage() {
         )}
       </Card>
       {detail.options.map((group) => (
-        <Card key={group.id}>
+        <View
+          key={group.id}
+          onLayout={(event) => {
+            groupY.current[group.id] = event.nativeEvent.layout.y;
+          }}
+          style={
+            missingGroupId === group.id
+              ? { borderWidth: 2, borderColor: PEDIU.danger, borderRadius: 30 }
+              : undefined
+          }
+        >
+        <Card>
+          {missingGroupId === group.id ? (
+            <Text style={{ color: PEDIU.danger, fontWeight: "900" }}>Obrigatório: escolha uma opção abaixo.</Text>
+          ) : null}
           <OptionGroupPicker
             group={group}
             selection={selected}
@@ -176,7 +233,7 @@ export default function ProductDetailPage() {
               accent: PEDIU.coral,
               accentSoft: PEDIU.coralSoft,
               line: PEDIU.line,
-              surface: PEDIU.white,
+              surface: PEDIU.card,
               ink: PEDIU.ink,
               muted: PEDIU.muted,
             }}
@@ -184,22 +241,38 @@ export default function ProductDetailPage() {
               const result = toggleOptionChoice(selected, group, choiceId);
               setSelected(result.selection);
               setNotice(result.notice ?? "");
+              if (missingGroupId === group.id) setMissingGroupId(null);
             }}
           />
         </Card>
+        </View>
       ))}
       <Card>
         <Text style={s.sectionTitle}>Quantidade</Text>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Pressable disabled={quantity <= 1} onPress={() => setQuantity((current) => Math.max(1, current - 1))} style={{ width: 44, height: 44, borderRadius: 14, borderWidth: 1, borderColor: PEDIU.line, alignItems: "center", justifyContent: "center", opacity: quantity <= 1 ? 0.4 : 1 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Diminuir quantidade"
+            accessibilityState={{ disabled: !canAdd || quantity <= 1 }}
+            disabled={!canAdd || quantity <= 1}
+            onPress={() => setQuantity((current) => Math.max(1, current - 1))}
+            style={{ width: 48, height: 48, borderRadius: 14, borderWidth: 1, borderColor: PEDIU.line, alignItems: "center", justifyContent: "center", opacity: !canAdd || quantity <= 1 ? 0.4 : 1 }}
+          >
             <Text style={{ color: PEDIU.ink, fontSize: 22, fontWeight: "900" }}>−</Text>
           </Pressable>
           <Text style={{ color: PEDIU.ink, fontSize: 22, fontWeight: "900" }}>{quantity}</Text>
-          <Pressable onPress={() => setQuantity((current) => Math.min(50, current + 1))} style={{ width: 44, height: 44, borderRadius: 14, borderWidth: 1, borderColor: PEDIU.line, alignItems: "center", justifyContent: "center" }}>
+          {/* Sold out or closed: nothing to add, so the quantity stays put (R2-71). */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Aumentar quantidade"
+            accessibilityState={{ disabled: !canAdd || quantity >= 50 }}
+            disabled={!canAdd || quantity >= 50}
+            onPress={() => setQuantity((current) => Math.min(50, current + 1))}
+            style={{ width: 48, height: 48, borderRadius: 14, borderWidth: 1, borderColor: PEDIU.line, alignItems: "center", justifyContent: "center", opacity: !canAdd || quantity >= 50 ? 0.4 : 1 }}
+          >
             <Text style={{ color: PEDIU.ink, fontSize: 22, fontWeight: "900" }}>+</Text>
           </Pressable>
         </View>
-        {notice ? <Text style={s.muted}>{notice}</Text> : null}
       </Card>
     </Page>
   );

@@ -7,7 +7,6 @@ import {
   type HomeStoreCard,
   type HomeStoreFilter,
 } from "@/lib/home-stores";
-import { PEDIU_TOKENS as BASE_TOKENS } from "@/lib/pediu-tokens";
 import { useThemedTokens } from "@/lib/themed-tokens";
 
 export { groupHomeStores, type HomeStoreCard } from "@/lib/home-stores";
@@ -35,12 +34,12 @@ function StoreLogo({ store }: { store: HomeStoreCard }) {
         width: 56,
         height: 56,
         borderRadius: 14,
-        backgroundColor: store.open ? PEDIU_TOKENS.primary : "#B7ADA4",
+        backgroundColor: store.open ? PEDIU_TOKENS.primary : PEDIU_TOKENS.surfaceMuted,
         alignItems: "center",
         justifyContent: "center",
       }}
     >
-      <Text style={{ color: BASE_TOKENS.white, fontFamily: PEDIU_TOKENS.fontDisplay, fontWeight: "600", fontSize: 24 }}>
+      <Text style={{ color: store.open ? PEDIU_TOKENS.primaryFg : PEDIU_TOKENS.muted, fontFamily: PEDIU_TOKENS.fontDisplay, fontWeight: "600", fontSize: 24 }}>
         {store.name.slice(0, 1).toUpperCase()}
       </Text>
     </View>
@@ -78,19 +77,24 @@ export function HomeStoreCards({
               accessibilityRole="button"
               accessibilityState={{ selected }}
               onPress={() => setFilter(selected ? null : item.id)}
-              style={{
-                minHeight: 36,
-                justifyContent: "center",
-                borderRadius: PEDIU_TOKENS.radius.pill,
-                paddingHorizontal: 12,
-                backgroundColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.surfaceElevated,
-                borderWidth: 1,
-                borderColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.line,
-              }}
+              // 48dp target; the visible chip inside stays 36dp tall.
+              style={{ minHeight: 48, justifyContent: "center", marginVertical: -6 }}
             >
-              <Text style={{ color: selected ? PEDIU_TOKENS.canvas : PEDIU_TOKENS.text, fontWeight: "700", fontSize: 13, fontFamily: PEDIU_TOKENS.fontBody }}>
-                {item.label}
-              </Text>
+              <View
+                style={{
+                  minHeight: 36,
+                  justifyContent: "center",
+                  borderRadius: PEDIU_TOKENS.radius.pill,
+                  paddingHorizontal: 12,
+                  backgroundColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.line,
+                }}
+              >
+                <Text style={{ color: selected ? PEDIU_TOKENS.canvas : PEDIU_TOKENS.text, fontWeight: "700", fontSize: 13, fontFamily: PEDIU_TOKENS.fontBody }}>
+                  {item.label}
+                </Text>
+              </View>
             </PediuPressable>
           );
         })}
@@ -121,10 +125,11 @@ export function HomeStoreCards({
             >
               <StoreLogo store={store} />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "800", fontSize: 16, color: store.open ? PEDIU_TOKENS.text : PEDIU_TOKENS.muted }}>
+                {/* Two lines, so large text shows the whole name instead of "Loja Sim…" (R2-28). */}
+                <Text numberOfLines={2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "800", fontSize: 16, color: store.open ? PEDIU_TOKENS.text : PEDIU_TOKENS.muted }}>
                   {store.name}
                 </Text>
-                <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, color: PEDIU_TOKENS.muted }}>
+                <Text numberOfLines={2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, color: PEDIU_TOKENS.muted }}>
                   {details}
                 </Text>
                 {!store.open && store.nextOpenLabel ? (

@@ -2,19 +2,19 @@ import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FlatList,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
-  Pressable,
-  StyleSheet,
+  ScrollView,
   Text,
   View,
   useWindowDimensions,
   type ListRenderItemInfo,
 } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { MaterialIcons } from "@expo/vector-icons";
 import Animated, {
   useAnimatedStyle,
@@ -22,7 +22,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { OnboardingStage, STAGE_PALETTE, type StageId } from "@/components/onboarding-stages";
+import { OnboardingStage, stagePalette, type StageId } from "@/components/onboarding-stages";
 import { Pop } from "@/components/pediu-motion";
 import { PediuMascot } from "@/components/pediu-mascot";
 import { PrimaryButton } from "@/components/pediu-page";
@@ -30,38 +30,47 @@ import { useAppPreferences } from "@/lib/app-preferences";
 import { routeAfterWelcome, setAuthIntent } from "@/lib/guest-access";
 import {
   ONBOARDING_COMPLETE_VALUE,
+  ONBOARDING_PAGE_KEY,
   ONBOARDING_STORAGE_KEY,
+  parseOnboardingPage,
   rememberOnboardingComplete,
+  serializeOnboardingPage,
 } from "@/lib/onboarding-gate";
 import { ONBOARDING_SLIDES, type OnboardingSlide } from "@/lib/onboarding-content";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { isDarkTheme, withAlpha } from "@/lib/app-preferences-core";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 const SLIDES = ONBOARDING_SLIDES;
 
 function Segment({
   state,
-  onStage,
+  color,
   onPress,
   label,
+  interactive,
 }: {
   state: "done" | "active" | "next";
-  onStage: "light" | "dark";
+  /** The stage's foreground colour: the bar is a faint track of it, filled solid. */
+  color: string;
   onPress: () => void;
   label: string;
+  /** False when the bar is too narrow for a 48dp target: it is then only a progress mark. */
+  interactive: boolean;
 }) {
   const reduced = useReducedMotion();
   const fill = useAnimatedStyle(() => ({
     width: withTiming(state === "next" ? "0%" : "100%", { duration: reduced ? 0 : 320 }),
   }));
+  const bar = (
+    <View style={[styles.segment, { backgroundColor: withAlpha(color, 0.3) }]}>
+      <Animated.View style={[styles.segmentFill, { backgroundColor: color }, fill]} />
+    </View>
+  );
+  if (!interactive) return <View style={styles.segmentTarget}>{bar}</View>;
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={{ top: 14, bottom: 14 }}
-      style={[styles.segment, { backgroundColor: onStage === "light" ? "rgba(255,255,255,0.35)" : "rgba(26,18,12,0.16)" }]}
-    >
-      <Animated.View style={[styles.segmentFill, { backgroundColor: onStage === "light" ? "#FFFFFF" : PEDIU_TOKENS.text }, fill]} />
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.segmentTarget}>
+      {bar}
     </Pressable>
   );
 }
@@ -69,20 +78,61 @@ function Segment({
 export default function OnboardingScreen() {
   const { theme, customization, updateCustomization } = useAppPreferences();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
   // Fallbacks cover the first static web paint, before the window is measured.
   const width = windowWidth || 375;
+  // Top bar: 36dp of margins, about 76dp for "Pular" and its gap, 6dp between bars.
+  const segmentWidth = (width - 36 - 76 - 6 * (SLIDES.length - 1)) / SLIDES.length;
   const height = windowHeight || 812;
-  // The illustration takes what the copy and buttons leave, between 280 and 470 dp,
-  // so small phones keep the text and buttons on screen.
-  const stageHeight = Math.round(Math.min(Math.max(height - 400, 280), 470));
+  // The illustration takes what the copy and buttons leave. Large text needs
+  // more room for the copy, so the drawing shrinks (down to 200 dp); tablets
+  // let it grow so no big empty band sits between the text and the buttons.
+  const textScale = Math.min(Math.max(fontScale || 1, 1), 2);
+  const tablet = width >= 600 && height >= 900;
+  const stageHeight = Math.round(
+    Math.min(
+      Math.max(height - 400 * textScale, textScale > 1.15 || height < 640 ? 200 : 280),
+      tablet ? height * 0.58 : 470,
+    ),
+  );
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<"stories" | "where">("stories");
   const [asking, setAsking] = useState(false);
+  // The saved page is read before the stories show, so they open where the
+  // person stopped instead of on page 1 (R2-78).
+  const [restored, setRestored] = useState(false);
+  const [pageHeight, setPageHeight] = useState(0);
   const listRef = useRef<FlatList<OnboardingSlide>>(null);
 
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem(ONBOARDING_PAGE_KEY)
+      .catch(() => null)
+      .then((value) => {
+        if (!active) return;
+        const saved = parseOnboardingPage(value, SLIDES.length);
+        if (saved === "where") {
+          setIndex(SLIDES.length - 1);
+          setPhase("where");
+        } else if (saved != null) {
+          setIndex(saved);
+        }
+        setRestored(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    void AsyncStorage.setItem(ONBOARDING_PAGE_KEY, serializeOnboardingPage(phase === "where" ? "where" : index)).catch(
+      () => undefined,
+    );
+  }, [index, phase, restored]);
+
   const slide = SLIDES[index];
-  const palette = STAGE_PALETTE[slide.id as StageId];
+  const palette = stagePalette(slide.id as StageId, theme);
   const isLast = index === SLIDES.length - 1;
 
   const goTo = useCallback((next: number) => {
@@ -94,6 +144,7 @@ export default function OnboardingScreen() {
   const finish = useCallback(async (target: string = routeAfterWelcome()) => {
     rememberOnboardingComplete();
     await AsyncStorage.setItem(ONBOARDING_STORAGE_KEY, ONBOARDING_COMPLETE_VALUE).catch(() => undefined);
+    await AsyncStorage.removeItem(ONBOARDING_PAGE_KEY).catch(() => undefined);
     router.replace(target as never);
   }, []);
 
@@ -107,6 +158,11 @@ export default function OnboardingScreen() {
 
   const startSelling = useCallback(() => {
     setAuthIntent({ action: "seller", role: "merchant", returnTo: "/seller" });
+    void finish("/register");
+  }, [finish]);
+
+  const startDelivering = useCallback(() => {
+    setAuthIntent({ action: "courier", role: "courier", returnTo: "/courier" });
     void finish("/register");
   }, [finish]);
 
@@ -134,7 +190,14 @@ export default function OnboardingScreen() {
 
   const renderItem = useCallback(
     ({ item, index: itemIndex }: ListRenderItemInfo<OnboardingSlide>) => (
-      <View style={{ width }}>
+      // Each page scrolls on its own: with large text the explanation stays
+      // reachable above the buttons instead of hidden under them (R2-25).
+      <ScrollView
+        style={{ width, height: pageHeight || undefined }}
+        contentContainerStyle={{ paddingBottom: 12 }}
+        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
+      >
         <OnboardingStage
           // Remount when the story becomes visible so its pieces pop in again.
           key={itemIndex === index ? `on-${item.id}` : `off-${item.id}`}
@@ -147,22 +210,28 @@ export default function OnboardingScreen() {
           customization={customization}
         />
         <View style={styles.copy}>
-          <Text style={[styles.eyebrow, { color: STAGE_PALETTE[item.id as StageId].accent }]}>{item.eyebrow}</Text>
+          <Text style={[styles.eyebrow, { color: stagePalette(item.id as StageId, theme).accent }]}>{item.eyebrow}</Text>
           <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
             {item.title}
           </Text>
           <Text style={[styles.body, { color: theme.muted }]}>{item.body}</Text>
         </View>
-      </View>
+      </ScrollView>
     ),
-    [customization, index, stageHeight, theme, width],
+    [customization, index, pageHeight, stageHeight, theme, width],
   );
+
+  if (!restored) return <View style={[styles.root, { backgroundColor: theme.canvas }]} />;
 
   if (phase === "where") {
     const web = Platform.OS === "web";
     return (
-      <View style={[styles.root, styles.where, { backgroundColor: theme.canvas, paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
-        <StatusBar style="dark" />
+      // Scrolls when large text makes the page taller than the screen.
+      <ScrollView
+        style={[styles.root, { backgroundColor: theme.canvas }]}
+        contentContainerStyle={[styles.where, { flexGrow: 1, backgroundColor: theme.canvas, paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
+      >
+        <StatusBar style={isDarkTheme(theme) ? "light" : "dark"} />
         <Pressable
           onPress={() => setPhase("stories")}
           accessibilityRole="button"
@@ -181,7 +250,7 @@ export default function OnboardingScreen() {
                 <View key={`v${f}`} style={[styles.whereStreet, { backgroundColor: theme.card, left: `${f * 100}%`, top: 0, bottom: 0, width: 8 }]} />
               ))}
               <View style={styles.whereHalo} />
-              <MaterialIcons name="location-on" size={72} color={PEDIU_TOKENS.primary} />
+              <MaterialIcons name="location-on" size={72} color={THEMED_TOKENS.primary} />
             </View>
           </Pop>
           <Pop delay={220} from={0.8} style={styles.whereMascot}>
@@ -217,7 +286,7 @@ export default function OnboardingScreen() {
             </Pressable>
           ) : null}
         </View>
-      </View>
+      </ScrollView>
     );
   }
 
@@ -237,7 +306,10 @@ export default function OnboardingScreen() {
         decelerationRate="fast"
         onMomentumScrollEnd={onMomentumScrollEnd}
         getItemLayout={(_, itemIndex) => ({ length: width, offset: width * itemIndex, index: itemIndex })}
-        style={{ flexGrow: 0 }}
+        // Opens on the saved page, and on the last story when coming back from "Onde você quer receber?".
+        initialScrollIndex={index}
+        onLayout={(event) => setPageHeight(Math.round(event.nativeEvent.layout.height))}
+        style={{ flex: 1 }}
       />
 
       <View
@@ -249,15 +321,16 @@ export default function OnboardingScreen() {
             <Segment
               key={item.id}
               state={i < index ? "done" : i === index ? "active" : "next"}
-              onStage={palette.onStage}
+              color={palette.fg}
               onPress={() => goTo(i)}
               label={`Ir para etapa ${i + 1}`}
+              interactive={segmentWidth >= 48}
             />
           ))}
         </View>
         {!isLast ? (
-          <Pressable onPress={() => void finish()} accessibilityRole="button" hitSlop={10} style={styles.skip}>
-            <Text style={[styles.skipText, { color: palette.onStage === "light" ? "#FFFFFF" : PEDIU_TOKENS.text }]}>Pular</Text>
+          <Pressable onPress={() => void finish()} accessibilityRole="button" accessibilityLabel="Pular apresentação" style={styles.skip}>
+            <Text style={[styles.skipText, { color: palette.fg }]}>Pular</Text>
           </Pressable>
         ) : null}
       </View>
@@ -265,9 +338,25 @@ export default function OnboardingScreen() {
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
         <PrimaryButton title={isLast ? "Começar" : "Continuar"} onPress={goNext} />
         {slide.id === "venda" ? (
-          <Pressable onPress={startSelling} style={styles.secondary} accessibilityRole="button">
-            <Text style={[styles.secondaryText, { color: theme.primary }]}>Quero vender no Pediu</Text>
-          </Pressable>
+          // Side by side, so this page is as tall as the others.
+          <View style={styles.secondaryRow}>
+            <Pressable
+              onPress={startSelling}
+              style={[styles.secondary, { flex: 1 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Quero vender no Pediu"
+            >
+              <Text style={[styles.secondaryText, { color: theme.primary, textAlign: "center" }]}>Quero vender</Text>
+            </Pressable>
+            <Pressable
+              onPress={startDelivering}
+              style={[styles.secondary, { flex: 1 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Quero entregar com o Pediu"
+            >
+              <Text style={[styles.secondaryText, { color: theme.primary, textAlign: "center" }]}>Quero entregar</Text>
+            </Pressable>
+          </View>
         ) : (
           <View style={styles.secondary} />
         )}
@@ -276,7 +365,7 @@ export default function OnboardingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   root: { flex: 1, overflow: "hidden" },
   topBar: {
     position: "absolute",
@@ -287,64 +376,67 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   segments: { flex: 1, flexDirection: "row", gap: 6 },
-  segment: { flex: 1, height: 4, borderRadius: 2, overflow: "hidden" },
+  // A 48dp-tall target around each 4dp progress bar.
+  segmentTarget: { flex: 1, height: 48, marginVertical: -22, justifyContent: "center" },
+  segment: { height: 4, borderRadius: 2, overflow: "hidden" },
   segmentFill: { height: 4, borderRadius: 2 },
-  skip: { minHeight: 32, justifyContent: "center", paddingHorizontal: 4 },
-  skipText: { fontFamily: PEDIU_TOKENS.fontBody, fontSize: 15, fontWeight: "800" },
+  skip: { minHeight: 48, minWidth: 48, marginVertical: -8, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  skipText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "800" },
   copy: { paddingHorizontal: 24, paddingTop: 24, gap: 10 },
   eyebrow: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 12,
     fontWeight: "900",
     letterSpacing: 1.6,
   },
   title: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 30,
     lineHeight: 35,
     fontWeight: "600",
     letterSpacing: -0.4,
-    color: PEDIU_TOKENS.text,
+    color: THEMED_TOKENS.text,
   },
   body: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 16,
     lineHeight: 24,
-    color: PEDIU_TOKENS.muted,
+    color: THEMED_TOKENS.muted,
   },
   footer: { marginTop: "auto", paddingHorizontal: 24, gap: 4 },
-  secondary: { minHeight: 44, alignItems: "center", justifyContent: "center" },
-  secondaryText: { fontFamily: PEDIU_TOKENS.fontBody, fontSize: 15, fontWeight: "800", color: PEDIU_TOKENS.muted },
-  where: { paddingHorizontal: 24, justifyContent: "space-between", backgroundColor: PEDIU_TOKENS.canvas },
+  secondary: { minHeight: 48, alignItems: "center", justifyContent: "center" },
+  secondaryRow: { flexDirection: "row", gap: 8 },
+  secondaryText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "800", color: THEMED_TOKENS.muted },
+  where: { paddingHorizontal: 24, justifyContent: "space-between", backgroundColor: THEMED_TOKENS.canvas },
   back: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: THEMED_TOKENS.surface,
     borderWidth: 1,
-    borderColor: PEDIU_TOKENS.line,
+    borderColor: THEMED_TOKENS.line,
   },
   whereArt: { alignItems: "center", justifyContent: "center", marginTop: 8 },
   whereCircle: {
     width: 220,
     height: 220,
     borderRadius: 110,
-    backgroundColor: PEDIU_TOKENS.canvasDeep,
+    backgroundColor: THEMED_TOKENS.canvasDeep,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
-  whereStreet: { position: "absolute", backgroundColor: "#FFFFFF", opacity: 0.7, borderRadius: 4 },
+  whereStreet: { position: "absolute", backgroundColor: THEMED_TOKENS.surface, opacity: 0.7, borderRadius: 4 },
   whereMascot: { position: "absolute", left: "50%", marginLeft: 46, bottom: -22 },
   whereHalo: {
     position: "absolute",
     width: 92,
     height: 92,
     borderRadius: 46,
-    backgroundColor: PEDIU_TOKENS.primary,
+    backgroundColor: THEMED_TOKENS.primary,
     opacity: 0.14,
     top: 52,
   },
-});
+}));

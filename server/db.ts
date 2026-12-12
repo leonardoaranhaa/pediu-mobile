@@ -1,10 +1,12 @@
 import { DEFAULT_IMAGE_MODEL, DEFAULT_SPEECH_MODEL, DEFAULT_TEXT_MODEL } from "../shared/ai-models";
 import {
   and,
+  asc,
   desc,
   eq,
   gt,
   gte,
+  ilike,
   inArray,
   isNull,
   lte,
@@ -142,6 +144,7 @@ import {
   resolveStoreAvailability,
 } from "../shared/pilot-ops";
 import { postgresConnectionOptions } from "./postgres-url";
+import { PIX_NOT_PAID_REASON } from "../shared/order-cancel";
 import {
   DEFAULT_DISPATCH_OFFER_TTL_MS,
   answeredOfferOutcome,
@@ -176,6 +179,8 @@ import {
 import { isTrackingCapturedAtAcceptable } from "./domain/tracking";
 import { isUniqueConstraintError } from "./domain/idempotency";
 import { planOptionSync } from "./domain/option-sync";
+import { foldedColumn, searchLikePattern } from "./domain/search-text";
+import { planCourierProfileEdit, type CourierProfileEdit } from "./domain/courier-profile";
 import {
   COUPON_ALREADY_USED_REASON,
   couponRedemptionRefusal,
@@ -226,6 +231,7 @@ import {
   planTipSettlement,
   resolveTipRecipientUserId,
 } from "./domain/tips";
+import { DEFAULT_NOTIFICATION_PREFERENCES } from "../shared/account-rules";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 let _client: ReturnType<typeof postgres> | null = null;
@@ -399,7 +405,7 @@ export async function getUserProfile(
 
 export async function updateUserProfile(
   userId: number,
-  input: { name?: string; email?: string | null },
+  input: { name?: string; email?: string | null; phone?: string | null },
 ): Promise<User> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
@@ -528,6 +534,20 @@ export async function updateCustomerPaymentPreferences(
   return updated[0];
 }
 
+/** The personal data a data export carries about the person (LGPD access request). */
+export const EXPORTED_PROFILE_COLUMNS = {
+  id: users.id,
+  openId: users.openId,
+  name: users.name,
+  email: users.email,
+  phone: users.phone,
+  role: users.role,
+  themePreference: users.themePreference,
+  createdAt: users.createdAt,
+  updatedAt: users.updatedAt,
+  lastSignedIn: users.lastSignedIn,
+};
+
 export async function exportUserData(userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
@@ -539,18 +559,10 @@ export async function exportUserData(userId: number) {
     consents,
     tickets,
     paymentPreferences,
+    courierProfileRows,
   ] = await Promise.all([
     db
-      .select({
-        id: users.id,
-        openId: users.openId,
-        name: users.name,
-        email: users.email,
-        role: users.role,
-        createdAt: users.createdAt,
-        updatedAt: users.updatedAt,
-        lastSignedIn: users.lastSignedIn,
-      })
+      .select(EXPORTED_PROFILE_COLUMNS)
       .from(users)
       .where(eq(users.id, userId))
       .limit(1),
@@ -583,10 +595,19 @@ export async function exportUserData(userId: number) {
       .from(customerPaymentPreferences)
       .where(eq(customerPaymentPreferences.userId, userId))
       .limit(1),
+    // A courier's sign-up: CNH, plate, vehicle, PIX, area, hours and the
+    // document photos (data URLs or links) are personal data too (R3-01).
+    db
+      .select()
+      .from(courierProfiles)
+      .where(eq(courierProfiles.userId, userId))
+      .limit(1),
   ]);
   if (!profile[0]) throw new Error("User profile not found");
   const paymentPreference: CustomerPaymentPreferences | null =
     paymentPreferences.length > 0 ? paymentPreferences[0] : null;
+  const courierProfile: CourierProfile | null =
+    courierProfileRows.length > 0 ? courierProfileRows[0] : null;
   return {
     exportedAt: new Date().toISOString(),
     profile: profile[0],
@@ -596,6 +617,7 @@ export async function exportUserData(userId: number) {
     consents,
     supportTickets: tickets,
     paymentPreferences: paymentPreference,
+    courierProfile,
   };
 }
 
@@ -877,9 +899,23 @@ export async function upsertUser(user: InsertUser): Promise<void> {
   }
 }
 
-export async function listAdminUsers(limit = 50, offset = 0) {
+/** Escapes the LIKE wildcards so a typed "%" or "_" matches itself. */
+function likePattern(text: string) {
+  return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
+
+export async function listAdminUsers(limit = 50, offset = 0, search?: string) {
   const db = await getDb();
   if (!db) return [];
+  const term = search?.trim();
+  const byId = term && /^#?\d+$/.test(term) ? Number(term.replace("#", "")) : null;
+  const where = term
+    ? or(
+        ilike(users.name, likePattern(term)),
+        ilike(users.email, likePattern(term)),
+        ...(byId ? [eq(users.id, byId)] : []),
+      )
+    : undefined;
   return db
     .select({
       id: users.id,
@@ -891,8 +927,37 @@ export async function listAdminUsers(limit = 50, offset = 0) {
       lastSignedIn: users.lastSignedIn,
     })
     .from(users)
+    .where(where)
+    .orderBy(desc(users.id))
     .limit(limit)
     .offset(offset);
+}
+
+/** "Name" (or the e-mail when there is no name) of each user id. */
+async function adminUserNames(ids: Array<number | null | undefined>) {
+  const wanted = [...new Set(ids.filter((id): id is number => typeof id === "number"))];
+  const names = new Map<number, string>();
+  const db = await getDb();
+  if (!db || !wanted.length) return names;
+  const rows = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(inArray(users.id, wanted));
+  for (const row of rows) names.set(row.id, row.name?.trim() || row.email || `Conta #${row.id}`);
+  return names;
+}
+
+async function adminStoreNames(ids: Array<number | null | undefined>) {
+  const wanted = [...new Set(ids.filter((id): id is number => typeof id === "number"))];
+  const names = new Map<number, string>();
+  const db = await getDb();
+  if (!db || !wanted.length) return names;
+  const rows = await db
+    .select({ id: stores.id, name: stores.name })
+    .from(stores)
+    .where(inArray(stores.id, wanted));
+  for (const row of rows) names.set(row.id, row.name);
+  return names;
 }
 
 export async function listAdminStores(limit = 50, offset = 0) {
@@ -912,13 +977,58 @@ export async function listAdminOrders(
   if (filters?.status) clauses.push(eq(orders.status, filters.status));
   if (filters?.flash === true) clauses.push(eq(orders.isFlash, 1));
   if (filters?.flash === false) clauses.push(eq(orders.isFlash, 0));
-  return db
+  const rows = await db
     .select()
     .from(orders)
     .where(clauses.length ? and(...clauses) : undefined)
     .orderBy(desc(orders.createdAt), desc(orders.id))
     .limit(limit)
     .offset(offset);
+  const [storeNames, customerNames] = await Promise.all([
+    adminStoreNames(rows.map((row) => row.storeId)),
+    adminUserNames(rows.map((row) => row.customerId)),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    storeName: storeNames.get(row.storeId) ?? null,
+    customerName: customerNames.get(row.customerId) ?? null,
+  }));
+}
+
+/** Everything the team needs to check one order: items, people and payment. */
+export async function getAdminOrderDetail(orderId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+  if (!order) return null;
+  const [items, orderPayments, assignment, storeNames, customerNames] = await Promise.all([
+    db
+      .select({
+        id: orderItems.id,
+        quantity: orderItems.quantity,
+        unitPrice: orderItems.unitPrice,
+        note: orderItems.note,
+        productName: products.name,
+      })
+      .from(orderItems)
+      .leftJoin(products, eq(products.id, orderItems.productId))
+      .where(eq(orderItems.orderId, orderId)),
+    db
+      .select({ id: payments.id, method: payments.method, status: payments.status })
+      .from(payments)
+      .where(eq(payments.orderId, orderId)),
+    getDeliveryAssignmentByOrder(orderId),
+    adminStoreNames([order.storeId]),
+    adminUserNames([order.customerId]),
+  ]);
+  return {
+    order,
+    storeName: storeNames.get(order.storeId) ?? null,
+    customerName: customerNames.get(order.customerId) ?? null,
+    courierName: assignment?.courierName ?? null,
+    items,
+    payments: orderPayments,
+  };
 }
 
 export async function listAdminTipSettlements(
@@ -928,40 +1038,64 @@ export async function listAdminTipSettlements(
     status?: TipSettlement["status"];
     destination?: TipSettlement["destination"];
   },
-): Promise<TipSettlement[]> {
+): Promise<Array<TipSettlement & { recipientName: string | null; storeName: string | null }>> {
   const db = await getDb();
   if (!db) return [];
   const clauses = [];
   if (filters?.status) clauses.push(eq(tipSettlements.status, filters.status));
   if (filters?.destination)
     clauses.push(eq(tipSettlements.destination, filters.destination));
-  return db
+  const rows = await db
     .select()
     .from(tipSettlements)
     .where(clauses.length ? and(...clauses) : undefined)
     .orderBy(desc(tipSettlements.createdAt), desc(tipSettlements.id))
     .limit(limit)
     .offset(offset);
+  const [recipients, storeNames] = await Promise.all([
+    adminUserNames(rows.map((row) => row.recipientUserId)),
+    adminStoreNames(rows.map((row) => row.storeId)),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    recipientName: row.recipientUserId ? recipients.get(row.recipientUserId) ?? null : null,
+    storeName: storeNames.get(row.storeId) ?? null,
+  }));
 }
 
+/** Payments with the order total (the amount charged) and the store. */
 export async function listAdminPayments(limit = 50, offset = 0) {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(payments).limit(limit).offset(offset);
+  const rows = await db
+    .select({ payment: payments, amount: orders.total, storeId: orders.storeId })
+    .from(payments)
+    .leftJoin(orders, eq(orders.id, payments.orderId))
+    .orderBy(desc(payments.createdAt), desc(payments.id))
+    .limit(limit)
+    .offset(offset);
+  const storeNames = await adminStoreNames(rows.map((row) => row.storeId));
+  return rows.map((row) => ({
+    ...row.payment,
+    amount: row.amount ?? null,
+    storeName: row.storeId ? storeNames.get(row.storeId) ?? null : null,
+  }));
 }
 
 export async function listAdminSupportTickets(
   limit = 50,
   offset = 0,
-): Promise<SupportTicket[]> {
+): Promise<Array<SupportTicket & { userName: string | null }>> {
   const db = await getDb();
   if (!db) return [];
-  return db
+  const rows = await db
     .select()
     .from(supportTickets)
     .orderBy(desc(supportTickets.updatedAt))
     .limit(limit)
     .offset(offset);
+  const names = await adminUserNames(rows.map((row) => row.userId));
+  return rows.map((row) => ({ ...row, userName: names.get(row.userId) ?? null }));
 }
 
 export async function updateSupportTicketStatus(
@@ -1149,13 +1283,109 @@ export async function createAdminAuditLog(
   return getInsertId(result);
 }
 
+/** Newest first, with who did it and the name of the store or courier. */
 export async function listAdminAuditLogs(
   limit = 50,
   offset = 0,
-): Promise<AdminAuditLog[]> {
+): Promise<Array<AdminAuditLog & { actorName: string | null; entityName: string | null }>> {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(adminAuditLogs).limit(limit).offset(offset);
+  const rows = await db
+    .select()
+    .from(adminAuditLogs)
+    .orderBy(desc(adminAuditLogs.createdAt), desc(adminAuditLogs.id))
+    .limit(limit)
+    .offset(offset);
+  const idsOf = (type: string) =>
+    rows.filter((row) => row.entityType === type).map((row) => row.entityId);
+  const courierIds = [
+    ...new Set(idsOf("courier_profile").filter((id): id is number => typeof id === "number")),
+  ];
+  const courierUsers = courierIds.length
+    ? await db
+        .select({ id: courierProfiles.id, userId: courierProfiles.userId })
+        .from(courierProfiles)
+        .where(inArray(courierProfiles.id, courierIds))
+    : [];
+  const [actors, storeNames, courierNames] = await Promise.all([
+    adminUserNames(rows.map((row) => row.actorId)),
+    adminStoreNames(idsOf("store")),
+    adminUserNames(courierUsers.map((row) => row.userId)),
+  ]);
+  const courierUserByProfile = new Map(courierUsers.map((row) => [row.id, row.userId]));
+  return rows.map((row) => {
+    let entityName: string | null = null;
+    if (row.entityId && row.entityType === "store") entityName = storeNames.get(row.entityId) ?? null;
+    if (row.entityId && row.entityType === "courier_profile") {
+      const userId = courierUserByProfile.get(row.entityId);
+      entityName = userId ? courierNames.get(userId) ?? null : null;
+    }
+    return { ...row, actorName: actors.get(row.actorId) ?? null, entityName };
+  });
+}
+
+/** The team's last decision about a store, with the reason it gave. */
+export async function getLatestStoreReview(
+  storeId: number,
+): Promise<{ decision: string | null; reason: string | null; createdAt: Date } | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const [row] = await db
+    .select({ metadata: adminAuditLogs.metadata, createdAt: adminAuditLogs.createdAt })
+    .from(adminAuditLogs)
+    .where(
+      and(
+        eq(adminAuditLogs.action, "store_reviewed"),
+        eq(adminAuditLogs.entityType, "store"),
+        eq(adminAuditLogs.entityId, storeId),
+      ),
+    )
+    .orderBy(desc(adminAuditLogs.createdAt), desc(adminAuditLogs.id))
+    .limit(1);
+  if (!row) return null;
+  let metadata: { decision?: unknown; reason?: unknown } = {};
+  try {
+    metadata = row.metadata ? JSON.parse(row.metadata) : {};
+  } catch {
+    metadata = {};
+  }
+  return {
+    decision: typeof metadata.decision === "string" ? metadata.decision : null,
+    reason:
+      typeof metadata.reason === "string" && metadata.reason.trim() ? metadata.reason.trim() : null,
+    createdAt: row.createdAt,
+  };
+}
+
+/**
+ * AI spend per store over the last `days` days, highest cost first. Usage
+ * with no store (customer assistant) is left out.
+ */
+export async function listAiUsageByStore(days = 30, limit = 20) {
+  const db = await getDb();
+  if (!db) return [];
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const cost = sql<string>`coalesce(sum(${aiUsage.costBrl}), 0)`;
+  const rows = await db
+    .select({
+      storeId: aiUsage.storeId,
+      requests: sql<number>`count(*)::int`,
+      images: sql<number>`coalesce(sum(${aiUsage.images}), 0)::int`,
+      costBrl: cost,
+    })
+    .from(aiUsage)
+    .where(and(gte(aiUsage.createdAt, since), sql`${aiUsage.storeId} is not null`))
+    .groupBy(aiUsage.storeId)
+    .orderBy(desc(cost))
+    .limit(limit);
+  const storeNames = await adminStoreNames(rows.map((row) => row.storeId));
+  return rows.map((row) => ({
+    storeId: row.storeId as number,
+    storeName: storeNames.get(row.storeId as number) ?? null,
+    requests: Number(row.requests),
+    images: Number(row.images),
+    costBrl: String(row.costBrl),
+  }));
 }
 
 export async function getAdminOverview() {
@@ -1396,6 +1626,45 @@ export async function upsertCourierProfile(
   });
 }
 
+/**
+ * The courier edits their own profile after signing up (vehicle, plate, PIX,
+ * area, hours, phone). A vehicle change goes back to the admin's review; see
+ * planCourierProfileEdit for the rules.
+ */
+export async function updateCourierProfileDetails(
+  userId: number,
+  edit: CourierProfileEdit,
+): Promise<CourierProfile> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.transaction(async (tx) => {
+    const current = (
+      await tx
+        .select()
+        .from(courierProfiles)
+        .where(eq(courierProfiles.userId, userId))
+        .limit(1)
+        .for("update")
+    )[0];
+    if (!current)
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: "Envie o cadastro de entregador antes de editar os dados.",
+      });
+    const plan = planCourierProfileEdit(current, edit);
+    if (!plan.ok) throw new TRPCError({ code: "BAD_REQUEST", message: plan.message });
+    await tx
+      .update(courierProfiles)
+      .set({ ...plan.values, updatedAt: new Date() })
+      .where(eq(courierProfiles.id, current.id));
+    const updated = (
+      await tx.select().from(courierProfiles).where(eq(courierProfiles.id, current.id)).limit(1)
+    )[0];
+    if (!updated) throw new Error("Perfil de entregador não encontrado após atualização");
+    return updated;
+  });
+}
+
 export async function setCourierLocationConsent(
   userId: number,
   accepted: boolean,
@@ -1469,6 +1738,19 @@ export async function listAdminCourierProfiles(limit = 50, offset = 0) {
     .orderBy(desc(courierProfiles.createdAt))
     .limit(Math.min(limit, 100))
     .offset(Math.max(offset, 0));
+}
+
+export async function getCourierProfileById(
+  profileId: number,
+): Promise<CourierProfile | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db
+    .select()
+    .from(courierProfiles)
+    .where(eq(courierProfiles.id, profileId))
+    .limit(1);
+  return rows[0];
 }
 
 export async function reviewCourierProfile(
@@ -2371,9 +2653,10 @@ export async function searchAvailableProducts(
   if (input.category && input.category !== "Tudo")
     filters.push(eq(products.category, input.category));
   if (input.query?.trim()) {
-    const pattern = `%${input.query.trim().toLowerCase()}%`;
+    // Accent-insensitive: "acai" finds "Açaí" (R2-22).
+    const pattern = searchLikePattern(input.query);
     filters.push(
-      sql`(LOWER(${products.name}) LIKE ${pattern} OR LOWER(${products.category}) LIKE ${pattern} OR LOWER(${stores.name}) LIKE ${pattern})`,
+      sql`(${foldedColumn(products.name)} LIKE ${pattern} OR ${foldedColumn(products.category)} LIKE ${pattern} OR ${foldedColumn(stores.name)} LIKE ${pattern})`,
     );
   }
   if (prices.minPrice !== undefined)
@@ -2886,6 +3169,22 @@ export async function getOrderItems(orderId: number) {
   return db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
 }
 
+/**
+ * The orders a store sees. A PIX order reaches the store only once a PIX for it
+ * is paid: one still waiting, or one that expired or failed without payment,
+ * never existed for the store (same rule as orderVisibleToStore).
+ */
+export function storeVisibleOrdersWhere(storeId: number): SQL | undefined {
+  const pixFor = (paid: boolean) =>
+    sql`select 1 from ${payments} where ${payments.orderId} = ${orders.id} and ${payments.method} = 'pix'${
+      paid ? sql` and ${payments.status} = 'paid'` : sql``
+    }`;
+  return and(
+    eq(orders.storeId, storeId),
+    or(sql`not exists (${pixFor(false)})`, sql`exists (${pixFor(true)})`),
+  );
+}
+
 export async function listOrdersForStore(
   storeId: number,
   limit = 50,
@@ -2896,23 +3195,7 @@ export async function listOrdersForStore(
   return db
     .select()
     .from(orders)
-    .where(
-      and(
-        eq(orders.storeId, storeId),
-        notExists(
-          db
-            .select({ id: payments.id })
-            .from(payments)
-            .where(
-              and(
-                eq(payments.orderId, orders.id),
-                eq(payments.method, "pix"),
-                eq(payments.status, "pending"),
-              ),
-            ),
-        ),
-      ),
-    )
+    .where(storeVisibleOrdersWhere(storeId))
     .orderBy(desc(orders.updatedAt), desc(orders.id))
     .limit(Math.min(limit, 100))
     .offset(Math.max(offset, 0));
@@ -3153,11 +3436,15 @@ export async function listOrdersForCustomer(
       fulfillmentMode: orders.fulfillmentMode,
       createdAt: orders.createdAt,
       updatedAt: orders.updatedAt,
+      // "Pendente" alone does not say the store is waiting for the PIX.
+      pixPending: sql<boolean>`exists (select 1 from ${payments} where ${payments.orderId} = ${orders.id} and ${payments.method} = 'pix' and ${payments.status} = 'pending')`,
     })
     .from(orders)
     .innerJoin(stores, eq(stores.id, orders.storeId))
     .where(eq(orders.customerId, customerId))
-    .orderBy(desc(orders.updatedAt), desc(orders.id))
+    // Newest order first, by when it was placed: a status change must not move
+    // a card under the customer's finger (QA R2-35).
+    .orderBy(desc(orders.createdAt), desc(orders.id))
     .limit(Math.min(limit, 100))
     .offset(Math.max(offset, 0));
 }
@@ -3166,13 +3453,19 @@ export async function transitionOrderStatus(
   orderId: number,
   status: Order["status"],
   expectedStatus: Order["status"],
+  /** Saved with a cancellation: the sentence the customer reads (see shared/order-cancel). */
+  cancelReason?: string,
 ): Promise<{ changed: boolean; status: Order["status"] }> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   return db.transaction(async (tx) => {
     const result = await tx
       .update(orders)
-      .set({ status, updatedAt: new Date() })
+      .set({
+        status,
+        updatedAt: new Date(),
+        ...(status === "Cancelado" && cancelReason ? { cancelReason: cancelReason.slice(0, 255) } : {}),
+      })
       .where(
         sql`${orders.id} = ${orderId} AND ${orders.status} = ${expectedStatus}`,
       );
@@ -3223,31 +3516,39 @@ export async function expireStaleInventoryReservations(
       .where(eq(orders.status, "Pendente"))
       .orderBy(orders.createdAt, orders.id)
       .limit(limit);
-    const staleOrders = pendingRows.filter((row) => {
-      const decision = classifyPendingOrder({
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-        paymentMethod: row.paymentMethod,
-        paymentStatus: row.paymentStatus,
-        now,
-        acceptTtlMs: ttlMs,
-        pixTtlMs: PIX_TTL_MS,
-      });
-      return decision !== "keep";
-    });
+    const staleOrders = pendingRows
+      .map((row) => ({
+        ...row,
+        decision: classifyPendingOrder({
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+          paymentMethod: row.paymentMethod,
+          paymentStatus: row.paymentStatus,
+          now,
+          acceptTtlMs: ttlMs,
+          pixTtlMs: PIX_TTL_MS,
+        }),
+      }))
+      .filter((row) => row.decision !== "keep");
     const expiredOrderIds: number[] = [];
     const notices: Array<{
       orderId: number;
       customerId: number;
-      ownerId: number;
+      /** Null when the store never saw the order (a PIX that was not paid). */
+      ownerId: number | null;
+      reason: string;
     }> = [];
 
     for (const staleOrder of staleOrders) {
+      const reason =
+        staleOrder.decision === "pix_expired"
+          ? PIX_NOT_PAID_REASON
+          : STORE_NEVER_ACCEPTED_REASON;
       const result = await tx
         .update(orders)
         .set({
           status: "Cancelado",
-          cancelReason: STORE_NEVER_ACCEPTED_REASON,
+          cancelReason: reason,
           updatedAt: now,
         })
         .where(
@@ -3282,7 +3583,8 @@ export async function expireStaleInventoryReservations(
         notices.push({
           orderId: staleOrder.id,
           customerId: staleOrder.customerId,
-          ownerId: owner.ownerId,
+          ownerId: staleOrder.decision === "pix_expired" ? null : owner.ownerId,
+          reason,
         });
       }
     }
@@ -3296,9 +3598,10 @@ export async function expireStaleInventoryReservations(
       await sendPushToUser(
         notice.customerId,
         "Pedido cancelado",
-        STORE_NEVER_ACCEPTED_REASON,
+        notice.reason,
         { type: "order", orderId: notice.orderId },
       );
+      if (notice.ownerId === null) continue;
       await sendPushToUser(
         notice.ownerId,
         "Pedido cancelado",
@@ -4781,6 +5084,26 @@ export async function expireAndReofferDeliveryOffers(
   });
 }
 
+/**
+ * Whether the store's courier call for an order is still out: "none" (never
+ * called), "live" (an offer can still be accepted) or "lapsed" (every offer
+ * expired or was turned down). Lets Entregas say a call ran out instead of
+ * still showing "Oferta enviada" (QA R3-14).
+ */
+export async function deliveryOfferStateForOrder(
+  orderId: number,
+  now = new Date(),
+): Promise<"none" | "live" | "lapsed"> {
+  const db = await getDb();
+  if (!db) return "none";
+  const rows = await db
+    .select({ status: deliveryOffers.status, expiresAt: deliveryOffers.expiresAt })
+    .from(deliveryOffers)
+    .where(eq(deliveryOffers.orderId, orderId));
+  if (!rows.length) return "none";
+  return hasLiveOffer(rows, now) ? "live" : "lapsed";
+}
+
 export async function listPendingDeliveryOffers(courierUserId: number) {
   const db = await getDb();
   if (!db) return [];
@@ -4799,6 +5122,7 @@ export async function listPendingDeliveryOffers(courierUserId: number) {
       expiresAt: deliveryOffers.expiresAt,
       createdAt: deliveryOffers.createdAt,
       storeName: stores.name,
+      storeAddress: stores.address,
       storeKind: stores.kind,
       storeLatitude: stores.latitude,
       storeLongitude: stores.longitude,
@@ -4824,7 +5148,8 @@ export async function listPendingDeliveryOffers(courierUserId: number) {
         eq(deliveryOffers.status, "pending"),
       ),
     )
-    .orderBy(desc(deliveryOffers.createdAt))
+    // The offer that expires first comes first (the app sorts the same way).
+    .orderBy(asc(deliveryOffers.expiresAt), asc(deliveryOffers.id))
     .limit(50);
 }
 
@@ -6221,12 +6546,31 @@ export async function createLedgerEntry(
   });
 }
 
-export async function listSalesForStore(storeId: number): Promise<Sale[]> {
+/**
+ * A sale with, for app orders, the order's delivery fee and tip: the sale
+ * total is what the customer paid, and those two go to delivery, not to the
+ * store, so the sales list shows them apart (QA R3-08). Null on counter sales.
+ */
+export type StoreSale = Sale & { deliveryFee: string | null; tipAmount: string | null };
+
+export async function listSalesForStore(storeId: number): Promise<StoreSale[]> {
   const db = await getDb();
   if (!db) return [];
   return db
-    .select()
+    .select({
+      id: sales.id,
+      storeId: sales.storeId,
+      customerId: sales.customerId,
+      orderId: sales.orderId,
+      total: sales.total,
+      paymentMethod: sales.paymentMethod,
+      note: sales.note,
+      createdAt: sales.createdAt,
+      deliveryFee: orders.deliveryFeeSnapshot,
+      tipAmount: orders.tipAmount,
+    })
     .from(sales)
+    .leftJoin(orders, eq(orders.id, sales.orderId))
     .where(eq(sales.storeId, storeId))
     .orderBy(desc(sales.createdAt), desc(sales.id))
     .limit(200);
@@ -6502,9 +6846,10 @@ export async function getNotificationPreferences(
     .where(eq(notificationPreferences.userId, userId))
     .limit(1);
   if (current[0]) return current[0];
+  // First read: promotions start off (opt-in). Rows already saved keep their values.
   await db
     .insert(notificationPreferences)
-    .values({ userId })
+    .values({ userId, ...DEFAULT_NOTIFICATION_PREFERENCES })
     .onConflictDoNothing({ target: notificationPreferences.userId });
   const created = await db
     .select()

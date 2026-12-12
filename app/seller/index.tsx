@@ -6,16 +6,21 @@ import { CourierProgressLine } from "@/components/courier-progress-line";
 import { StoreSignupForm } from "@/components/store-signup-form";
 import { SellerDock } from "@/components/seller-dock";
 import { StoreTour } from "@/components/store-tour";
+import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
+import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
 import { useAuth } from "@/hooks/use-auth";
+import { useStoreOrderStatus } from "@/hooks/use-store-order-status";
 import { trpc } from "@/lib/trpc";
 import { useAppPreferences } from "@/lib/app-preferences";
-import { courierIsAssigned, storeCourierLine } from "@/lib/order-copy";
+import { courierIsAssigned, orderDiscountLine, storeCourierLine } from "@/lib/order-copy";
+import { sellerStoreStatus } from "@/lib/store-status";
 import {
   Card,
   Field,
   Page,
   PrimaryButton,
   s,
+  PEDIU,
 } from "@/components/pediu-page";
 import {
   OpsBadge,
@@ -58,6 +63,8 @@ function SellerOrderCard({
     deliveryAddress: string | null;
     isFlash: number;
     tipAmount: string | null;
+    couponCode?: string | null;
+    discount?: string | null;
     fulfillmentMode: string | null;
     customerName?: string | null;
     paymentLabel?: string | null;
@@ -73,6 +80,7 @@ function SellerOrderCard({
     }>;
   };
   onUpdate: (status: NonNullable<(typeof nextStatus)[string]>) => void;
+  /** Opens the refusal question (with a reason); nothing is cancelled on the tap. */
   onCancel: () => void;
   busy: boolean;
 }) {
@@ -98,7 +106,7 @@ function SellerOrderCard({
     : null;
   return (
     <OpsCard
-      style={isFlash ? { borderColor: "#E20D2A", borderWidth: 1.5 } : undefined}
+      style={isFlash ? { borderColor: PEDIU.coral, borderWidth: 1.5 } : undefined}
     >
       <View
         style={{
@@ -114,18 +122,18 @@ function SellerOrderCard({
               fontFamily: "Fredoka",
               fontSize: 23,
               fontWeight: "900",
-              color: "#111111",
+              color: PEDIU.ink,
             }}
           >
             Pedido #{order.id}
           </Text>
           <Text
-            style={{ fontFamily: "Nunito", fontSize: 17, color: "#111111", fontWeight: "800" }}
+            style={{ fontFamily: "Nunito", fontSize: 17, color: PEDIU.ink, fontWeight: "800" }}
           >
             {order.customerName?.trim() || "Cliente"}
           </Text>
           <Text
-            style={{ fontFamily: "Nunito", fontSize: 17, color: "#6E635A" }}
+            style={{ fontFamily: "Nunito", fontSize: 17, color: PEDIU.muted }}
           >
             {order.deliveryAddress ?? "Endereço informado no pedido"}
           </Text>
@@ -135,7 +143,7 @@ function SellerOrderCard({
             fontFamily: "Fredoka",
             fontSize: 19,
             fontWeight: "900",
-            color: "#111111",
+            color: PEDIU.ink,
           }}
         >
           {money(order.total)}
@@ -167,6 +175,8 @@ function SellerOrderCard({
             : isFlash
               ? "Entrega Flash"
               : "Entrega padrão da loja",
+          // The total already has the coupon off (QA R2-65).
+          ...(orderDiscountLine(order) ? [orderDiscountLine(order) as string] : []),
         ]}
       />
       <OpsButton
@@ -222,7 +232,7 @@ function SellerOrderCard({
         </View>
       ) : null}
       {order.status === "A caminho" ? (
-        <Text style={{ fontFamily: "Nunito", color: "#6E635A" }}>
+        <Text style={{ fontFamily: "Nunito", color: PEDIU.muted }}>
           O motoboy conclui esta entrega na central dele.
         </Text>
       ) : null}
@@ -280,9 +290,9 @@ export default function SellerHomePage() {
   const updateStore = trpc.pediu.stores.update.useMutation({
     onSuccess: () => void store.refetch(),
   });
-  const updateOrderStatus = trpc.pediu.orders.status.useMutation({
-    onSuccess: () => void orders.refetch(),
-  });
+  // Offline it says so and nothing runs later by itself (QA R3-10).
+  const updateOrderStatus = useStoreOrderStatus({ onChanged: () => void orders.refetch() });
+  const [refusing, setRefusing] = useState<{ id: number; customerName?: string | null } | null>(null);
   const orderRows = useMemo(() => orders.data ?? [], [orders.data]);
   const pending = useMemo(
     () =>
@@ -364,7 +374,8 @@ export default function SellerHomePage() {
         <Card>
           <Text style={s.sectionTitle}>Cadastre seu negócio local</Text>
           <Text style={s.muted}>
-            Depois de salvar, sua loja fica pronta para receber pedidos.
+            Depois de enviar, o Pediu confere os dados da loja. Ela aparece para os
+            clientes quando for aprovada e, enquanto isso, você já pode montar o cardápio.
           </Text>
           <StoreSignupForm onCreated={() => void store.refetch()} />
         </Card>
@@ -372,26 +383,37 @@ export default function SellerHomePage() {
     );
   }
 
+  const storeStatus = sellerStoreStatus(store.data);
   return (
     <OpsShell
       dock={<SellerDock active="home" />}
     >
       {user?.id ? <StoreTour userId={user.id} storeName={store.data.name} /> : null}
+      <OrdersOfflineNotice query={orders} />
+      <RefuseOrderSheet
+        order={refusing}
+        busy={updateOrderStatus.isPending}
+        onClose={() => setRefusing(null)}
+        onConfirm={(reason) => {
+          if (!refusing) return;
+          updateOrderStatus.mutate(
+            { orderId: refusing.id, status: "Cancelado", reason },
+            { onSuccess: () => setRefusing(null) },
+          );
+        }}
+      />
       <OpsHeader
         eyebrow="LOJISTA"
         title={store.data.name}
         subtitle={`Cozinha · ${store.data.address ?? "operação local"}`}
-        status={
-          store.data.paused
-            ? "Pausada"
-            : store.data.isOpen
-              ? "Aberta"
-              : "Fechada"
-        }
+        status={storeStatus.label}
         statusIcon="storefront"
-        statusTone={store.data.paused || !store.data.isOpen ? "neutral" : "success"}
-        onStatusPress={() =>
-          updateStore.mutate({ isOpen: !Boolean(store.data?.isOpen) })
+        statusTone={storeStatus.tone}
+        statusSwitch={{ label: "Loja aberta", checked: storeStatus.label === "Aberta" }}
+        onStatusPress={
+          storeStatus.canToggle
+            ? () => updateStore.mutate({ isOpen: !Boolean(store.data?.isOpen) })
+            : undefined
         }
       />
       {store.data.approvalStatus === "pending" ? (
@@ -409,7 +431,14 @@ export default function SellerHomePage() {
           <Text style={{ color: theme.ink, fontFamily: "Fredoka", fontSize: 20, fontWeight: "900" }}>
             Não foi possível aprovar a loja nesta análise
           </Text>
-          <Text style={s.muted}>Fale com o Pediu se precisar de ajuda.</Text>
+          {store.data.reviewReason ? (
+            <Text style={[s.body, { fontWeight: "800" }]}>Motivo: {store.data.reviewReason}</Text>
+          ) : null}
+          <Text style={s.muted}>
+            {store.data.reviewReason
+              ? "Corrija o que a equipe pediu e fale com o suporte do Pediu para uma nova análise."
+              : "Fale com o Pediu se precisar de ajuda."}
+          </Text>
         </OpsCard>
       ) : null}
       {store.data.paused ? (
@@ -420,7 +449,7 @@ export default function SellerHomePage() {
           <Text style={s.muted}>Os clientes veem a loja, mas não conseguem pedir até ela voltar.</Text>
         </OpsCard>
       ) : null}
-      <View style={{ flexDirection: "row", gap: 12 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
         <OpsMetric value={pending.length} label="na fila" />
         <OpsMetric value={cooking.length} label="no fogo" />
         <OpsMetric value={money(sales)} label="vendas" dark />
@@ -435,12 +464,7 @@ export default function SellerHomePage() {
             onUpdate={(status) =>
               updateOrderStatus.mutate({ orderId: order.id, status })
             }
-            onCancel={() =>
-              updateOrderStatus.mutate({
-                orderId: order.id,
-                status: "Cancelado",
-              })
-            }
+            onCancel={() => setRefusing({ id: order.id, customerName: order.customerName })}
           />
         ))
       ) : (
@@ -462,12 +486,7 @@ export default function SellerHomePage() {
             onUpdate={(status) =>
               updateOrderStatus.mutate({ orderId: order.id, status })
             }
-            onCancel={() =>
-              updateOrderStatus.mutate({
-                orderId: order.id,
-                status: "Cancelado",
-              })
-            }
+            onCancel={() => setRefusing({ id: order.id, customerName: order.customerName })}
           />
         ))
       ) : (
@@ -485,12 +504,7 @@ export default function SellerHomePage() {
             onUpdate={(status) =>
               updateOrderStatus.mutate({ orderId: order.id, status })
             }
-            onCancel={() =>
-              updateOrderStatus.mutate({
-                orderId: order.id,
-                status: "Cancelado",
-              })
-            }
+            onCancel={() => setRefusing({ id: order.id, customerName: order.customerName })}
           />
         ))
       ) : (
@@ -521,6 +535,11 @@ export default function SellerHomePage() {
           title="Anúncios com IA"
           variant="ghost"
           onPress={() => router.push("/seller/ads")}
+        />
+        <OpsButton
+          title="Avaliações dos clientes"
+          variant="ghost"
+          onPress={() => router.push("/seller/reviews" as never)}
         />
         <OpsButton
           title="Configurações da loja"

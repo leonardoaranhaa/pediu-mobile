@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Dimensions, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Dimensions, Modal, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable } from "@/components/pressable";
 import Svg, { Path } from "react-native-svg";
 import Animated, {
   Easing,
@@ -23,7 +24,9 @@ import {
   type TourOutcome,
 } from "@/lib/coach-marks";
 import type { MascotReaction } from "@/lib/mascot-scenes";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
+import { PEDIU } from "@/components/pediu-page";
 
 export type CoachStep = {
   /** Id given to `useCoachTarget` on the element to highlight. */
@@ -198,15 +201,17 @@ export function CoachMarkTour({
                 <Text style={styles.body}>{step.body}</Text>
               </View>
             </View>
+            {/* Progress dots on their own line, so "Pular" never sits on top of
+                them with large text or a narrow screen (R2-30). */}
+            <View style={styles.dots} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              {available.map((item, i) => (
+                <View
+                  key={item.target}
+                  style={[styles.dot, i === index && { width: 18, backgroundColor: theme.primary }]}
+                />
+              ))}
+            </View>
             <View style={styles.actions}>
-              <View style={styles.dots}>
-                {available.map((item, i) => (
-                  <View
-                    key={item.target}
-                    style={[styles.dot, i === index && { width: 18, backgroundColor: theme.primary }]}
-                  />
-                ))}
-              </View>
               {!isLast ? (
                 <Pressable onPress={() => onClose("skipped")} accessibilityRole="button" hitSlop={8} style={styles.skip}>
                   <Text style={styles.skipText}>Pular</Text>
@@ -227,14 +232,14 @@ export function CoachMarkTour({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   ring: {
     position: "absolute",
     borderWidth: 2,
     borderColor: "#FFFFFF",
   },
   card: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: PEDIU.card,
     borderRadius: 22,
     padding: 16,
     gap: 14,
@@ -253,7 +258,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: 18,
     height: 18,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: PEDIU.card,
     transform: [{ rotate: "45deg" }],
     borderRadius: 3,
   },
@@ -262,19 +267,19 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: PEDIU_TOKENS.canvasDeep,
+    backgroundColor: THEMED_TOKENS.canvasDeep,
     alignItems: "center",
     justifyContent: "flex-end",
     overflow: "hidden",
   },
-  kicker: { fontFamily: PEDIU_TOKENS.fontBody, fontSize: 11, fontWeight: "900", letterSpacing: 1.2 },
-  title: { fontFamily: PEDIU_TOKENS.fontDisplay, fontSize: 19, lineHeight: 23, fontWeight: "600", color: PEDIU_TOKENS.text },
-  body: { fontFamily: PEDIU_TOKENS.fontBody, fontSize: 14, lineHeight: 20, color: PEDIU_TOKENS.muted },
-  actions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  dots: { flex: 1, flexDirection: "row", gap: 5, alignItems: "center" },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: PEDIU_TOKENS.line },
-  skip: { minHeight: 44, justifyContent: "center", paddingHorizontal: 10 },
-  skipText: { fontFamily: PEDIU_TOKENS.fontBody, fontSize: 15, fontWeight: "800", color: PEDIU_TOKENS.muted },
-  next: { minHeight: 44, borderRadius: 999, paddingHorizontal: 20, justifyContent: "center" },
-  nextText: { fontFamily: PEDIU_TOKENS.fontBody, fontSize: 15, fontWeight: "900", color: "#FFFFFF" },
-});
+  kicker: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 11, fontWeight: "900", letterSpacing: 1.2 },
+  title: { fontFamily: THEMED_TOKENS.fontDisplay, fontSize: 19, lineHeight: 23, fontWeight: "600", color: THEMED_TOKENS.text },
+  body: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 14, lineHeight: 20, color: THEMED_TOKENS.muted },
+  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 8, marginTop: -6 },
+  dots: { flexDirection: "row", flexWrap: "wrap", gap: 5, alignItems: "center" },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: THEMED_TOKENS.line },
+  skip: { minHeight: 48, minWidth: 48, justifyContent: "center", paddingHorizontal: 10 },
+  skipText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "800", color: THEMED_TOKENS.muted },
+  next: { minHeight: 48, borderRadius: 999, paddingHorizontal: 20, justifyContent: "center" },
+  nextText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "900", color: THEMED_TOKENS.primaryFg },
+}));

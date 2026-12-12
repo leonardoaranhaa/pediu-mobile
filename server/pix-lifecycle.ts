@@ -26,7 +26,8 @@ export function classifyPendingOrder(input: {
     : "keep";
 }
 
+/** A PIX order reaches the store only once paid; an unpaid one (waiting, expired, failed) never does. */
 export function orderVisibleToStore(payment: { method: string; status: string } | null) {
   if (!payment) return true;
-  return !(payment.method === "pix" && payment.status === "pending");
+  return !(payment.method === "pix" && payment.status !== "paid");
 }

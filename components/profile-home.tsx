@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { DeleteAccount } from "@/components/delete-account";
+import { Pressable as PediuPressable } from "@/components/pressable";
 import { OutlineButton, PEDIU, PrimaryButton, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { confirmSignOut } from "@/lib/confirm";
@@ -62,7 +63,7 @@ export function ProfileHome() {
         </View>
         <PrimaryButton title="Entrar" onPress={() => router.push("/login")} />
         <OutlineButton title="Criar conta" onPress={() => router.push("/register")} />
-        <Row icon="help-outline" title="Ajuda" subtitle="Dúvidas sobre pedido e pagamento" onPress={() => router.push("/help")} />
+        <Row icon="help-outline" title="Ajuda" subtitle="Dúvidas, suporte e o assistente" onPress={() => router.push("/help")} />
         <Row icon="description" title="Termos" subtitle="Uso do Pediu e privacidade" onPress={() => router.push("/account/privacy")} />
       </View>
     );
@@ -73,7 +74,20 @@ export function ProfileHome() {
       <View style={{ backgroundColor: PEDIU.deep, borderRadius: 24, padding: 18, gap: 4 }}>
         <Text style={{ color: PEDIU.white, fontSize: 22, fontWeight: "900" }}>{user?.name?.trim() || "Sua conta"}</Text>
         <Text style={{ color: "#F3E6D8", fontSize: 14 }}>{user?.email || "E-mail não informado"}</Text>
-        <Text style={{ color: "#F3E6D8", fontSize: 13 }}>{roleLabel}</Text>
+        {isAdmin ? (
+          // The role line of an admin is the way into the team panel, not a label that looks tappable.
+          <PediuPressable
+            onPress={() => router.push("/admin")}
+            accessibilityLabel="Abrir o Painel do Pediu"
+            style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" }}
+          >
+            <MaterialIcons name="admin-panel-settings" size={18} color="#F6C445" />
+            <Text style={{ color: "#F6C445", fontSize: 14, fontWeight: "800" }}>Abrir o Painel do Pediu</Text>
+            <MaterialIcons name="chevron-right" size={18} color="#F6C445" />
+          </PediuPressable>
+        ) : (
+          <Text style={{ color: "#F3E6D8", fontSize: 13 }}>{roleLabel}</Text>
+        )}
       </View>
 
       {isCustomer && !isMerchant && !isCourier ? (
@@ -81,6 +95,9 @@ export function ProfileHome() {
           <Row icon="receipt-long" title="Meus pedidos" subtitle="Acompanhe o que você pediu" onPress={() => router.push("/orders")} />
           <Row icon="location-on" title="Endereços" subtitle="Onde a entrega chega" onPress={() => router.push("/account/addresses")} />
           <Row icon="credit-card" title="Pagamentos" subtitle="Como você prefere pagar" onPress={() => router.push("/account/payment-methods")} />
+          {/* Coupons and the Club had no way in except a banner (QA R2-67). */}
+          <Row icon="workspace-premium" title="Clube Pediu" subtitle="Seus pontos e os cupons do Clube" onPress={() => router.push("/club")} />
+          <Row icon="local-offer" title="Cupons e vantagens" subtitle="Descontos que valem no seu pedido" onPress={() => router.push("/coupons")} />
         </Section>
       ) : null}
 
@@ -114,7 +131,7 @@ export function ProfileHome() {
       </Section>
 
       <Section title="AJUDA E PRIVACIDADE">
-        <Row icon="help-outline" title="Ajuda" subtitle="Dúvidas sobre pedido e pagamento" onPress={() => router.push("/help")} />
+        <Row icon="help-outline" title="Ajuda" subtitle="Dúvidas, suporte e o assistente" onPress={() => router.push("/help")} />
         <Row icon="description" title="Termos e privacidade" subtitle="Uso do Pediu e seus dados (LGPD)" onPress={() => router.push("/account/privacy")} />
       </Section>
 

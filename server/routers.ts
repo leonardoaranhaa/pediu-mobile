@@ -9,8 +9,11 @@ import {
   changeAccountPassword,
   LOGIN_ERROR,
   loginAccount,
+  normalizePhone,
   PASSWORD_ERROR,
+  PHONE_ERROR,
   RESET_ERROR,
+  SAME_PASSWORD_ERROR,
   requestPasswordReset,
   resetAccountPassword,
   SIGNUP_ERROR,
@@ -27,7 +30,8 @@ import {
   runAssistantChat,
 } from "./assistant";
 import { localModerationNote } from "../shared/ad-moderation";
-import { openAiFlagged } from "./_core/openai";
+import { LAST_PAYMENT_METHOD_MESSAGE } from "../shared/account-rules";
+import { openAiConfigured, openAiFlagged } from "./_core/openai";
 import { createPixCharge, mercadoPagoConfigured } from "./payments";
 import {
   composeItemNote,
@@ -36,8 +40,19 @@ import {
 import {
   cardOnDeliveryRejection,
   sellingBlockReason,
+  storeInputProblems,
   storePauseView,
 } from "./domain/store-ops";
+
+/** Reports CNPJ/CPF and opening-hours problems as input errors. */
+function checkStoreInput(
+  input: Parameters<typeof storeInputProblems>[0],
+  ctx: { addIssue: (issue: { code: "custom"; path: string[]; message: string }) => void },
+) {
+  for (const problem of storeInputProblems(input)) {
+    ctx.addIssue({ code: "custom", path: [problem.path], message: problem.message });
+  }
+}
 import { closeAccount } from "./account-closure";
 import { roleProfileRefusal } from "../shared/account-roles";
 import { isAdminEmail } from "./_core/env";
@@ -50,6 +65,7 @@ import { adminRouter } from "./admin-router";
 import { experienceRouter } from "./experience-router";
 import { enforceDistributedRateLimit } from "./_core/distributed-rate-limit";
 import { calculateCouponDiscount, couponUsageRejection } from "./domain/coupons";
+import { unavailableItemMessage } from "./domain/checkout";
 import {
   createDeliveryCode,
   minimumOrderShortfall,
@@ -65,8 +81,18 @@ import {
 } from "./domain/serviceability";
 import { withConcurrencyLimit, withTimeout } from "./_core/security";
 import crypto from "node:crypto";
-import { hashEmailToken, sendEmailVerification } from "./email-verification";
+import {
+  emailVerificationConfigured,
+  hashEmailToken,
+  passwordResetEmailConfigured,
+  sendEmailVerification,
+} from "./email-verification";
 import { generateAdCreative } from "./ad-generation";
+import {
+  CUSTOMER_CANCELLED_REASON,
+  STORE_REFUSAL_REASON_MAX,
+  storeRefusalReason,
+} from "../shared/order-cancel";
 
 const orderStatusSchema = z.enum([
   "Pendente",
@@ -268,10 +294,15 @@ export const appRouter = router({
     }),
     changePassword: protectedProcedure
       .input(
-        z.object({
-          currentPassword: z.string().min(1).max(72),
-          nextPassword: z.string().min(8).max(72),
-        }),
+        z
+          .object({
+            currentPassword: z.string().min(1).max(72),
+            nextPassword: z.string().min(8).max(72),
+          })
+          .refine((input) => input.nextPassword !== input.currentPassword, {
+            message: SAME_PASSWORD_ERROR,
+            path: ["nextPassword"],
+          }),
       )
       .mutation(async ({ ctx, input }) => {
         try {
@@ -289,6 +320,11 @@ export const appRouter = router({
           });
         }
       }),
+    // Whether the server can send e-mail, so screens say so instead of pretending.
+    emailChannels: publicProcedure.query(() => ({
+      passwordReset: passwordResetEmailConfigured(),
+      emailChange: emailVerificationConfigured(),
+    })),
     requestPasswordReset: publicProcedure
       .input(z.object({ email: z.string().trim().email().max(320) }))
       .mutation(async ({ ctx, input }) => {
@@ -409,11 +445,27 @@ export const appRouter = router({
         }),
         update: protectedProcedure
           .input(
-            z.object({ name: z.string().trim().min(2).max(160).optional() }),
+            z.object({
+              name: z.string().trim().min(2).max(160).optional(),
+              // Empty clears the phone; anything else needs DDD + number.
+              phone: z.string().trim().max(32).optional(),
+            }),
           )
-          .mutation(async ({ ctx, input }) =>
-            toPublicAccount(await db.updateUserProfile(ctx.user.id, input)),
-          ),
+          .mutation(async ({ ctx, input }) => {
+            const changes: { name?: string; phone?: string | null } = {};
+            if (input.name !== undefined) changes.name = input.name;
+            if (input.phone !== undefined) {
+              try {
+                changes.phone = normalizePhone(input.phone);
+              } catch (error) {
+                throw new TRPCError({
+                  code: "BAD_REQUEST",
+                  message: error instanceof Error ? error.message : PHONE_ERROR,
+                });
+              }
+            }
+            return toPublicAccount(await db.updateUserProfile(ctx.user.id, changes));
+          }),
         requestEmailChange: protectedProcedure
           .input(z.object({ email: z.string().trim().email().max(320) }))
           .mutation(async ({ ctx, input }) => {
@@ -470,17 +522,18 @@ export const appRouter = router({
               cashEnabled: z.boolean().optional(),
             }),
           )
-          .mutation(({ ctx, input }) =>
-            db.updateCustomerPaymentPreferences(
-              ctx.user.id,
-              Object.fromEntries(
-                Object.entries(input).map(([key, value]) => [
-                  key,
-                  value ? 1 : 0,
-                ]),
-              ),
-            ),
-          ),
+          .mutation(async ({ ctx, input }) => {
+            const changes = Object.fromEntries(
+              Object.entries(input).map(([key, value]) => [key, value ? 1 : 0]),
+            ) as { pixEnabled?: number; cardEnabled?: number; cashEnabled?: number };
+            // Turning every method off would leave the checkout with no way to pay.
+            const current = await db.getCustomerPaymentPreferences(ctx.user.id);
+            const next = { ...current, ...changes };
+            if (!next.pixEnabled && !next.cardEnabled && !next.cashEnabled) {
+              throw new TRPCError({ code: "BAD_REQUEST", message: LAST_PAYMENT_METHOD_MESSAGE });
+            }
+            return db.updateCustomerPaymentPreferences(ctx.user.id, changes);
+          }),
       }),
     }),
     marketplace: router({
@@ -763,10 +816,17 @@ export const appRouter = router({
                 item.productId,
                 input.storeId,
               );
-              if (!product)
-                throw new Error(
-                  "Há produto inválido ou indisponível no carrinho",
+              if (!product) {
+                // Name the item, so the customer knows which one to take out.
+                const known = await db.getProductForStore(
+                  item.productId,
+                  input.storeId,
                 );
+                throw new TRPCError({
+                  code: "BAD_REQUEST",
+                  message: unavailableItemMessage(known?.name),
+                });
+              }
               const selected = priceSelectedOptions(
                 product.price,
                 await db.listProductOptions(product.id),
@@ -795,25 +855,28 @@ export const appRouter = router({
           const deliveryFee = Number(serviceability.deliveryFee);
           let couponCode: string | undefined;
           let discount = "0.00";
+          // A refused coupon does not refuse the quote: the order summary stays
+          // on screen (without the discount) and the reason goes next to the
+          // coupon field (QA R2-20). orders.create still refuses it.
+          let couponError: string | undefined;
           if (input.couponCode) {
             const coupon = await db.getCouponByCode(input.couponCode);
             const calculation = calculateCouponDiscount(coupon, subtotal);
+            const usageRejection =
+              calculation.valid && coupon
+                ? couponUsageRejection(
+                    coupon,
+                    ctx.user.id,
+                    await db.countCouponUsesForUser(coupon.id, ctx.user.id),
+                  )
+                : null;
             if (!calculation.valid)
-              throw new TRPCError({
-                code: "BAD_REQUEST",
-                message: calculation.reason ?? "Cupom inválido",
-              });
-            const usageRejection = coupon
-              ? couponUsageRejection(
-                  coupon,
-                  ctx.user.id,
-                  await db.countCouponUsesForUser(coupon.id, ctx.user.id),
-                )
-              : null;
-            if (usageRejection)
-              throw new TRPCError({ code: "BAD_REQUEST", message: usageRejection });
-            couponCode = calculation.code;
-            discount = calculation.discount;
+              couponError = calculation.reason ?? "Cupom inválido";
+            else if (usageRejection) couponError = usageRejection;
+            else {
+              couponCode = calculation.code;
+              discount = calculation.discount;
+            }
           }
           return {
             storeId: store.id,
@@ -834,6 +897,7 @@ export const appRouter = router({
             cardCredit: ops.cardCreditEnabled,
             cardDebit: ops.cardDebitEnabled,
             couponCode,
+            couponError,
             discount,
             total: (
               subtotal +
@@ -841,6 +905,26 @@ export const appRouter = router({
               Number(discount) +
               Number(tipAmount)
             ).toFixed(2),
+          };
+        }),
+      /**
+       * Which items of the bag can no longer be sold (switched off, sold out or
+       * archived), so the bag marks them before checkout (QA R2-01).
+       */
+      availability: protectedProcedure
+        .input(
+          z.object({
+            storeId: z.number().int().positive(),
+            productIds: z.array(z.number().int().positive()).min(1).max(50),
+          }),
+        )
+        .query(async ({ input }) => {
+          const ids = [...new Set(input.productIds)];
+          const found = await Promise.all(
+            ids.map((id) => db.getAvailableProductForStore(id, input.storeId)),
+          );
+          return {
+            unavailableProductIds: ids.filter((_, index) => !found[index]),
           };
         }),
     }),
@@ -854,7 +938,11 @@ export const appRouter = router({
         const store = await db.getStoreForOwner(ctx.user.id);
         // null, not undefined: React Query rejects undefined query data.
         if (!store) return null;
-        return db.withStoreOps(store);
+        const withOps = await db.withStoreOps(store);
+        // A refused store owner reads why, in the team's words.
+        const review =
+          withOps.approvalStatus === "rejected" ? await db.getLatestStoreReview(store.id) : null;
+        return { ...withOps, reviewReason: review?.reason ?? null };
       }),
       create: protectedProcedure
         .input(
@@ -902,7 +990,7 @@ export const appRouter = router({
             cityRegistration: z.string().trim().max(32).optional(),
             taxRegime: z.string().trim().max(40).optional(),
             cnae: z.string().trim().max(16).optional(),
-          }),
+          }).superRefine(checkStoreInput),
         )
         .mutation(async ({ ctx, input }) => {
           const roles = await db.listAccountRoles(ctx.user.id, ctx.user.role);
@@ -998,6 +1086,7 @@ export const appRouter = router({
               taxRegime: z.string().trim().max(40).optional(),
               cnae: z.string().trim().max(16).optional(),
             })
+            .superRefine(checkStoreInput)
             .refine(
               (input) =>
                 Object.values(input).some((value) => value !== undefined),
@@ -1133,6 +1222,27 @@ export const appRouter = router({
             }
             return db.upsertCourierProfile({ ...input, userId: ctx.user.id });
           }),
+        // Editing after the sign-up. PIX, area, hours and phone save at once;
+        // a new vehicle or plate needs a new photo and goes back to review.
+        update: protectedProcedure
+          .input(
+            z
+              .object({
+                vehicleType: z.enum(["bike", "moto", "car"]).optional(),
+                vehiclePlate: z.string().trim().max(16).nullable().optional(),
+                vehiclePhoto: z
+                  .string()
+                  .max(350_000)
+                  .refine((value) => value.startsWith("data:image/"), "Envie uma foto.")
+                  .optional(),
+                phone: z.string().trim().min(8).max(32).optional(),
+                pixKey: z.string().trim().min(3).max(255).optional(),
+                workArea: z.string().trim().min(2).max(160).optional(),
+                workHours: z.string().trim().min(2).max(160).optional(),
+              })
+              .strict(),
+          )
+          .mutation(({ ctx, input }) => db.updateCourierProfileDetails(ctx.user.id, input)),
         locationConsent: protectedProcedure
           .input(z.object({ accepted: z.boolean() }))
           .mutation(({ ctx, input }) =>
@@ -1608,8 +1718,20 @@ export const appRouter = router({
           const order = await db.getOrderForUser(input.orderId, ctx.user.id);
           if (!order)
             throw new Error("Pedido não encontrado ou não autorizado");
-          const [enriched] = await db.enrichOrdersForStore([order]);
-          return hideDeliveryCodeFrom(enriched, ctx.user.id);
+          const [enriched, store, payment] = await Promise.all([
+            db.enrichOrdersForStore([order]).then((rows) => rows[0]),
+            db.getStoreById(order.storeId),
+            // Only the customer's own payment: undefined for the store and courier.
+            db.getPaymentForOrder(order.id, ctx.user.id),
+          ]);
+          return {
+            ...hideDeliveryCodeFrom(enriched, ctx.user.id),
+            storeName: store?.name ?? null,
+            // The tracking screen says "Aguardando PIX" instead of "Pedido
+            // recebido" while the PIX is unpaid (QA R2-56).
+            paymentId: payment?.id ?? null,
+            paymentStatus: payment?.status ?? null,
+          };
         }),
       storeMine: protectedProcedure
         .input(
@@ -2009,6 +2131,8 @@ export const appRouter = router({
           z.object({
             orderId: z.number().int().positive(),
             status: orderStatusSchema,
+            /** Why the store refuses or cancels the order; the customer reads it. */
+            reason: z.string().trim().max(STORE_REFUSAL_REASON_MAX).optional(),
           }),
         )
         .mutation(async ({ ctx, input }) => {
@@ -2045,6 +2169,7 @@ export const appRouter = router({
               input.orderId,
               input.status,
               order.status,
+              CUSTOMER_CANCELLED_REASON,
             );
             if (!updated.changed && updated.status !== input.status)
               throw new Error("O pedido mudou durante o cancelamento");
@@ -2083,11 +2208,19 @@ export const appRouter = router({
             throw new Error(
               `Transição de pedido inválida: ${order.status} → ${input.status}`,
             );
-          const updated = await db.transitionOrderStatus(
-            input.orderId,
-            input.status,
-            order.status,
-          );
+          const updated =
+            input.status === "Cancelado"
+              ? await db.transitionOrderStatus(
+                  input.orderId,
+                  input.status,
+                  order.status,
+                  storeRefusalReason(input.reason),
+                )
+              : await db.transitionOrderStatus(
+                  input.orderId,
+                  input.status,
+                  order.status,
+                );
           if (!updated.changed) {
             if (updated.status !== input.status)
               throw new Error("O pedido mudou durante a atualização");
@@ -2123,7 +2256,9 @@ export const appRouter = router({
             await sendPushToUser(
               order.customerId,
               "Atualização do pedido",
-              `Seu pedido #${order.id} agora está: ${input.status}.`,
+              input.status === "Cancelado"
+                ? `Pedido #${order.id}: ${storeRefusalReason(input.reason)}`
+                : `Seu pedido #${order.id} agora está: ${input.status}.`,
               { type: "order", orderId: order.id, status: input.status },
             );
           } catch (error) {
@@ -2385,6 +2520,9 @@ export const appRouter = router({
         }),
     }),
     assistant: router({
+      // Whether the AI model is on. Without it the chat answers from the
+      // app's data (simple mode) and voice transcription is off (QA R2-16, R2-62).
+      status: publicProcedure.query(() => ({ smart: openAiConfigured() })),
       chat: publicProcedure
         .input(
           z.object({

@@ -19,4 +19,9 @@ describe("Pediu onboarding content", () => {
       expect(slide.speech.length).toBeGreaterThan(0);
     }
   });
+
+  it("tells couriers about delivering, not only stores about selling (R3-05)", () => {
+    const venda = ONBOARDING_SLIDES.find((slide) => slide.id === "venda");
+    expect(`${venda?.title} ${venda?.body}`).toMatch(/entrega/i);
+  });
 });

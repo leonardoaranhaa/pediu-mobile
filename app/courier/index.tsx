@@ -2,20 +2,58 @@ import { MaterialIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Linking, Modal, Text, TextInput, View } from "react-native";
+import type { inferRouterOutputs } from "@trpc/server";
+import {
+  ActivityIndicator,
+  Linking,
+  Modal,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { Pressable } from "@/components/pressable";
 import { AssistantChat } from "@/components/assistant-chat";
 import { edgeModalProps } from "@/components/edge-modal";
 import { askToJoin } from "@/components/auth-prompt";
+import {
+  CourierProfileEditor,
+  PhotoButton,
+  VehicleChoice,
+  vehicleLabels,
+} from "@/components/courier-profile-forms";
 import { useAuth } from "@/hooks/use-auth";
+import { clearCourierSignupDraft, useCourierSignupDraft } from "@/hooks/use-courier-signup-draft";
+import { useIsOnline } from "@/hooks/use-is-online";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { confirmSignOut } from "@/lib/confirm";
 import {
   collectsOnDelivery,
   courierRequestNotice,
   deliveryConfirmationGap,
+  isNetworkFailure,
   type CourierRequestNotice,
 } from "@/lib/courier-delivery";
-import { pickPhotoDataUrl } from "@/lib/pick-photo";
+import {
+  courierSignupPhotoNotice,
+  type CourierSignupDraft,
+  type CourierSignupPhoto,
+} from "@/lib/courier-signup-draft";
+import { COURIER_PAY_RULE, COURIER_PAY_WHERE } from "@/shared/courier-pay";
+import {
+  acceptRefusalEndsOffer,
+  declineOffer,
+  dueDeclines,
+  endOffer,
+  markDeclined,
+  offerCardState,
+  restoreOffer,
+  trackOffers,
+  undoDecline,
+  visibleOffers,
+  type TrackedOffer,
+} from "@/lib/courier-offers";
+import type { AppRouter } from "@/server/routers";
 import { trpc } from "@/lib/trpc";
 import {
   Card,
@@ -40,7 +78,14 @@ import {
   OpsShell,
 } from "@/components/pediu-ops-ui";
 import { readPositionWithFallback } from "@/lib/courier-location";
-import { missingCourierDocuments, missingDocumentsHint } from "@/lib/courier-documents";
+import {
+  CNH_DIGITS,
+  cnhInput,
+  cnhInputNotice,
+  missingCourierDocuments,
+  missingDocumentsHint,
+  plateInput,
+} from "@/lib/courier-documents";
 import {
   countdownLabel,
   courierEarning,
@@ -51,20 +96,242 @@ import {
 } from "@/shared/pilot-ops";
 
 type VehicleType = "bike" | "moto" | "car";
-function OfferCountdown({ expiresAt }: { expiresAt: Date | string }) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return <OpsBadge tone="muted">{countdownLabel(expiresAt, now)}</OpsBadge>;
+type CourierOffer = inferRouterOutputs<AppRouter>["pediu"]["courier"]["offers"][number];
+
+function offerPaymentLine(offer: CourierOffer) {
+  return offer.paymentMethod === "card_credit"
+    ? "Crédito na entrega · maquininha"
+    : offer.paymentMethod === "card_debit"
+      ? "Débito na entrega · maquininha"
+      : offer.paymentMethod === "cash"
+        ? "Dinheiro na entrega"
+        : offer.paymentMethod === "pix"
+          ? "PIX"
+          : offer.storeKind === "market"
+            ? "Sacola separada · retire no mercado e entregue no endereço"
+            : (offer.message ?? "Nova corrida perto de você");
 }
 
-const vehicleLabels: Record<VehicleType, string> = {
-  bike: "Bicicleta",
-  moto: "Moto",
-  car: "Carro",
-};
+/**
+ * The offers, the one that expires first on top. At 0:00 "Aceitar" turns off
+ * and the card says why it is going away; "Recusar" waits a few seconds with
+ * "Desfazer" before the refusal goes out.
+ */
+function OfferList({
+  offers,
+  loading,
+  accepting,
+  onAccept,
+  onDecline,
+  availability,
+}: {
+  offers: CourierOffer[] | undefined;
+  loading: boolean;
+  accepting: boolean;
+  /** The courier's status: the empty list only asks to go online when offline. */
+  availability: "offline" | "available" | "busy";
+  onAccept: (offerId: number) => Promise<unknown>;
+  onDecline: (offerId: number) => Promise<unknown>;
+}) {
+  const { theme } = useAppPreferences();
+  const [now, setNow] = useState(() => Date.now());
+  const [tracks, setTracks] = useState<TrackedOffer<CourierOffer>[]>(() =>
+    trackOffers([], offers, Date.now()),
+  );
+  const [acceptingId, setAcceptingId] = useState<number | null>(null);
+  const tracksRef = useRef(tracks);
+  tracksRef.current = tracks;
+  const declineRef = useRef(onDecline);
+  declineRef.current = onDecline;
+
+  // Every poll of the offers query.
+  useEffect(() => {
+    setTracks((current) => trackOffers(current, offers, Date.now()));
+  }, [offers]);
+
+  const ticking = tracks.length > 0;
+  useEffect(() => {
+    if (!ticking) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [ticking]);
+
+  const sendDecline = useCallback((offerId: number) => {
+    void declineRef.current(offerId).catch(() => {
+      setTracks((current) => restoreOffer(current, offerId));
+    });
+  }, []);
+
+  // Each second: offers at 0:00 end, refusals past their undo window go out.
+  useEffect(() => {
+    const due = dueDeclines(tracksRef.current, now);
+    setTracks((current) => {
+      const next = trackOffers(current, undefined, now);
+      return due.length ? markDeclined(next, due) : next;
+    });
+    due.forEach(sendDecline);
+  }, [now, sendDecline]);
+
+  // Leaving the tab does not cancel a refusal: it goes out right away.
+  useEffect(
+    () => () => {
+      dueDeclines(tracksRef.current, Number.POSITIVE_INFINITY).forEach((offerId) => {
+        void declineRef.current(offerId).catch(() => undefined);
+      });
+    },
+    [],
+  );
+
+  const accept = (offerId: number) => {
+    setAcceptingId(offerId);
+    void onAccept(offerId)
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : undefined;
+        if (acceptRefusalEndsOffer(message)) {
+          setTracks((current) => endOffer(current, offerId, Date.now(), message));
+        }
+      })
+      .finally(() => setAcceptingId(null));
+  };
+
+  const visible = visibleOffers(tracks, now);
+  if (loading && !visible.length) {
+    return (
+      <OpsCard>
+        <ActivityIndicator color={theme.primary} />
+      </OpsCard>
+    );
+  }
+  if (!visible.length) {
+    return (
+      <OpsCard>
+        <Text style={s.muted}>
+          {availability === "available"
+            ? "Nenhuma corrida agora. Você está online: as ofertas aparecem aqui assim que uma loja perto de você chamar."
+            : availability === "busy"
+              ? "Termine a corrida em andamento para receber novas ofertas."
+              : "Nenhuma corrida agora. Fique online, com a localização ligada, para receber ofertas perto de você."}
+        </Text>
+      </OpsCard>
+    );
+  }
+  return (
+    <>
+      {visible.map((track) => {
+        const offer = track.offer;
+        const state = offerCardState(track, now);
+        if (state.kind === "declining") {
+          return (
+            <OpsCard key={offer.id}>
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ fontFamily: "Fredoka", fontSize: 18, fontWeight: "700", color: theme.ink }}
+              >
+                Oferta recusada · {offer.storeName}
+              </Text>
+              <OpsButton
+                title={`Desfazer (${state.secondsToUndo} s)`}
+                variant="outline"
+                onPress={() => setTracks((current) => undoDecline(current, offer.id))}
+              />
+            </OpsCard>
+          );
+        }
+        const earning =
+          offer.payoutAmount != null
+            ? Number(offer.payoutAmount)
+            : courierEarning(offer.deliveryFee, offer.tipAmount);
+        const ended = state.kind === "ended";
+        return (
+          <OpsCard
+            key={offer.id}
+            style={{ borderColor: ended ? theme.line : theme.primary, borderWidth: 1.5 }}
+          >
+            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12, opacity: ended ? 0.6 : 1 }}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={{ fontFamily: "Fredoka", fontSize: 23, fontWeight: "900", color: theme.ink }}>
+                  {offer.storeName}
+                </Text>
+                {/* Both ends labelled: the line under the store name used to be the customer's address, unlabelled. */}
+                {offer.storeAddress ? (
+                  <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 16, color: theme.muted }}>
+                    Retirada: {offer.storeAddress}
+                  </Text>
+                ) : null}
+                <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 16, color: theme.muted }}>
+                  Entrega: {offer.deliveryAddress ?? "informada após o aceite"}
+                </Text>
+              </View>
+              <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
+                {offer.storeKind === "market" ? <OpsBadge tone="success">MERCADO</OpsBadge> : null}
+                {offer.isFlash === 1 ? <OpsBadge tone="accent">FLASH</OpsBadge> : null}
+                <OpsBadge tone="muted">{countdownLabel(offer.expiresAt, new Date(now))}</OpsBadge>
+              </View>
+            </View>
+            <View style={{ gap: 10, opacity: ended ? 0.6 : 1 }}>
+              <Text style={{ fontFamily: "Fredoka", fontSize: 22, fontWeight: "900", color: theme.ink }}>
+                Você recebe {formatMoney(earning)}
+              </Text>
+              <OpsOrderLines
+                lines={[
+                  `Até a loja: ${formatKm(Number(offer.pickupDistanceKm))}`,
+                  `Até o cliente: ${formatKm(Number(offer.dropoffDistanceKm))}`,
+                  offerPaymentLine(offer),
+                ]}
+              />
+            </View>
+            {state.kind === "ended" ? (
+              <View
+                accessibilityLiveRegion="polite"
+                style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 54 }}
+              >
+                <MaterialIcons name="timer-off" size={22} color={theme.danger} />
+                <Text style={{ flex: 1, fontFamily: "Fredoka", fontSize: 18, fontWeight: "700", color: theme.ink }}>
+                  {state.text}
+                </Text>
+              </View>
+            ) : (
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <OpsButton
+                  title={acceptingId === offer.id ? "Aceitando..." : "Aceitar"}
+                  onPress={() => accept(offer.id)}
+                  disabled={accepting || !state.canAccept}
+                  style={{ flex: 1 }}
+                />
+                <OpsButton
+                  title="Recusar"
+                  variant="outline"
+                  onPress={() => setTracks((current) => declineOffer(current, offer.id, Date.now()))}
+                  disabled={acceptingId === offer.id}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            )}
+          </OpsCard>
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * Opens the Profile (Sair, Excluir conta, Termos). Pushed, not "back": the app
+ * often opens right on this screen with no history, and going back to the home
+ * tab would only send a courier here again.
+ */
+function backToProfile() {
+  router.push("/account/profile");
+}
+
+/** "Quanto você ganha": the rule the code applies to every delivery. */
+function PayRuleText() {
+  return (
+    <>
+      <Text style={s.muted}>{COURIER_PAY_RULE}</Text>
+      <Text style={s.muted}>{COURIER_PAY_WHERE}</Text>
+    </>
+  );
+}
 
 function formatEarningDate(value: Date | string) {
   const date = new Date(value);
@@ -168,43 +435,6 @@ function ChecklistItem({ done, label }: { done: boolean; label: string }) {
   );
 }
 
-function PhotoButton({
-  title,
-  value,
-  onPick,
-}: {
-  title: string;
-  value?: string;
-  onPick: (data: string) => void;
-}) {
-  const [message, setMessage] = useState("");
-  return (
-    <View style={{ gap: 6 }}>
-      <OutlineButton
-        title={value ? `${title} adicionada` : title}
-        onPress={() => {
-          setMessage("");
-          void pickPhotoDataUrl()
-            .then((data) => {
-              if (data) onPick(data);
-            })
-            .catch((error: unknown) => {
-              setMessage(
-                error instanceof Error
-                  ? error.message
-                  : "Não foi possível usar essa foto.",
-              );
-            });
-        }}
-      />
-      {value ? (
-        <Image source={{ uri: value }} style={{ width: 72, height: 72, borderRadius: 12 }} />
-      ) : null}
-      {message ? <Text style={{ color: PEDIU.coral }}>{message}</Text> : null}
-    </View>
-  );
-}
-
 export default function CourierHomePage() {
   const { user, isAuthenticated, logout } = useAuth();
   const { theme, colorScheme } = useAppPreferences();
@@ -218,6 +448,14 @@ export default function CourierHomePage() {
   const [pixKey, setPixKey] = useState("");
   const [workArea, setWorkArea] = useState("");
   const [workHours, setWorkHours] = useState("");
+  // Said under the CNH field when letters, symbols or a 12th digit were typed and left out.
+  const [cnhNotice, setCnhNotice] = useState("");
+  // Account tab: the edit form, and what the last save did.
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [accountNotice, setAccountNotice] = useState("");
+  // Why "Ficar online" did not go out (e.g. no connection).
+  const [availabilityRefusal, setAvailabilityRefusal] = useState("");
+  const online = useIsOnline();
   const [tracking, setTracking] = useState(false);
   const [locationError, setLocationError] = useState("");
   const [explainLocation, setExplainLocation] = useState(false);
@@ -243,6 +481,17 @@ export default function CourierHomePage() {
   const [offerNotice, setOfferNotice] = useState("");
   const [tab, setTab] = useState<"offers" | "ride" | "earnings" | "account">("offers");
   const [assistantOpen, setAssistantOpen] = useState(false);
+  // The ride map ignores touches until asked, so a swipe over it scrolls the screen.
+  const [mapUnlocked, setMapUnlocked] = useState(false);
+  const viewport = useWindowDimensions();
+  // A phone held sideways: slimmer header and bar so the ride stays in view.
+  const compact = viewport.width > viewport.height && viewport.height < 560;
+  // Large text: the full header, both buttons and the two metric cards filled
+  // the first screen, so Ofertas and Conta started under the tab bar (R3-03).
+  // The header shrinks to one line and the metrics (also in the section count
+  // and in Ganhos) step aside.
+  const largeText = viewport.fontScale > 1.3;
+  const slimHeader = compact || largeText;
   const watcher = useRef<Location.LocationSubscription | null>(null);
   const lastLocationAt = useRef(0);
   const locationSequence = useRef(0);
@@ -257,6 +506,38 @@ export default function CourierHomePage() {
     enabled: isAuthenticated,
     refetchInterval: (query) => (query.state.data ? 15_000 : false),
   });
+
+  // The sign-up form survives closing the app (photos excepted: they are asked again).
+  const signupOpen =
+    profile.isSuccess && (!profile.data || profile.data.status === "rejected");
+  const photosPicked: CourierSignupPhoto[] = [
+    ...(documentPhoto ? (["document"] as const) : []),
+    ...(vehiclePhoto ? (["vehicle"] as const) : []),
+    ...(selfiePhoto ? (["selfie"] as const) : []),
+  ];
+  const signupDraft = useCourierSignupDraft({
+    userId: user?.id,
+    enabled: signupOpen,
+    fields: { vehicleType, phone, documentNumber, vehiclePlate, pixKey, workArea, workHours },
+    photosPicked,
+    accountPhone,
+    onRestore: (draft: CourierSignupDraft) => {
+      const saved = draft.fields;
+      setVehicleType(saved.vehicleType);
+      if (saved.phone) setPhone(saved.phone);
+      setDocumentNumber(cnhInput(saved.documentNumber));
+      setVehiclePlate(plateInput(saved.vehiclePlate));
+      setPixKey(saved.pixKey);
+      setWorkArea(saved.workArea);
+      setWorkHours(saved.workHours);
+    },
+  });
+  const photoNotice = courierSignupPhotoNotice(signupDraft.photosToRepeat);
+  const pickSignupPhoto =
+    (photo: CourierSignupPhoto, set: (data: string) => void) => (data: string) => {
+      set(data);
+      signupDraft.photoPicked(photo);
+    };
   const offers = trpc.pediu.courier.offers.useQuery(undefined, {
     enabled: profile.data?.status === "approved",
     refetchInterval: 8_000,
@@ -276,7 +557,10 @@ export default function CourierHomePage() {
     if ((active.data?.length ?? 0) > 0) setTab("ride");
   }, [active.isSuccess, active.data]);
   const apply = trpc.pediu.courier.profile.register.useMutation({
-    onSuccess: () => void profile.refetch(),
+    onSuccess: async () => {
+      if (user?.id) await clearCourierSignupDraft(user.id);
+      void profile.refetch();
+    },
   });
   const consent = trpc.pediu.courier.profile.locationConsent.useMutation({
     onSuccess: () => void profile.refetch(),
@@ -287,6 +571,7 @@ export default function CourierHomePage() {
       void profile.refetch();
     },
   });
+  const availabilitySlow = useSlowFlag(availability.isPending && !availability.isPaused);
   const accept = trpc.pediu.courier.acceptOffer.useMutation({
     onMutate: () => setOfferNotice(""),
     onSuccess: async () => {
@@ -297,7 +582,8 @@ export default function CourierHomePage() {
       await profile.refetch();
     },
     onError: (error) => {
-      setOfferNotice(error.message);
+      // An expired or taken offer says so on its own card instead.
+      if (!acceptRefusalEndsOffer(error.message)) setOfferNotice(error.message);
       void offers.refetch();
     },
   });
@@ -360,6 +646,9 @@ export default function CourierHomePage() {
 
   useEffect(() => () => stopTracking(), [stopTracking]);
   useEffect(() => {
+    if (online) setAvailabilityRefusal("");
+  }, [online]);
+  useEffect(() => {
     if (profile.data?.availability === "available") setLocationError("");
   }, [profile.data?.availability]);
 
@@ -405,6 +694,11 @@ export default function CourierHomePage() {
 
   const goOnline = () => {
     setLocationError("");
+    if (!online) {
+      setAvailabilityRefusal("Sem internet. Conecte-se para ficar online e receber corridas.");
+      return;
+    }
+    setAvailabilityRefusal("");
     setExplainLocation(true);
   };
 
@@ -489,8 +783,10 @@ export default function CourierHomePage() {
   };
 
   if (!isAuthenticated) {
+    const leave = () =>
+      router.canGoBack() ? router.back() : router.replace("/(tabs)" as never);
     return (
-      <Page title="Entregar com o Pediu" eyebrow="CENTRAL DO ENTREGADOR">
+      <Page title="Entregar com o Pediu" eyebrow="CENTRAL DO ENTREGADOR" onBack={leave}>
         <Card>
           <Text style={s.sectionTitle}>Faça entregas do seu jeito</Text>
           <Text style={s.muted}>
@@ -507,7 +803,7 @@ export default function CourierHomePage() {
               })
             }
           />
-          <OutlineButton title="Voltar" onPress={() => router.back()} />
+          <OutlineButton title="Voltar" onPress={leave} />
         </Card>
       </Page>
     );
@@ -515,7 +811,7 @@ export default function CourierHomePage() {
 
   if (profile.isLoading)
     return (
-      <Page title="Central do entregador" eyebrow="ENTREGAS">
+      <Page title="Central do entregador" eyebrow="ENTREGAS" onBack={backToProfile}>
         <ActivityIndicator color={PEDIU.coral} />
       </Page>
     );
@@ -526,20 +822,23 @@ export default function CourierHomePage() {
       <Text style={s.muted}>
         Envie a CNH, a placa, uma foto do veículo e uma foto sua. A análise libera as corridas da cidade.
       </Text>
-      <Text style={s.label}>COMO VOCÊ ENTREGA</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {(Object.keys(vehicleLabels) as VehicleType[]).map((type) => (
-          <OutlineButton
-            key={type}
-            title={vehicleLabels[type]}
-            onPress={() => setVehicleType(type)}
-            style={{
-              borderColor: vehicleType === type ? PEDIU.coral : PEDIU.line,
-              backgroundColor: vehicleType === type ? PEDIU.coralSoft : PEDIU.white,
-            }}
-          />
-        ))}
-      </View>
+      {signupDraft.restored ? (
+        <View
+          accessibilityLiveRegion="polite"
+          style={{ gap: 6, borderWidth: 1.5, borderColor: PEDIU.coral, borderRadius: 16, padding: 12 }}
+        >
+          <Text style={{ color: PEDIU.ink, fontWeight: "900", fontSize: 16 }}>
+            Continuamos de onde você parou
+          </Text>
+          <Text style={{ color: PEDIU.ink, lineHeight: 21 }}>
+            O que você já tinha digitado ficou guardado neste celular.
+          </Text>
+          {photoNotice ? (
+            <Text style={{ color: PEDIU.coral, fontWeight: "700", lineHeight: 21 }}>{photoNotice}</Text>
+          ) : null}
+        </View>
+      ) : null}
+      <VehicleChoice value={vehicleType} onChange={setVehicleType} />
       <Field
         label="TELEFONE"
         value={phone}
@@ -550,29 +849,51 @@ export default function CourierHomePage() {
       <Field
         label="NÚMERO DA CNH"
         value={documentNumber}
-        onChangeText={setDocumentNumber}
-        placeholder="Somente números"
+        onChangeText={(value) => {
+          const digits = cnhInput(value);
+          setDocumentNumber(digits);
+          // Stays until the number is whole (or erased), so it is not gone by the next digit;
+          // a 12th digit is left out with a word, not in silence (R3-05).
+          const notice = cnhInputNotice(value);
+          if (notice) setCnhNotice(notice);
+          else if (!digits || digits.length === CNH_DIGITS) setCnhNotice("");
+        }}
+        placeholder="Somente números (11)"
         keyboardType="number-pad"
+        error={cnhNotice || undefined}
       />
       {vehicleType !== "bike" ? (
         <Field
           label="PLACA DO VEÍCULO"
           value={vehiclePlate}
-          onChangeText={setVehiclePlate}
+          onChangeText={(value) => setVehiclePlate(plateInput(value))}
           placeholder="ABC1D23"
           autoCapitalize="characters"
+          autoCorrect={false}
         />
       ) : null}
       <Field label="CHAVE PIX" value={pixKey} onChangeText={setPixKey} autoCapitalize="none" />
       <Field label="CIDADE OU BAIRROS" value={workArea} onChangeText={setWorkArea} />
       <Field label="DIAS E HORÁRIOS" value={workHours} onChangeText={setWorkHours} placeholder="Seg a sex, 11h às 23h" />
-      <PhotoButton title="Foto da CNH" value={documentPhoto} onPick={setDocumentPhoto} />
-      <PhotoButton title="Foto do veículo" value={vehiclePhoto} onPick={setVehiclePhoto} />
-      <PhotoButton title="Sua foto" value={selfiePhoto} onPick={setSelfiePhoto} />
+      <PhotoButton
+        title="Foto da CNH"
+        value={documentPhoto}
+        onPick={pickSignupPhoto("document", setDocumentPhoto)}
+      />
+      <PhotoButton
+        title="Foto do veículo"
+        value={vehiclePhoto}
+        onPick={pickSignupPhoto("vehicle", setVehiclePhoto)}
+      />
+      <PhotoButton
+        title="Sua foto"
+        value={selfiePhoto}
+        onPick={pickSignupPhoto("selfie", setSelfiePhoto)}
+      />
       {!documentsReady ? (
         <Text style={s.muted}>{missingDocumentsHint(missingDocuments)}</Text>
       ) : null}
-      {apply.error ? <Text style={{ color: PEDIU.coral }}>{apply.error.message}</Text> : null}
+      {apply.error ? <Text style={{ color: PEDIU.danger }}>{apply.error.message}</Text> : null}
       <PrimaryButton
         title={apply.isPending ? "Enviando cadastro..." : "Enviar para análise"}
         onPress={submitApplication}
@@ -589,7 +910,7 @@ export default function CourierHomePage() {
     roles.has("admin");
   if (!canDeliver) {
     return (
-      <Page title="Entregas" eyebrow="SUA CONTA">
+      <Page title="Entregas" eyebrow="SUA CONTA" onBack={backToProfile}>
         <Card>
           <Text style={s.sectionTitle}>Esta conta não é de motoboy</Text>
           <Text style={s.muted}>
@@ -602,7 +923,7 @@ export default function CourierHomePage() {
 
   if (!profile.data) {
     return (
-      <Page title="Cadastro de motoboy" eyebrow="PRIMEIRO PASSO">
+      <Page title="Cadastro de motoboy" eyebrow="PRIMEIRO PASSO" onBack={backToProfile}>
         {applicationForm}
         <Card>
           <Text style={s.sectionTitle}>O que acontece depois?</Text>
@@ -610,9 +931,18 @@ export default function CourierHomePage() {
           <Row icon="schedule" title="Ficar online" subtitle="Com a localização ligada, as lojas perto de você enviam corridas." />
           <Row icon="route" title="Retirada e entrega" subtitle="Você confirma a retirada na loja e a entrega com o código do cliente." />
         </Card>
+        <Card>
+          <Text style={s.sectionTitle}>Quanto você ganha</Text>
+          <PayRuleText />
+        </Card>
       </Page>
     );
   }
+
+  const signOut = () =>
+    void confirmSignOut().then((confirmed) => {
+      if (confirmed) void logout();
+    });
 
   if (profile.data.status !== "approved") {
     const statusText =
@@ -622,7 +952,7 @@ export default function CourierHomePage() {
           ? "Seu cadastro não foi aprovado nesta análise."
           : "Seu perfil está suspenso e não recebe novas ofertas.";
     return (
-      <Page title="Central do entregador" eyebrow="STATUS DO CADASTRO">
+      <Page title="Central do entregador" eyebrow="STATUS DO CADASTRO" onBack={backToProfile}>
         <Card>
           <Text style={s.sectionTitle}>{statusText}</Text>
           <Text style={s.muted}>
@@ -643,25 +973,54 @@ export default function CourierHomePage() {
           />
         </Card>
         {profile.data.status === "rejected" ? applicationForm : null}
-        <OutlineButton title="Voltar ao perfil" onPress={() => router.back()} />
+        <Card>
+          <Text style={s.sectionTitle}>Quanto você ganha</Text>
+          <PayRuleText />
+        </Card>
+        {/* Profile has Sair, Excluir conta and Termos; the app may have opened right here, with no history. */}
+        <OutlineButton title="Voltar ao perfil" onPress={backToProfile} />
+        <OutlineButton title="Sair da conta" onPress={signOut} />
       </Page>
     );
   }
 
   const approvedProfile = profile.data;
   const current = active.data?.[0];
-  const availabilityLabel =
-    approvedProfile.availability === "available"
+  // No connection: the browser says so, or the status refresh failed for lack of network.
+  const connectionLost =
+    !online || isNetworkFailure(profile.failureReason?.message ?? profile.error?.message);
+  const availabilityLabel = connectionLost
+    ? "Sem internet"
+    : approvedProfile.availability === "available"
       ? "Online"
       : approvedProfile.availability === "busy"
         ? "Em rota"
         : "Offline";
-  const availabilityTone =
-    approvedProfile.availability === "available"
+  const availabilityTone = connectionLost
+    ? "neutral"
+    : approvedProfile.availability === "available"
       ? "accent"
       : approvedProfile.availability === "busy"
         ? "success"
         : "neutral";
+  const goingOffline = availability.isPending && availability.variables?.value === "offline";
+  const availabilityNotice: CourierRequestNotice | null = availabilityRefusal
+    ? { tone: "offline", text: availabilityRefusal }
+    : availability.isPending && availability.isPaused
+      ? {
+          tone: "offline",
+          text: goingOffline
+            ? "Sem internet. Você fica offline assim que a conexão voltar."
+            : "Sem internet. Você fica online assim que a conexão voltar.",
+        }
+      : courierRequestNotice({
+          pending: availability.isPending,
+          paused: false,
+          slow: availabilitySlow,
+          errorMessage: availability.error?.message,
+          progressText: goingOffline ? "Ficando offline..." : "Ficando online...",
+          offlineText: "Sem internet. Confira a conexão e toque de novo.",
+        });
   const earned = (earnings.data ?? []).reduce((sum, row) => sum + Number(row.amount ?? 0), 0);
   const earnedToday = (earnings.data ?? [])
     .filter((row) => isSameDay(row.createdAt, new Date()))
@@ -754,6 +1113,7 @@ export default function CourierHomePage() {
     <OpsShell
       dock={
         <OpsDock
+          compact={compact}
           items={[
             {
               label: "Ofertas",
@@ -787,33 +1147,76 @@ export default function CourierHomePage() {
         />
       }
     >
-      <OpsHeader
-        eyebrow="MOTOBOY"
-        title={user?.name ?? "Entregador"}
-        subtitle={`${vehicleLabels[approvedProfile.vehicleType] ?? "Veículo"} · corridas na cidade`}
-        status={availabilityLabel}
-        statusTone={availabilityTone}
-        statusIcon="two-wheeler"
-      />
+      {slimHeader ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+          <Text
+            accessibilityRole="header"
+            numberOfLines={compact ? 1 : 2}
+            style={{ flex: 1, minWidth: 160, fontFamily: "Fredoka", fontSize: 20, fontWeight: "900", color: theme.ink }}
+          >
+            {user?.name ?? "Entregador"} · {vehicleLabels[approvedProfile.vehicleType] ?? "Veículo"}
+          </Text>
+          <OpsBadge tone={availabilityTone === "neutral" ? "muted" : availabilityTone}>
+            {availabilityLabel}
+          </OpsBadge>
+        </View>
+      ) : (
+        <OpsHeader
+          eyebrow="MOTOBOY"
+          title={user?.name ?? "Entregador"}
+          subtitle={`${vehicleLabels[approvedProfile.vehicleType] ?? "Veículo"} · corridas na cidade`}
+          status={availabilityLabel}
+          statusTone={availabilityTone}
+          statusIcon="two-wheeler"
+        />
+      )}
+      {connectionLost ? (
+        <OpsCard style={{ borderColor: theme.primary, borderWidth: 1.5 }}>
+          <View
+            accessibilityLiveRegion="polite"
+            style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+          >
+            <MaterialIcons name="wifi-off" size={24} color={theme.primary} />
+            <Text style={{ flex: 1, fontFamily: "Fredoka", fontSize: 16, fontWeight: "700", color: theme.ink }}>
+              Sem internet. Seu status e as ofertas não atualizam até a conexão voltar.
+            </Text>
+          </View>
+        </OpsCard>
+      ) : null}
+      <View style={compact ? { flexDirection: "row", gap: 10 } : { gap: 12 }}>
       <OpsButton
         title={
-          approvedProfile.availability === "available"
-            ? "Ficar offline"
-            : approvedProfile.availability === "busy"
-              ? "Você está em rota"
-              : "Ficar online"
+          goingOffline
+            ? "Ficando offline..."
+            : approvedProfile.availability === "available"
+              ? "Ficar offline"
+              : approvedProfile.availability === "busy"
+                ? "Você está em rota"
+                : "Ficar online"
         }
         onPress={() => {
+          if (availability.isPending) return;
           if (approvedProfile.availability === "available") {
+            setAvailabilityRefusal("");
+            // Offline, the request waits and goes out when the connection returns; the notice says so.
             availability.mutate({ value: "offline" });
             return;
           }
           if (approvedProfile.availability === "busy") return;
           goOnline();
         }}
+        style={compact ? { flex: 1 } : undefined}
       />
+      <OpsButton
+        title="Fale com o Pediu"
+        variant="outline"
+        onPress={() => setAssistantOpen(true)}
+        style={compact ? { flex: 1 } : undefined}
+      />
+      </View>
+      <RequestNotice notice={availabilityNotice} />
       {locationError ? (
-        <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{locationError}</Text>
+        <Text style={{ color: PEDIU.danger, fontFamily: "Fredoka", fontWeight: "400" }}>{locationError}</Text>
       ) : null}
       {locationDenied ? (
         <OpsButton
@@ -822,11 +1225,15 @@ export default function CourierHomePage() {
           onPress={() => void Linking.openSettings()}
         />
       ) : null}
-      <OpsButton title="Fale com o Pediu" variant="outline" onPress={() => setAssistantOpen(true)} />
-      <View style={{ flexDirection: "row", gap: 12 }}>
-        <OpsMetric value={offers.data?.length ?? 0} label="no radar" dark />
-        <OpsMetric value={formatMoney(earned)} label="no total" />
-      </View>
+      {/* Offers tab only: on Conta they pushed "Minha conta" under the tab bar.
+          Hidden while an offer is on screen: they pushed its "Aceitar" under the
+          tab bar at 360x740 (QA R3-14); the count is in "Ofertas", the total in Ganhos. */}
+      {tab === "offers" && !largeText && !offers.data?.length ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+          <OpsMetric value={offers.data?.length ?? 0} label="no radar" dark />
+          <OpsMetric value={formatMoney(earned)} label="no total" />
+        </View>
+      ) : null}
       {tab === "offers" ? (
       <>
       <OpsSectionTitle title="Ofertas" count={offers.data?.length ?? 0} />
@@ -835,80 +1242,16 @@ export default function CourierHomePage() {
           {offerNotice}
         </Text>
       ) : null}
-      {offers.isLoading ? (
-        <OpsCard>
-          <ActivityIndicator color={PEDIU.coral} />
-        </OpsCard>
-      ) : null}
-      {offers.data?.map((offer) => {
-        const earning =
-          offer.payoutAmount != null
-            ? Number(offer.payoutAmount)
-            : courierEarning(offer.deliveryFee, offer.tipAmount);
-        return (
-          <OpsCard key={offer.id} style={{ borderColor: "#E20D2A", borderWidth: 1.5 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text style={{ fontFamily: "Fredoka", fontSize: 23, fontWeight: "900", color: "#111111" }}>
-                  {offer.storeName}
-                </Text>
-                <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 17, color: "#5F6368" }}>
-                  {offer.deliveryAddress ?? "Destino informado após o aceite"}
-                </Text>
-              </View>
-              <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-                {offer.storeKind === "market" ? <OpsBadge tone="success">MERCADO</OpsBadge> : null}
-                {offer.isFlash === 1 ? <OpsBadge tone="accent">FLASH</OpsBadge> : null}
-                <OfferCountdown expiresAt={offer.expiresAt} />
-              </View>
-            </View>
-            <Text style={{ fontFamily: "Fredoka", fontSize: 22, fontWeight: "900", color: "#111111" }}>
-              Você recebe {formatMoney(earning)}
-            </Text>
-            <OpsOrderLines
-              lines={[
-                `Até a loja: ${formatKm(Number(offer.pickupDistanceKm))}`,
-                `Até o cliente: ${formatKm(Number(offer.dropoffDistanceKm))}`,
-                offer.paymentMethod === "card_credit"
-                  ? "Crédito na entrega · maquininha"
-                  : offer.paymentMethod === "card_debit"
-                    ? "Débito na entrega · maquininha"
-                    : offer.paymentMethod === "cash"
-                      ? "Dinheiro na entrega"
-                      : offer.paymentMethod === "pix"
-                        ? "PIX"
-                        : offer.storeKind === "market"
-                          ? "Sacola separada · retire no mercado e entregue no endereço"
-                          : (offer.message ?? "Nova corrida perto de você"),
-              ]}
-            />
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <OpsButton
-                title={accept.isPending ? "Aceitando..." : "Aceitar"}
-                onPress={() => accept.mutate({ offerId: offer.id })}
-                disabled={accept.isPending || reject.isPending}
-                style={{ flex: 1 }}
-              />
-              <OpsButton
-                title="Recusar"
-                variant="outline"
-                onPress={() => reject.mutate({ offerId: offer.id })}
-                disabled={accept.isPending || reject.isPending}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </OpsCard>
-        );
-      })}
-      {!offers.isLoading && !offers.data?.length ? (
-        <OpsCard>
-          <Text style={s.muted}>
-            Nenhuma corrida agora. Fique online, com a localização ligada, para receber ofertas perto de você.
-          </Text>
-        </OpsCard>
-      ) : null}
+      <OfferList
+        offers={offers.data}
+        loading={offers.isLoading}
+        accepting={accept.isPending}
+        onAccept={(offerId) => accept.mutateAsync({ offerId })}
+        onDecline={(offerId) => reject.mutateAsync({ offerId })}
+        availability={approvedProfile.availability}
+      />
       {offers.isError ? (
-        <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{offers.error.message}</Text>
+        <Text style={{ color: PEDIU.danger, fontFamily: "Fredoka", fontWeight: "400" }}>{offers.error.message}</Text>
       ) : null}
       </>
       ) : null}
@@ -956,21 +1299,64 @@ export default function CourierHomePage() {
       {current ? (
         <OpsCard>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
-            <Text style={{ fontFamily: "Fredoka", fontSize: 22, fontWeight: "900", color: "#111111" }}>
+            <Text style={{ fontFamily: "Fredoka", fontSize: 22, fontWeight: "900", color: PEDIU.ink }}>
               {current.store.name}
             </Text>
             {current.order.isFlash === 1 ? <OpsBadge tone="primary">FLASH</OpsBadge> : null}
           </View>
-          <RouteMap
-            markers={[
-              ...(storePoint
-                ? [{ ...storePoint, label: current.store.name, color: "#E20D2A" }]
-                : []),
-              ...(destinationPoint
-                ? [{ ...destinationPoint, label: "Entrega", color: "#0E7A45" }]
-                : []),
-            ]}
-          />
+          <View>
+            <RouteMap
+              interactive={mapUnlocked}
+              height={compact ? 160 : 240}
+              markers={[
+                ...(storePoint
+                  ? [{ ...storePoint, label: current.store.name, color: theme.primary }]
+                  : []),
+                ...(destinationPoint
+                  ? [{ ...destinationPoint, label: "Entrega", color: theme.success }]
+                  : []),
+              ]}
+            />
+            {storePoint || destinationPoint ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={mapUnlocked ? "Travar o mapa e voltar a rolar a tela" : "Mover o mapa"}
+                accessibilityState={{ selected: mapUnlocked }}
+                hitSlop={6}
+                onPress={() => setMapUnlocked((value) => !value)}
+                style={{
+                  position: "absolute",
+                  top: 8,
+                  right: 8,
+                  minHeight: 44,
+                  paddingHorizontal: 14,
+                  borderRadius: 999,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  borderWidth: 1,
+                  borderColor: mapUnlocked ? theme.primary : theme.line,
+                  backgroundColor: mapUnlocked ? theme.primary : theme.card,
+                }}
+              >
+                <MaterialIcons
+                  name={mapUnlocked ? "lock" : "open-with"}
+                  size={18}
+                  color={mapUnlocked ? theme.onPrimary : theme.ink}
+                />
+                <Text
+                  style={{
+                    fontFamily: "Fredoka",
+                    fontWeight: "700",
+                    fontSize: 15,
+                    color: mapUnlocked ? theme.onPrimary : theme.ink,
+                  }}
+                >
+                  {mapUnlocked ? "Travar mapa" : "Mover mapa"}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
           <OpsOrderLines
             lines={[
               `Retirada: ${current.store.address ?? "Endereço da loja"}`,
@@ -1049,7 +1435,7 @@ export default function CourierHomePage() {
                   if (complete.isError) complete.reset();
                 }}
                 placeholder="4 dígitos"
-                placeholderTextColor={theme.muted}
+                placeholderTextColor={PEDIU.placeholder}
                 keyboardType="number-pad"
                 accessibilityLabel="Código de entrega, 4 números"
                 style={{
@@ -1116,7 +1502,7 @@ export default function CourierHomePage() {
           {tracking ? (
             <OpsButton title="Posição compartilhada nesta entrega" variant="accent" onPress={stopTracking} />
           ) : null}
-          {locationError ? <Text style={{ color: PEDIU.coral, fontFamily: "Fredoka", fontWeight: "400" }}>{locationError}</Text> : null}
+          {locationError ? <Text style={{ color: PEDIU.danger, fontFamily: "Fredoka", fontWeight: "400" }}>{locationError}</Text> : null}
           <RequestNotice notice={locationNotice} />
         </OpsCard>
       ) : (
@@ -1129,16 +1515,17 @@ export default function CourierHomePage() {
 
       {tab === "earnings" ? (
         <>
-          <OpsSectionTitle title="Ganhos" count={earnings.data?.length ?? 0} />
+          {/* No count: a bare "0" beside the title read as zero reais (R3-05). */}
+          <OpsSectionTitle title="Ganhos" />
           <OpsCard>
-            <Text style={{ fontFamily: "Fredoka", fontSize: 28, fontWeight: "900", color: "#111111" }}>
+            <Text style={{ fontFamily: "Fredoka", fontSize: 28, fontWeight: "900", color: PEDIU.ink }}>
               {formatMoney(earnedToday)}
             </Text>
             <Text style={s.muted}>Entregas concluídas hoje. No total, {formatMoney(earned)}.</Text>
           </OpsCard>
           {(earnings.data ?? []).map((row) => (
             <OpsCard key={row.id}>
-              <Text style={{ fontFamily: "Fredoka", fontSize: 20, fontWeight: "900", color: "#111111" }}>
+              <Text style={{ fontFamily: "Fredoka", fontSize: 20, fontWeight: "900", color: PEDIU.ink }}>
                 {formatMoney(row.amount)}
               </Text>
               <Text style={s.muted}>
@@ -1151,40 +1538,69 @@ export default function CourierHomePage() {
               <Text style={s.muted}>Ainda não há ganho registrado.</Text>
             </OpsCard>
           ) : null}
+          <OpsCard>
+            <OpsSectionTitle title="Como você ganha" />
+            <PayRuleText />
+          </OpsCard>
         </>
       ) : null}
 
       {tab === "account" ? (
-        <OpsCard>
-          <OpsSectionTitle title="Conta" />
-          <OpsOrderLines
-            lines={[
-              `Veículo: ${vehicleLabels[approvedProfile.vehicleType]}`,
-              approvedProfile.vehiclePlate ? `Placa: ${approvedProfile.vehiclePlate}` : "Sem placa",
-              `PIX: ${approvedProfile.pixKey || "Ainda não informado"}`,
-              `Área: ${approvedProfile.workArea || "Ainda não informado"}`,
-              `Horário: ${approvedProfile.workHours || "Ainda não informado"}`,
-            ]}
+        editingProfile ? (
+          <CourierProfileEditor
+            profile={approvedProfile}
+            onClose={() => setEditingProfile(false)}
+            onSaved={({ reReview }) => {
+              setEditingProfile(false);
+              // A new vehicle sends the profile back to review: the status screen explains it.
+              setAccountNotice(reReview ? "" : "Dados salvos.");
+              void profile.refetch();
+            }}
           />
-          <OpsButton title="Minha conta" variant="outline" onPress={() => router.push("/account/profile")} />
-          <OpsButton
-            title="Sair da conta"
-            variant="ghost"
-            onPress={() =>
-              void confirmSignOut().then((confirmed) => {
-                if (confirmed) void logout();
-              })
-            }
-          />
-        </OpsCard>
+        ) : (
+          <OpsCard>
+            <OpsSectionTitle title="Conta" />
+            {accountNotice ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ color: successGreen(colorScheme), fontFamily: "Fredoka", fontWeight: "700", fontSize: 16 }}
+              >
+                {accountNotice}
+              </Text>
+            ) : null}
+            {/* All five lines: OpsOrderLines shows only four, which hid the hours. */}
+            <View style={{ gap: 4 }}>
+              {[
+                `Veículo: ${vehicleLabels[approvedProfile.vehicleType]}`,
+                approvedProfile.vehiclePlate ? `Placa: ${approvedProfile.vehiclePlate}` : "Sem placa",
+                `PIX: ${approvedProfile.pixKey || "Ainda não informado"}`,
+                `Área: ${approvedProfile.workArea || "Ainda não informado"}`,
+                `Horário: ${approvedProfile.workHours || "Ainda não informado"}`,
+              ].map((line) => (
+                <Text key={line} style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 15, color: theme.ink }}>
+                  {line}
+                </Text>
+              ))}
+            </View>
+            <OpsButton
+              title="Editar dados de entrega"
+              onPress={() => {
+                setAccountNotice("");
+                setEditingProfile(true);
+              }}
+            />
+            <OpsButton title="Minha conta" variant="outline" onPress={() => router.push("/account/profile")} />
+            <OpsButton title="Sair da conta" variant="ghost" onPress={signOut} />
+          </OpsCard>
+        )
       ) : null}
       <Modal visible={explainLocation} transparent animationType="fade" onRequestClose={() => setExplainLocation(false)} {...edgeModalProps}>
         <View style={{ flex: 1, backgroundColor: "rgba(17,17,17,0.45)", justifyContent: "flex-end" }}>
-          <View style={{ backgroundColor: "#FFF4E8", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, gap: 12 }}>
-            <Text style={{ fontFamily: "Fredoka", fontSize: 24, fontWeight: "900", color: "#111111" }}>
+          <View style={{ backgroundColor: PEDIU.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, gap: 12 }}>
+            <Text style={{ fontFamily: "Fredoka", fontSize: 24, fontWeight: "900", color: PEDIU.ink }}>
               Para ficar online
             </Text>
-            <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 16, lineHeight: 22, color: "#3A2A22" }}>
+            <Text style={{ fontFamily: "Fredoka", fontWeight: "400", fontSize: 16, lineHeight: 22, color: PEDIU.ink }}>
               O Pediu usa sua localização só para mostrar corridas perto de você. O celular vai pedir essa permissão agora.
             </Text>
             <OpsButton title="Continuar" onPress={() => void confirmGoOnline()} />

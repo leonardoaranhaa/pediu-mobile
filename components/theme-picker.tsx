@@ -5,13 +5,12 @@ import {
   Easing,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PediuMascot } from "@/components/pediu-mascot";
@@ -23,12 +22,14 @@ import * as Auth from "@/lib/_core/auth";
 import {
   APP_THEMES,
   useAppPreferences,
-  type AppColorScheme,
   type AppMascotStyle,
   type AppTheme,
 } from "@/lib/app-preferences";
+import { themeForMode } from "@/lib/app-preferences-core";
 import { trpc } from "@/lib/trpc";
+import { APPEARANCE_MODES, type AppearanceMode } from "@/lib/appearance-mode";
 import { useReducedMotion } from "react-native-reanimated";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 function ThemeOption({
   theme,
@@ -55,6 +56,8 @@ function ThemeOption({
 
   return (
     <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected, checked: selected }}
       onPress={onPress}
       style={({ pressed }) => [pressed && { opacity: 0.84 }]}
     >
@@ -221,23 +224,25 @@ function MascotStyleOption({
   > = {
     classic: {
       title: "Pediu original",
-      subtitle: "Coral e acolhedor",
+      subtitle: "Nas cores da sua paleta",
       icon: "favorite",
     },
     ocean: {
       title: "Pediu onda",
-      subtitle: "Fresco e vibrante",
+      subtitle: "Azul fresco e vibrante",
       icon: "water-drop",
     },
     sunset: {
       title: "Pediu pôr do sol",
-      subtitle: "Doce e criativo",
+      subtitle: "Rosa, doce e criativo",
       icon: "wb-sunny",
     },
   };
   const option = labels[id];
   return (
     <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected, checked: selected }}
       onPress={onPress}
       style={{ width: "31%", flexGrow: 0, flexShrink: 1, minWidth: 0 }}
     >
@@ -285,6 +290,15 @@ function MascotStyleOption({
   );
 }
 
+const APPEARANCE_COPY: Record<
+  AppearanceMode,
+  { icon: "brightness-auto" | "light-mode" | "dark-mode"; label: string; hint: string }
+> = {
+  system: { icon: "brightness-auto", label: "Sistema", hint: "Segue o celular" },
+  light: { icon: "light-mode", label: "Claro", hint: "Leve e luminoso" },
+  dark: { icon: "dark-mode", label: "Escuro", hint: "Mais confortável à noite" },
+};
+
 function AppearanceOption({
   mode,
   selected,
@@ -292,7 +306,7 @@ function AppearanceOption({
   motionEnabled,
   onPress,
 }: {
-  mode: AppColorScheme;
+  mode: AppearanceMode;
   selected: boolean;
   theme: AppTheme;
   motionEnabled: boolean;
@@ -308,12 +322,12 @@ function AppearanceOption({
       useNativeDriver: true,
     }).start();
   }, [motionEnabled, progress, reducedMotion, selected]);
-  const isDark = mode === "dark";
+  const copy = APPEARANCE_COPY[mode];
 
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, checked: selected }}
       onPress={onPress}
       style={{ flex: 1, minWidth: 0 }}
     >
@@ -337,15 +351,15 @@ function AppearanceOption({
         }}
       >
         <MaterialIcons
-          name={isDark ? "dark-mode" : "light-mode"}
+          name={copy.icon}
           size={19}
           color={selected ? theme.primary : theme.muted}
         />
         <Text style={{ color: theme.ink, fontSize: 12, fontWeight: "900" }}>
-          {isDark ? "Escuro" : "Claro"}
+          {copy.label}
         </Text>
         <Text style={{ color: theme.muted, fontSize: 10 }}>
-          {isDark ? "Mais confortável à noite" : "Leve e luminoso"}
+          {copy.hint}
         </Text>
       </Animated.View>
     </Pressable>
@@ -369,6 +383,10 @@ function PreferenceToggle({
 }) {
   return (
     <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={title}
+      accessibilityHint={subtitle}
+      accessibilityState={{ checked: value }}
       onPress={() => onChange(!value)}
       style={({ pressed }) => [
         {
@@ -443,7 +461,8 @@ export function ThemePicker({
     themeId,
     theme,
     colorScheme,
-    setColorScheme,
+    appearanceMode,
+    setAppearanceMode,
     setTheme,
     setThemeForUser,
     customization,
@@ -458,6 +477,7 @@ export function ThemePicker({
   const updateTheme = trpc.pediu.account.profile.theme.update.useMutation();
   const utils = trpc.useUtils();
   const [visible, setVisible] = useState(false);
+  const [restored, setRestored] = useState(false);
   const modalProgress = useRef(new Animated.Value(0)).current;
   const { width: windowWidth } = useWindowDimensions();
   const modalHorizontalPadding = windowWidth
@@ -541,17 +561,25 @@ export function ThemePicker({
           }}
         />
       </View>
-      <View
-        style={{
-          width: "100%",
-          minWidth: 0,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 10,
-          backgroundColor: theme.canvas,
-          borderRadius: 16,
-          padding: 10,
-        }}
+      {/* The whole preview opens the Studio: only the small "Abrir" chip did (R2-60). */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Abrir personalização: cores, modo claro ou escuro e mascote"
+        onPress={() => setVisible(true)}
+        style={({ pressed }) => [
+          {
+            width: "100%",
+            minWidth: 0,
+            minHeight: 64,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            backgroundColor: theme.canvas,
+            borderRadius: 16,
+            padding: 10,
+          },
+          pressed && { opacity: 0.85 },
+        ]}
       >
         <PediuMascot
           theme={theme}
@@ -568,20 +596,19 @@ export function ThemePicker({
             · toque para ajustar
           </Text>
         </View>
-        <Pressable
-          onPress={() => setVisible(true)}
+        <View
           style={{
-            backgroundColor: theme.deep,
+            backgroundColor: theme.primary,
             borderRadius: 12,
-            paddingHorizontal: 11,
+            paddingHorizontal: 12,
             paddingVertical: 9,
           }}
         >
-          <Text style={{ color: theme.onDeep, fontSize: 11, fontWeight: "900" }}>
-            Abrir
+          <Text style={{ color: theme.onPrimary, fontSize: 12, fontWeight: "900" }}>
+            Personalizar
           </Text>
-        </Pressable>
-      </View>
+        </View>
+      </Pressable>
       <Modal
         visible={visible}
         transparent
@@ -661,17 +688,22 @@ export function ThemePicker({
                 </Text>
               </View>
               <Pressable
+                accessibilityLabel="Fechar"
                 onPress={close}
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 14,
-                  backgroundColor: theme.canvas,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
+                style={{ width: 48, height: 48, margin: -5, alignItems: "center", justifyContent: "center" }}
               >
-                <MaterialIcons name="close" size={20} color={theme.ink} />
+                <View
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 14,
+                    backgroundColor: theme.canvas,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <MaterialIcons name="close" size={20} color={theme.ink} />
+                </View>
               </Pressable>
             </View>
             <ScrollView
@@ -736,10 +768,8 @@ export function ThemePicker({
                       ? "Seu Pediu está pronto para acompanhar você."
                       : "O Pediu fica mais discreto, mas continua funcionando."}
                   </Text>
-                  <Text
-                    numberOfLines={3}
-                    style={{ color: theme.muted, fontSize: 11, lineHeight: 16 }}
-                  >
+                  {/* Solid onDeep: the faded colour fell to 2.11:1 on the light palettes (R2-18). */}
+                  <Text style={{ color: theme.onDeep, fontSize: 12, lineHeight: 17, fontWeight: "600" }}>
                     {customization.mascotEnabled
                       ? "Ele reage quando você escolhe seus itens."
                       : "Você pode reativar o mascote quando quiser."}
@@ -748,16 +778,19 @@ export function ThemePicker({
               </View>
               <View style={{ width: "100%", gap: 9 }}>
                 <Text style={[s.sectionTitle, { color: theme.ink }]}>Modo de aparência</Text>
-                <Text style={[s.muted, { color: theme.muted }]}>Alterne entre claro e escuro com uma transição suave.</Text>
+                <Text style={[s.muted, { color: theme.muted }]}>Siga o claro/escuro do celular ou fixe um dos dois.</Text>
                 <View style={{ width: "100%", flexDirection: "row", gap: 8 }}>
-                  {(["light", "dark"] as AppColorScheme[]).map((mode) => (
+                  {APPEARANCE_MODES.map((mode) => (
                     <AppearanceOption
                       key={mode}
                       mode={mode}
                       theme={theme}
                       motionEnabled={customization.motionEnabled}
-                      selected={colorScheme === mode}
-                      onPress={() => setColorScheme(mode)}
+                      selected={appearanceMode === mode}
+                      onPress={() => {
+                        setRestored(false);
+                        setAppearanceMode(mode);
+                      }}
                     />
                   ))}
                 </View>
@@ -767,7 +800,9 @@ export function ThemePicker({
                 {APP_THEMES.map((item) => (
                   <ThemeOption
                     key={item.id}
-                    theme={item}
+                    // Each palette as it looks in the current mode: the light
+                    // versions glared in dark mode (R2-59).
+                    theme={themeForMode(item, colorScheme)}
                     selected={item.id === themeId}
                     motionEnabled={customization.motionEnabled}
                     onPress={() => chooseTheme(item.id)}
@@ -838,13 +873,18 @@ export function ThemePicker({
                 />
               </View>
               <Pressable
-                onPress={resetCustomization}
+                accessibilityRole="button"
+                onPress={() => {
+                  resetCustomization();
+                  setRestored(true);
+                }}
                 style={{
                   width: "100%",
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
                   gap: 7,
+                  minHeight: 48,
                   paddingVertical: 10,
                 }}
               >
@@ -863,6 +903,14 @@ export function ThemePicker({
                   Restaurar personalização do Pediu
                 </Text>
               </Pressable>
+              {restored ? (
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={{ color: theme.muted, fontSize: 12, textAlign: "center" }}
+                >
+                  Pronto: mascote e opções voltaram ao padrão, e o claro/escuro segue o celular.
+                </Text>
+              ) : null}
             </ScrollView>
           </Animated.View>
         </View>
@@ -871,11 +919,11 @@ export function ThemePicker({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   root: {
     width: "100%",
     maxWidth: "100%",
     minWidth: 0,
     gap: 11,
   },
-});
+}));

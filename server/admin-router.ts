@@ -5,11 +5,55 @@ import * as db from "./db";
 import { issuePasswordReset } from "./password-auth";
 import { mercadoPagoConfigured, requestPixRefund } from "./payments";
 import { openAiConfigured } from "./_core/openai";
+import {
+  COURIER_DOCUMENTS_MISSING,
+  CREDIT_PRICE_ERROR,
+  DAILY_CAP_ERROR,
+  REVIEW_REASON_MAX,
+  courierDocumentGaps,
+  parseCreditPrice,
+  parseDailyCap,
+  reviewReasonError,
+} from "../shared/admin-review";
+import * as moderation from "./review-moderation";
+import { reviewReportReasonLabel } from "../shared/review-reports";
 
 const pagination = z.object({
   limit: z.number().int().min(1).max(100).default(50),
   offset: z.number().int().min(0).default(0),
 });
+
+/** "0,5", "1,50" or "1.5" become "0.50"/"1.50"; anything else is refused in Portuguese. */
+const creditPriceSchema = z
+  .union([z.string(), z.number()])
+  .transform((value, ctx) => {
+    const decimal = parseCreditPrice(value);
+    if (!decimal) {
+      ctx.addIssue({ code: "custom", message: CREDIT_PRICE_ERROR });
+      return z.NEVER;
+    }
+    return decimal;
+  });
+
+const dailyCapSchema = z
+  .union([z.string(), z.number()])
+  .transform((value, ctx) => {
+    const cap = parseDailyCap(value);
+    if (cap === null) {
+      ctx.addIssue({ code: "custom", message: DAILY_CAP_ERROR });
+      return z.NEVER;
+    }
+    return cap;
+  });
+
+/** Text the store owner or courier reads; required for a refusal or suspension. */
+const reviewReasonSchema = z.string().trim().max(REVIEW_REASON_MAX).optional();
+
+function requireReason(reason: string | undefined) {
+  const problem = reviewReasonError(reason);
+  if (problem) throw new TRPCError({ code: "BAD_REQUEST", message: problem });
+  return reason!.trim();
+}
 
 const orderStatusSchema = z.enum([
   "Pendente",
@@ -25,8 +69,10 @@ export const adminRouter = router({
   overview: adminProcedure.query(() => db.getAdminOverview()),
 
   users: adminProcedure
-    .input(pagination)
-    .query(({ input }) => db.listAdminUsers(input.limit, input.offset)),
+    .input(pagination.extend({ search: z.string().trim().max(120).optional() }))
+    .query(({ input }) =>
+      db.listAdminUsers(input.limit, input.offset, input.search || undefined),
+    ),
   issuePasswordReset: adminProcedure
     .input(z.object({ email: z.string().trim().email().max(320) }))
     .mutation(async ({ ctx, input }) => {
@@ -57,9 +103,12 @@ export const adminRouter = router({
       z.object({
         storeId: z.number().int().positive(),
         decision: z.enum(["approved", "rejected"]),
+        reason: reviewReasonSchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      const reason =
+        input.decision === "rejected" ? requireReason(input.reason) : input.reason || null;
       const store = await db.getStoreById(input.storeId);
       if (!store) throw new Error("Estabelecimento não encontrado");
       await db.saveStoreOps(input.storeId, { approvalStatus: input.decision });
@@ -81,7 +130,11 @@ export const adminRouter = router({
         action: "store_reviewed",
         entityType: "store",
         entityId: input.storeId,
-        metadata: JSON.stringify({ decision: input.decision }),
+        metadata: JSON.stringify({
+          decision: input.decision,
+          reason,
+          storeName: store.name,
+        }),
       });
       return { success: true as const, decision: input.decision };
     }),
@@ -156,6 +209,15 @@ export const adminRouter = router({
         flash: input.flash,
       }),
     ),
+
+  orderDetail: adminProcedure
+    .input(z.object({ orderId: z.number().int().positive() }))
+    .query(async ({ input }) => {
+      const detail = await db.getAdminOrderDetail(input.orderId);
+      if (!detail)
+        throw new TRPCError({ code: "NOT_FOUND", message: "Pedido não encontrado." });
+      return detail;
+    }),
 
   tips: adminProcedure
     .input(
@@ -321,15 +383,21 @@ export const adminRouter = router({
       z.object({
         profileId: z.number().int().positive(),
         status: z.enum(["approved", "rejected", "suspended"]),
-        reason: z.string().trim().max(255).optional(),
+        reason: reviewReasonSchema,
+        /** The admin saw the "no documents" warning and approves anyway. */
+        allowMissingDocuments: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const profile = await db.reviewCourierProfile(
-        input.profileId,
-        input.status,
-        input.reason,
-      );
+      const reason =
+        input.status === "approved" ? input.reason || undefined : requireReason(input.reason);
+      const current = await db.getCourierProfileById(input.profileId);
+      if (!current)
+        throw new TRPCError({ code: "NOT_FOUND", message: "Perfil de entregador não encontrado." });
+      const gaps = input.status === "approved" ? courierDocumentGaps(current) : [];
+      if (gaps.length && !input.allowMissingDocuments)
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: COURIER_DOCUMENTS_MISSING });
+      const profile = await db.reviewCourierProfile(input.profileId, input.status, reason);
       await db.createAdminAuditLog({
         actorId: ctx.user.id,
         action: `courier_${input.status}`,
@@ -337,7 +405,8 @@ export const adminRouter = router({
         entityId: input.profileId,
         metadata: JSON.stringify({
           status: input.status,
-          reason: input.reason ?? null,
+          reason: reason ?? null,
+          ...(gaps.length ? { missingDocuments: gaps } : {}),
         }),
       });
       return profile;
@@ -364,8 +433,8 @@ export const adminRouter = router({
         imageModel: z.string().trim().min(2).max(80),
         imageQuality: z.enum(["low", "medium", "high"]),
         speechModel: z.string().trim().min(2).max(80),
-        creditPrice: z.string().regex(/^\d+(\.\d{1,2})?$/),
-        dailyCap: z.number().int().min(1).max(500),
+        creditPrice: creditPriceSchema,
+        dailyCap: dailyCapSchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -378,13 +447,64 @@ export const adminRouter = router({
         metadata: JSON.stringify({
           textModel: input.textModel,
           imageModel: input.imageModel,
+          speechModel: input.speechModel,
+          creditPrice: input.creditPrice,
           dailyCap: input.dailyCap,
         }),
       });
       return settings;
     }),
 
+  /** AI spend per store in the last 30 days (assistant, voice and ads). */
+  aiUsageByStore: adminProcedure.query(() => db.listAiUsageByStore(30, 20)),
+
   adsReview: adminProcedure.query(() => db.listAdsForReview(50)),
+
+  /** Reported reviews (Google Play UGC policy), the open ones first by default. */
+  reviewReports: adminProcedure
+    .input(pagination.extend({ status: z.enum(["open", "all"]).default("open") }))
+    .query(({ input }) => moderation.listReviewReportsForAdmin(input)),
+
+  /** "remove" hides the review for everyone; "keep" leaves it (or puts it back). */
+  reviewReportResolve: adminProcedure
+    .input(
+      z.object({
+        reportId: z.number().int().positive(),
+        decision: z.enum(["remove", "keep"]),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const result = await moderation.resolveReviewReport({
+        reportId: input.reportId,
+        decision: input.decision,
+        adminId: ctx.user.id,
+      });
+      if (!result) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Denúncia não encontrada." });
+      }
+      await db.createAdminAuditLog({
+        actorId: ctx.user.id,
+        action: input.decision === "remove" ? "review_removed" : "review_kept",
+        entityType: "review",
+        entityId: result.reviewId,
+        metadata: JSON.stringify({ reportId: input.reportId, reason: result.reason }),
+      });
+      // The terms promise the author the reason when their content is removed.
+      if (input.decision === "remove" && !result.wasHidden) {
+        try {
+          const { sendPushToUser } = await import("./push");
+          await sendPushToUser(
+            result.authorId,
+            "Sua avaliação foi retirada",
+            `Motivo: ${reviewReportReasonLabel(result.reason)}. Se não concordar, fale com o suporte do Pediu.`,
+            { type: "review_removed", orderId: result.orderId, actionPath: "/support" },
+          );
+        } catch (error) {
+          console.warn("[Reviews] Failed to tell the author about the removal", error);
+        }
+      }
+      return result;
+    }),
 
   adResolve: adminProcedure
     .input(
