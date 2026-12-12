@@ -1,3 +1,4 @@
+import { MaterialIcons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
@@ -15,10 +16,12 @@ export default function AdminSupportPage() {
   const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
   const [body, setBody] = useState("");
   const [messageKey, setMessageKey] = useState("");
+  const utils = trpc.useUtils();
   const tickets = trpc.admin.support.useQuery({ limit: 50, offset: 0 }, { enabled: allowed });
   const messages = trpc.pediu.experience.support.messages.list.useQuery({ ticketId: selectedTicketId ?? 0 }, { enabled: allowed && selectedTicketId !== null, refetchInterval: selectedTicketId ? 5000 : false });
-  const status = trpc.admin.supportStatus.useMutation({ onSuccess: () => void tickets.refetch() });
-  const send = trpc.pediu.experience.support.messages.send.useMutation({ onSuccess: async () => { setBody(""); setMessageKey(""); await messages.refetch(); } });
+  const status = trpc.admin.supportStatus.useMutation({ onSuccess: () => { void tickets.refetch(); void utils.admin.overview.invalidate(); } });
+  // A reply moves an open ticket to "Em atendimento" on the server; show it.
+  const send = trpc.pediu.experience.support.messages.send.useMutation({ onSuccess: async () => { setBody(""); setMessageKey(""); await Promise.all([messages.refetch(), tickets.refetch(), utils.admin.overview.invalidate()]); } });
 
   useEffect(() => {
     if (selectedTicketId === null && tickets.data?.[0]) setSelectedTicketId(tickets.data[0].id);
@@ -38,7 +41,7 @@ export default function AdminSupportPage() {
     <Card>
       <Text style={s.sectionTitle}>Chamados</Text>
       <AdminListState query={tickets} what="os chamados" empty={<Text style={s.muted}>Nenhum chamado ainda.</Text>} />
-      {tickets.data?.map((ticket) => <Pressable key={ticket.id} onPress={() => setSelectedTicketId(ticket.id)}><Row icon="support-agent" title={`#${ticket.id} · ${ticket.subject}`} subtitle={`${labels[ticket.status] ?? ticket.status} · ${ticket.userName ?? `conta #${ticket.userId}`}`} right={<Text style={{ color: ticket.id === selectedTicketId ? PEDIU.coral : PEDIU.muted, fontWeight: "900" }}>{ticket.id === selectedTicketId ? "●" : "○"}</Text>} /></Pressable>)}
+      {tickets.data?.map((ticket) => <Pressable key={ticket.id} accessibilityRole="button" accessibilityState={{ selected: ticket.id === selectedTicketId }} accessibilityHint="Mostra o chamado e as mensagens" onPress={() => setSelectedTicketId(ticket.id)}><Row icon="support-agent" title={`#${ticket.id} · ${ticket.subject}`} subtitle={`${labels[ticket.status] ?? ticket.status} · ${ticket.userName ?? `conta #${ticket.userId}`}`} right={ticket.id === selectedTicketId ? <Text style={{ color: PEDIU.ink, fontWeight: "900", fontSize: 12 }}>Aberto abaixo</Text> : <MaterialIcons name="chevron-right" size={22} color={PEDIU.muted} />} /></Pressable>)}
     </Card>
     {selected ? <Card>
       <Text style={s.sectionTitle}>Chamado #{selected.id}</Text>
@@ -48,6 +51,7 @@ export default function AdminSupportPage() {
       {status.error ? <Text style={{ color: PEDIU.danger }}>{status.error.message}</Text> : null}
       {messages.data?.map((item) => <View key={item.id} style={{ gap: 3, alignSelf: item.role === "admin" ? "flex-end" : "flex-start", maxWidth: "92%", backgroundColor: item.role === "admin" ? PEDIU.coralSoft : PEDIU.canvas, borderRadius: 14, padding: 11 }}><Text style={{ color: PEDIU.ink, fontWeight: "900", fontSize: 11 }}>{item.role === "admin" ? "Equipe Pediu" : selected.userName ?? "Cliente"}</Text><Text style={s.body}>{item.body}</Text><Text style={s.muted}>{new Date(item.createdAt).toLocaleString("pt-BR")}</Text></View>)}
       <Field label="RESPOSTA" value={body} onChangeText={setBody} placeholder="Responder ao cliente" multiline />
+      {selected.status === "open" ? <Text style={s.muted}>Ao responder, o chamado passa para Em atendimento. Marque Resolvido quando terminar.</Text> : null}
       {send.error ? <Text style={{ color: PEDIU.danger }}>{send.error.message}</Text> : null}
       <PrimaryButton title={send.isPending ? "Enviando..." : "Enviar resposta"} onPress={() => void sendMessage()} disabled={send.isPending || body.trim().length < 1} />
     </Card> : null}

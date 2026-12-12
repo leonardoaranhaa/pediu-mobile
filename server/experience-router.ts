@@ -941,6 +941,25 @@ export const experienceRouter = router({
             body: input.body,
             idempotencyKey: input.idempotencyKey,
           });
+          // The team's first answer moves an open ticket to "Em atendimento".
+          if (
+            !created.duplicate &&
+            participant.role === "admin" &&
+            participant.ticket.status === "open"
+          ) {
+            try {
+              await data.updateSupportTicketStatus(participant.ticket.id, "in_progress");
+              await data.createAdminAuditLog({
+                actorId: ctx.user.id,
+                action: "support_ticket_status_updated",
+                entityType: "support_ticket",
+                entityId: participant.ticket.id,
+                metadata: JSON.stringify({ status: "in_progress", via: "reply" }),
+              });
+            } catch (error) {
+              console.warn("[Support] Failed to mark the ticket in progress:", error);
+            }
+          }
           if (!created.duplicate && participant.role === "admin") {
             try {
               await sendPushToUser(
