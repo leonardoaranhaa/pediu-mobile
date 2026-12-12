@@ -76,6 +76,7 @@ import {
   accountRoles,
   accountPrefs,
   storeOps,
+  reviewReports,
   adCredits,
   adCreditPurchases,
   platformSettings,
@@ -991,6 +992,22 @@ export async function listAdminStores(
   }
 }
 
+/** Reported reviews still waiting for the team's decision. */
+async function countOpenReviewReports(): Promise<number> {
+  const db = await getDb();
+  if (!db) return 0;
+  try {
+    const [row] = await db
+      .select({ value: sql<number>`count(*)` })
+      .from(reviewReports)
+      .where(eq(reviewReports.status, "open"));
+    return Number(row?.value ?? 0);
+  } catch (error) {
+    if (isMissingRelation(error)) return 0;
+    throw error;
+  }
+}
+
 /** Stores waiting for the team's review. */
 async function countPendingStores(): Promise<number> {
   const db = await getDb();
@@ -1453,6 +1470,7 @@ export async function getAdminOverview() {
       tipsSettledAmount: "0.00",
       pendingCouriers: 0,
       pendingStores: 0,
+      openReviewReports: 0,
     };
   }
 
@@ -1521,6 +1539,7 @@ export async function getAdminOverview() {
     .from(courierProfiles)
     .where(eq(courierProfiles.status, "pending"));
   const pendingStores = await countPendingStores();
+  const openReviewReports = await countOpenReviewReports();
 
   return {
     users: Number(usersCount?.value ?? 0),
@@ -1541,6 +1560,7 @@ export async function getAdminOverview() {
     tipsSettledAmount: Number(tipsSettledAmount?.value ?? 0).toFixed(2),
     pendingCouriers: Number(pendingCouriers?.value ?? 0),
     pendingStores,
+    openReviewReports,
   };
 }
 

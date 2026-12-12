@@ -38,6 +38,7 @@ describe("Pediu admin authorization and contracts", () => {
       tipsSettledAmount: "24.00",
       pendingCouriers: 2,
       pendingStores: 1,
+      openReviewReports: 2,
     });
     vi.spyOn(db, "listAdminUsers").mockResolvedValue([{ id: 10, name: "User", email: "user@test.local", role: "user", loginMethod: "test", createdAt: new Date(), lastSignedIn: new Date() }] as any);
     vi.spyOn(db, "listAdminStores").mockResolvedValue([{ id: 7, name: "Loja", ownerId: 10 }] as any);
