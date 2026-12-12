@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
-import { Text } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Text, type TextInput } from "react-native";
 import { LegalConsentCheckbox } from "@/components/legal-page";
 import { StoreSignupForm } from "@/components/store-signup-form";
 import { Card, Field, OutlineButton, Page, PEDIU, PrimaryButton, Row, s } from "@/components/pediu-page";
@@ -59,6 +59,9 @@ export default function RegisterScreen() {
     setStep((current) => (current === "role" ? "account" : current));
   }, [paramRole]);
   const [name, setName] = useState("");
+  const emailRef = useRef<TextInput>(null);
+  const phoneRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -157,6 +160,7 @@ export default function RegisterScreen() {
         <Card>
           <Text style={s.sectionTitle}>{roleCopy[role].title}</Text>
           <Text style={s.muted}>{roleCopy[role].body}</Text>
+          {/* Enter moves to the next field instead of dropping the focus (QA R3-78). */}
           <Field
             label="Nome"
             value={name}
@@ -164,9 +168,13 @@ export default function RegisterScreen() {
             onBlur={() => setTouched((current) => ({ ...current, name: true }))}
             error={shownError("name")}
             autoComplete="name"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => emailRef.current?.focus()}
           />
           <Field
             label="E-mail"
+            inputRef={emailRef}
             value={email}
             onChangeText={setEmail}
             onBlur={() => setTouched((current) => ({ ...current, email: true }))}
@@ -174,9 +182,13 @@ export default function RegisterScreen() {
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => phoneRef.current?.focus()}
           />
           <Field
             label="Telefone com DDD (opcional)"
+            inputRef={phoneRef}
             value={phone}
             onChangeText={(value) => setPhone(maskPhoneTyping(value))}
             onBlur={() => setTouched((current) => ({ ...current, phone: true }))}
@@ -184,9 +196,13 @@ export default function RegisterScreen() {
             placeholder={`Ex.: ${PHONE_EXAMPLE}`}
             keyboardType="phone-pad"
             autoComplete="tel"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
           />
           <Field
             label="Senha"
+            inputRef={passwordRef}
             value={password}
             onChangeText={setPassword}
             onBlur={() => setTouched((current) => ({ ...current, password: true }))}

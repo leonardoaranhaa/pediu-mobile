@@ -1,6 +1,6 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router, usePathname } from "expo-router";
-import { useEffect, useId, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useState, type ComponentProps, type ReactNode, type Ref, type RefObject } from "react";
 import {
   Keyboard,
   Platform,
@@ -244,8 +244,15 @@ export function Section({
 export function Field({
   label,
   error,
+  inputRef,
   ...props
-}: TextInputProps & { label: string; /** Shown under the field, in the danger color. */ error?: string }) {
+}: TextInputProps & {
+  label: string;
+  /** Shown under the field, in the danger color. */
+  error?: string;
+  /** To move the focus here, e.g. on Enter in the field above. */
+  inputRef?: Ref<TextInput>;
+}) {
   const { theme } = useAppPreferences();
   const errorId = `field-error-${useId().replace(/:/g, "")}`;
   // Passwords can be shown, so people who see poorly can check what they typed (QA R3-73).
@@ -259,6 +266,7 @@ export function Field({
     <View style={{ gap: 7 }}>
       <Text style={s.label}>{label}</Text>
       <TextInput
+        ref={inputRef}
         accessibilityLabel={label}
         accessibilityHint={error}
         {...webErrorProps}
