@@ -70,6 +70,7 @@ import {
   cancelOrderConfirmation,
   courierIsAssigned,
   customerOrderStatusLabel,
+  orderMoneyLines,
   storeCourierLine,
 } from "@/lib/order-copy";
 import { onlineManager } from "@tanstack/react-query";
@@ -2958,6 +2959,12 @@ function SellerOrders({
                   {line.quantity}× {line.name}
                   {line.note ? ` · ${line.note}` : ""} · R${" "}
                   {Number(line.unitPrice).toFixed(2).replace(".", ",")}
+                </Text>
+              ))}
+              {/* Delivery, tip and coupon: the total adds up (QA R3-59). */}
+              {orderMoneyLines(order).map((line) => (
+                <Text key={`${order.id}-${line}`} style={styles.muted}>
+                  {line}
                 </Text>
               ))}
               <Text style={styles.muted}>

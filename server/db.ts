@@ -6746,7 +6746,12 @@ export async function createLedgerEntry(
  * total is what the customer paid, and those two go to delivery, not to the
  * store, so the sales list shows them apart (QA R3-08). Null on counter sales.
  */
-export type StoreSale = Sale & { deliveryFee: string | null; tipAmount: string | null };
+export type StoreSale = Sale & {
+  deliveryFee: string | null;
+  tipAmount: string | null;
+  couponCode: string | null;
+  discount: string | null;
+};
 
 export async function listSalesForStore(storeId: number): Promise<StoreSale[]> {
   const db = await getDb();
@@ -6763,6 +6768,10 @@ export async function listSalesForStore(storeId: number): Promise<StoreSale[]> {
       createdAt: sales.createdAt,
       deliveryFee: orders.deliveryFeeSnapshot,
       tipAmount: orders.tipAmount,
+      // Coupons are not paid back to the store: the discount is out of the
+      // store's part, and Vendas says so (QA R3-59).
+      couponCode: orders.couponCode,
+      discount: orders.discount,
     })
     .from(sales)
     .leftJoin(orders, eq(orders.id, sales.orderId))

@@ -4,6 +4,7 @@ import { trpc } from "@/lib/trpc";
 import { SellerDock } from "@/components/seller-dock";
 import { Page, Card, Row, s, PEDIU } from "@/components/pediu-page";
 import { saleSplit } from "@/shared/pilot-ops";
+import { orderDiscountLine } from "@/lib/order-copy";
 
 const PAYMENT_LABELS: Record<string, string> = {
   pix: "PIX",
@@ -64,12 +65,15 @@ export default function SellerSalesPage() {
             const paid = split.delivery > 0
               ? ` · Total ${money(split.total)}, inclui ${split.tip > 0 ? "entrega e gorjeta" : "entrega"} de ${money(split.delivery)}`
               : "";
+            // The coupon came off the store's part: said, so the sum is clear (QA R3-59).
+            const coupon = orderDiscountLine(sale);
+            const couponNote = coupon ? ` · ${coupon}, já descontado do valor da loja` : "";
             return (
               <Row
                 key={sale.id}
                 icon={sale.orderId ? "receipt-long" : "point-of-sale"}
                 title={`${money(split.store)}${split.delivery > 0 ? " da loja" : ""} · ${PAYMENT_LABELS[sale.paymentMethod] ?? sale.paymentMethod}`}
-                subtitle={`${sale.orderId ? `Pedido #${sale.orderId}` : "Venda no balcão"}${paid} · ${when(sale.createdAt)}${sale.note ? ` · ${sale.note}` : ""}`}
+                subtitle={`${sale.orderId ? `Pedido #${sale.orderId}` : "Venda no balcão"}${paid}${couponNote} · ${when(sale.createdAt)}${sale.note ? ` · ${sale.note}` : ""}`}
                 right={<View />}
               />
             );

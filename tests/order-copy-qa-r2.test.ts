@@ -10,6 +10,7 @@ import {
   CANCEL_ORDER_CONFIRMATION,
   customerOrderStatusLabel,
   orderDiscountLine,
+  orderMoneyLines,
   STORE_ORDER_OFFLINE,
 } from "../lib/order-copy";
 
@@ -115,5 +116,24 @@ describe("store order actions offline (QA R3-10)", () => {
   it("says the order did not change instead of queueing the action", () => {
     expect(STORE_ORDER_OFFLINE).toContain("Sem conexão");
     expect(STORE_ORDER_OFFLINE).toContain("O pedido não mudou");
+  });
+});
+
+describe("store order card money lines (QA R3-59)", () => {
+  it("shows delivery, tip and coupon so the total adds up", () => {
+    expect(
+      orderMoneyLines({
+        fulfillmentMode: "delivery",
+        deliveryFeeSnapshot: "7.00",
+        tipAmount: "2.00",
+        couponCode: "CLUBE-AB12",
+        discount: "5.00",
+      }),
+    ).toEqual(["Entrega: R$\u00a07,00", "Gorjeta: R$\u00a02,00", "Cupom CLUBE-AB12: − R$\u00a05,00"]);
+  });
+
+  it("leaves out what the order does not have", () => {
+    expect(orderMoneyLines({ fulfillmentMode: "pickup", deliveryFeeSnapshot: "7.00" })).toEqual([]);
+    expect(orderMoneyLines({})).toEqual([]);
   });
 });

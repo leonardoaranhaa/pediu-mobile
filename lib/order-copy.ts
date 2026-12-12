@@ -204,6 +204,27 @@ export function orderDiscountLine(order: {
   return `${code ? `Cupom ${code}` : "Desconto"}: − ${brl(discount)}`;
 }
 
+/**
+ * The lines between the items and the total of an order card: delivery fee,
+ * tip and coupon, so the store sees how the total adds up (QA R3-59, R2-65).
+ */
+export function orderMoneyLines(order: {
+  fulfillmentMode?: string | null;
+  deliveryFeeSnapshot?: string | number | null;
+  tipAmount?: string | number | null;
+  couponCode?: string | null;
+  discount?: string | number | null;
+}): string[] {
+  const lines: string[] = [];
+  const fee = Number(order.deliveryFeeSnapshot ?? 0);
+  if (order.fulfillmentMode !== "pickup" && fee > 0) lines.push(`Entrega: ${brl(fee)}`);
+  const tip = Number(order.tipAmount ?? 0);
+  if (tip > 0) lines.push(`Gorjeta: ${brl(tip)}`);
+  const discount = orderDiscountLine(order);
+  if (discount) lines.push(discount);
+  return lines;
+}
+
 export function trackingFreshnessLabel(freshness: string) {
   switch (freshness) {
     case "fresh":

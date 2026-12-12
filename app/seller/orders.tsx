@@ -10,7 +10,7 @@ import { useAppPreferences } from "@/lib/app-preferences";
 import {
   courierDisplayName,
   courierIsAssigned,
-  orderDiscountLine,
+  orderMoneyLines,
   storeCourierLine,
 } from "@/lib/order-copy";
 import { userFacingError } from "@/lib/user-message";
@@ -251,12 +251,9 @@ export default function SellerOrdersPage() {
                               (line) =>
                                 `${line.quantity}× ${line.name}${line.note ? ` · ${line.note}` : ""} · ${money(line.unitPrice)}${line.available ? "" : " · esgotado"}`,
                             ),
+                            // Delivery, tip and coupon: the total adds up (QA R2-65, R3-59).
+                            ...orderMoneyLines(order),
                             order.paymentLabel || "Pagamento a confirmar",
-                            order.tipAmount && Number(order.tipAmount) > 0
-                              ? `Gorjeta: ${money(order.tipAmount)}`
-                              : "",
-                            // The total already has the coupon off (QA R2-65).
-                            orderDiscountLine(order) ?? "",
                           ].filter(Boolean)}
                         />
                         {order.status === "Pendente" && order.createdAt ? (
