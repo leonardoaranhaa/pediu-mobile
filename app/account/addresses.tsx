@@ -60,6 +60,9 @@ export default function AddressesPage() {
   const [mapMessage, setMapMessage] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [pin, setPin] = useState<{ latitude: number; longitude: number } | null>(null);
+  // CEP the point was placed for: a point only counts for that address, so a
+  // new CEP (or the next address) never reuses the previous one (QA R3-24).
+  const [pinCep, setPinCep] = useState<string | null>(null);
   const [pinKey, setPinKey] = useState(0);
   // Field messages show once a field was left or the save button was tapped.
   const [touched, setTouched] = useState<Partial<Record<keyof AddressFieldErrors, boolean>>>({});
@@ -72,13 +75,21 @@ export default function AddressesPage() {
   const fieldErrors = addressFieldErrors(form);
   const shown = (field: keyof AddressFieldErrors) => (triedSave || touched[field] ? fieldErrors[field] : undefined);
   const leave = (field: keyof AddressFieldErrors) => () => setTouched((current) => ({ ...current, [field]: true }));
-  const resetForm = () => { setForm(EMPTY_FORM); setTouched({}); setTriedSave(false); };
+  const clearPin = () => { setPin(null); setPinCep(null); };
+  const placePin = (point: { latitude: number; longitude: number }, cep: string) => {
+    setPin(point);
+    setPinCep(cep.replace(/\D/g, ""));
+    setPinKey((value) => value + 1);
+  };
+  const resetForm = () => { setForm(EMPTY_FORM); setTouched({}); setTriedSave(false); clearPin(); setMapMessage(null); };
+  const pinReady = pin != null && pinCep === form.postalCode.replace(/\D/g, "");
 
   const setField = (field: keyof AddressForm, value: string) => setForm((current) => ({ ...current, [field]: value }));
   // A full CEP fills street, neighborhood, city and UF that are still empty.
   const changeCep = (value: string) => {
     const cep = value.replace(/\D/g, "").slice(0, 8);
     setField("postalCode", cep);
+    if (pinCep !== null && cep !== pinCep) clearPin();
     if (cep.length !== 8) return;
     void lookupCep(cep)
       .then((place) => {
@@ -113,16 +124,16 @@ export default function AddressesPage() {
     const latitude = address.latitude == null ? Number.NaN : Number(address.latitude);
     const longitude = address.longitude == null ? Number.NaN : Number(address.longitude);
     if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-      setPin({ latitude, longitude });
-      setPinKey((value) => value + 1);
+      placePin({ latitude, longitude }, address.postalCode);
     } else {
-      setPin(null);
+      clearPin();
     }
   };
 
   const locate = async () => {
     setMapMessage(null);
     setLocating(true);
+    const cep = form.postalCode;
     try {
       const placed = await placeAddressOnMap({
         cep: form.postalCode,
@@ -140,8 +151,7 @@ export default function AddressesPage() {
         city: placed.placed.cep.city,
         state: placed.placed.cep.state,
       }));
-      setPin(placed.placed.pin);
-      setPinKey((value) => value + 1);
+      placePin(placed.placed.pin, cep);
       if (placed.placed.notice) setMapMessage(placed.placed.notice);
     } catch {
       setMapMessage("Não foi possível consultar o mapa agora. Tente de novo.");
@@ -164,7 +174,7 @@ export default function AddressesPage() {
       setMapMessage("Confira os campos marcados acima.");
       return;
     }
-    if (!pin) {
+    if (!pin || !pinReady) {
       setMapMessage("Falta marcar o ponto no mapa. Toque em Ver no mapa e confira o ponto antes de salvar.");
       return;
     }
@@ -210,7 +220,7 @@ export default function AddressesPage() {
         <View style={{ width: stackFields ? undefined : 90 }}><Field label="UF" value={form.state} onChangeText={(value) => setField("state", value.slice(0, 2))} onBlur={leave("state")} error={shown("state")} placeholder="Ex.: SP" autoCapitalize="characters" /></View>
       </View>
       <Text style={s.muted}>Toque em ver no mapa. Se o ponto não ficar no lugar certo, arraste ele antes de salvar.</Text>
-      {pin ? (
+      {pin && pinReady ? (
         <PinMap
           latitude={pin.latitude}
           longitude={pin.longitude}
@@ -227,7 +237,7 @@ export default function AddressesPage() {
         </Text>
       ) : null}
       {/* Says what is still missing before the tap, not only after it (R2-27). */}
-      {!pin && !mapMessage && Object.keys(fieldErrors).length === 0 ? (
+      {!pinReady && !mapMessage && Object.keys(fieldErrors).length === 0 ? (
         <Text style={s.muted}>Falta só marcar o ponto no mapa: toque em Ver no mapa.</Text>
       ) : null}
       <OutlineButton title={locating ? "Procurando no mapa..." : "Ver no mapa"} onPress={() => void locate()} />

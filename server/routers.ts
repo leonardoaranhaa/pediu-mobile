@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { isCountryLevelPin, COUNTRY_PIN_MESSAGE } from "../shared/address-pin";
+import {
+  isCountryLevelPin,
+  isPinOutsideState,
+  pinStateMismatchMessage,
+  COUNTRY_PIN_MESSAGE,
+} from "../shared/address-pin";
 import { COOKIE_NAME, SESSION_TTL_MS } from "../shared/const.js";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { revokeAuthSession } from "./auth-sessions";
@@ -140,6 +145,29 @@ const addressInputSchema = z.object({
   longitude: z.string().regex(/^-?\d+(\.\d+)?$/),
   isDefault: z.boolean().optional(),
 });
+
+const ADDRESS_POINT_MISSING_MESSAGE =
+  "Falta marcar o ponto deste endereço no mapa. Toque em Ver no mapa e confira o ponto antes de salvar.";
+
+/**
+ * The saved point is what delivery fee, route and courier use, so it must be
+ * a point of this address: not the middle of Brazil and not another state
+ * (an address in São Paulo saved with the point of one in Rio, QA R3-24).
+ */
+function assertPinMatchesAddress(input: {
+  latitude?: string;
+  longitude?: string;
+  state?: string;
+}) {
+  const latitude = Number(input.latitude);
+  const longitude = Number(input.longitude);
+  if (isCountryLevelPin(latitude, longitude)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: COUNTRY_PIN_MESSAGE });
+  }
+  if (input.state && isPinOutsideState(input.state, latitude, longitude)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: pinStateMismatchMessage(input.state) });
+  }
+}
 
 function hasAudioSignature(audio: Buffer, mimeType: string): boolean {
   if (mimeType === "audio/wav")
@@ -385,9 +413,7 @@ export const appRouter = router({
       create: protectedProcedure
         .input(addressInputSchema)
         .mutation(({ ctx, input }) => {
-          if (isCountryLevelPin(Number(input.latitude), Number(input.longitude))) {
-            throw new TRPCError({ code: "BAD_REQUEST", message: COUNTRY_PIN_MESSAGE });
-          }
+          assertPinMatchesAddress(input);
           return db.createCustomerAddress(ctx.user.id, input);
         }),
       update: protectedProcedure
@@ -397,9 +423,20 @@ export const appRouter = router({
             data: addressInputSchema.partial(),
           }),
         )
-        .mutation(({ ctx, input }) =>
-          db.updateCustomerAddress(ctx.user.id, input.addressId, input.data),
-        ),
+        .mutation(({ ctx, input }) => {
+          const { data } = input;
+          const hasPoint = data.latitude !== undefined && data.longitude !== undefined;
+          // A new CEP, street, number or city needs the point of that address,
+          // not the one saved for the old address (QA R3-24).
+          const movesAddress = (["postalCode", "street", "number", "city", "state"] as const).some(
+            (field) => data[field] !== undefined,
+          );
+          if ((movesAddress || data.latitude !== undefined || data.longitude !== undefined) && !hasPoint) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: ADDRESS_POINT_MISSING_MESSAGE });
+          }
+          if (hasPoint) assertPinMatchesAddress(data);
+          return db.updateCustomerAddress(ctx.user.id, input.addressId, data);
+        }),
       delete: protectedProcedure
         .input(z.object({ addressId: z.number().int().positive() }))
         .mutation(({ ctx, input }) =>

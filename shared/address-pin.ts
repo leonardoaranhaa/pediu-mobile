@@ -89,3 +89,68 @@ export function boundingSpanKm(box: {
     { latitude: box.north, longitude: box.east },
   );
 }
+
+/**
+ * Rough box (south, north, west, east) of each UF, with the islands that
+ * belong to it. Used only to refuse a point that is plainly in another state,
+ * e.g. an address in São Paulo saved with the point of the previous one in
+ * Rio (QA R3-24), so the boxes are generous and a margin is added on top.
+ */
+const UF_BOXES: Record<string, [number, number, number, number][]> = {
+  AC: [[-11.15, -7.11, -73.99, -66.62]],
+  AL: [[-10.5, -8.81, -38.24, -35.15]],
+  AP: [[-1.24, 4.44, -54.88, -49.87]],
+  AM: [[-9.82, 2.25, -73.8, -56.1]],
+  BA: [[-18.35, -8.53, -46.62, -37.34]],
+  CE: [[-7.86, -2.78, -41.42, -37.25]],
+  DF: [[-16.05, -15.5, -48.29, -47.31]],
+  ES: [
+    [-21.3, -17.89, -41.88, -39.66],
+    [-20.6, -20.4, -29.4, -28.8],
+  ],
+  GO: [[-19.5, -12.39, -53.25, -45.91]],
+  MA: [[-10.26, -1.04, -48.76, -41.8]],
+  MT: [[-18.04, -7.35, -61.63, -50.22]],
+  MS: [[-24.07, -17.17, -58.17, -50.92]],
+  MG: [[-22.92, -14.23, -51.05, -39.86]],
+  PA: [[-9.84, 2.59, -58.9, -46.06]],
+  PB: [[-8.3, -6.03, -38.77, -34.79]],
+  PR: [[-26.72, -22.52, -54.62, -48.02]],
+  PE: [
+    [-9.48, -7.15, -41.36, -34.81],
+    [-3.95, -3.75, -32.5, -32.35],
+  ],
+  PI: [[-10.93, -2.74, -45.99, -40.37]],
+  RJ: [[-23.37, -20.76, -44.89, -40.96]],
+  RN: [
+    [-6.98, -4.83, -38.58, -34.97],
+    [-3.9, -3.8, -33.85, -33.75],
+  ],
+  RS: [[-33.75, -27.08, -57.65, -49.69]],
+  RO: [[-13.69, -7.97, -66.81, -59.77]],
+  RR: [[-1.58, 5.27, -64.82, -58.89]],
+  SC: [[-29.35, -25.96, -53.84, -48.36]],
+  SP: [[-25.31, -19.78, -53.11, -44.16]],
+  SE: [[-11.57, -9.51, -38.25, -36.39]],
+  TO: [[-13.47, -5.17, -50.74, -45.7]],
+};
+
+/** About 35 km, so a point near a state border is never refused by mistake. */
+const UF_MARGIN = 0.3;
+
+export function pinStateMismatchMessage(state: string) {
+  return `O ponto no mapa não fica em ${state.toUpperCase()}. Toque em Ver no mapa e confira o ponto deste endereço antes de salvar.`;
+}
+
+/** True only when the point is clearly outside the address's UF. Unknown UFs pass. */
+export function isPinOutsideState(state: string, latitude: number, longitude: number) {
+  const boxes = UF_BOXES[state.trim().toUpperCase()];
+  if (!boxes || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return false;
+  return !boxes.some(
+    ([south, north, west, east]) =>
+      latitude >= south - UF_MARGIN &&
+      latitude <= north + UF_MARGIN &&
+      longitude >= west - UF_MARGIN &&
+      longitude <= east + UF_MARGIN,
+  );
+}
