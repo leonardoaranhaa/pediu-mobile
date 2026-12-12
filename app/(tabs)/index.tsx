@@ -2331,6 +2331,8 @@ function CustomerOrders({
     text: { color: theme.text },
     muted: { color: theme.muted },
   };
+  // Large text: one "Etapa 2 de 6" line instead of six labels that run together (QA R3-65).
+  const largeText = useWindowDimensions().fontScale > 1.15;
   const progress: OrderStatus[] = [
     "Pendente",
     "Aceito",
@@ -2387,8 +2389,8 @@ function CustomerOrders({
       ) : orders.length ? (
         orders.map((order) => (
           <View style={[styles.orderCard, t.card, cardElevation("rest")]} key={order.id}>
-            <View style={styles.orderTop}>
-              <View>
+            <View style={[styles.orderTop, { flexWrap: "wrap" }]}>
+              <View style={{ flexShrink: 1, minWidth: 0 }}>
                 <Text style={styles.eyebrow}>PEDIDO #{order.id}</Text>
                 <Text style={[styles.orderStore, t.text]}>
                   {order.storeName || "Loja"}
@@ -2455,7 +2457,15 @@ function CustomerOrders({
                     {order.status === "Entregue" ? "Avaliar pedido" : "Acompanhar pedido"}
                   </Text>
                 </Pressable>
-                <View style={styles.progressTrack}>
+                <View
+                  style={styles.progressTrack}
+                  role="progressbar"
+                  aria-label="Andamento do pedido"
+                  aria-valuemin={1}
+                  aria-valuemax={progress.length}
+                  aria-valuenow={Math.max(0, progress.indexOf(order.status)) + 1}
+                  aria-valuetext={`Etapa ${Math.max(0, progress.indexOf(order.status)) + 1} de ${progress.length}: ${order.status}`}
+                >
                   <View
                     style={[
                       styles.progressFill,
@@ -2463,13 +2473,29 @@ function CustomerOrders({
                     ]}
                   />
                 </View>
-                <View style={styles.progressLabels}>
-                  {progress.map((status) => (
-                    <Text key={status} style={[styles.progressLabelsText, t.muted]}>
-                      {status}
-                    </Text>
-                  ))}
-                </View>
+                {largeText ? (
+                  <Text
+                    aria-hidden
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={[styles.muted, t.muted]}
+                  >
+                    {`Etapa ${Math.max(0, progress.indexOf(order.status)) + 1} de ${progress.length} · ${order.status}`}
+                  </Text>
+                ) : (
+                  <View
+                    style={[styles.progressLabels, { gap: 4 }]}
+                    aria-hidden
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  >
+                    {progress.map((status) => (
+                      <Text key={status} style={[styles.progressLabelsText, t.muted]}>
+                        {status}
+                      </Text>
+                    ))}
+                  </View>
+                )}
               </>
             ) : (
               <Text style={[styles.muted, t.muted]}>
@@ -4787,6 +4813,8 @@ const styles = themedStyleSheet(() => ({
     borderRadius: 10,
     paddingHorizontal: 9,
     paddingVertical: 6,
+    flexShrink: 1,
+    maxWidth: "100%",
   },
   statusPillText: {
     color: COLORS.ink,
