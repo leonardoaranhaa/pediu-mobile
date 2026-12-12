@@ -1,23 +1,41 @@
 import { createElement, useEffect, useMemo, useRef } from "react";
 import { Platform, Text, View } from "react-native";
 import { WebView } from "react-native-webview";
+import { LEAFLET_CSS, LEAFLET_ICONS, LEAFLET_JS } from "./leaflet-assets";
+
+/** Shown over the map when the tiles cannot load (offline, blocked). */
+export const MAP_UNAVAILABLE_MESSAGE =
+  "Não conseguimos carregar o mapa agora. Confira a internet. O ponto continua marcado e você pode salvar.";
 
 type Point = { latitude: number; longitude: number };
 type Marker = Point & { label: string; color: string };
 
-function mapHtml(markers: Marker[], draggable: boolean) {
+export function mapHtml(markers: Marker[], draggable: boolean) {
   const payload = JSON.stringify(markers);
   return `<!doctype html>
 <html><head><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<style>html,body,#map{margin:0;height:100%;background:#e7efe4} </style>
-</head><body><div id="map"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>${LEAFLET_CSS}</style>
+<style>html,body,#map{margin:0;height:100%;background:#e7efe4}
+#pediu-map-off{display:none;position:absolute;left:12px;right:12px;bottom:12px;z-index:1000;padding:10px 12px;border-radius:12px;background:#fff;color:#1d1d1b;font:600 14px/1.35 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)}</style>
+</head><body><div id="map"></div><div id="pediu-map-off" role="status">${MAP_UNAVAILABLE_MESSAGE}</div>
+<script>${LEAFLET_JS}</script>
 <script>
+// Leaflet ships inside the app (no unpkg, QA R3-33); only the tiles need the internet.
+function showMapOff() { document.getElementById('pediu-map-off').style.display = 'block'; }
+if (typeof L === 'undefined') { showMapOff(); throw new Error('map unavailable'); }
+L.Icon.Default.imagePath = '';
+L.Icon.Default.mergeOptions(${JSON.stringify(LEAFLET_ICONS)});
 const markers = ${payload};
 const first = markers[0] || { latitude: -23.55, longitude: -46.63 };
 const map = L.map('map', { zoomControl: true }).setView([first.latitude, first.longitude], 16);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+let tilesLoaded = 0;
+let tilesFailed = 0;
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' })
+  .on('tileload', () => { tilesLoaded += 1; document.getElementById('pediu-map-off').style.display = 'none'; })
+  .on('tileerror', () => { tilesFailed += 1; if (!tilesLoaded && tilesFailed >= 2) showMapOff(); })
+  .addTo(map);
+// No tile at all after a while (slow or blocked network): say so instead of a gray box.
+setTimeout(() => { if (!tilesLoaded) showMapOff(); }, 8000);
 function send(lat, lng) {
   const message = JSON.stringify({ type: 'pediu-pin', latitude: lat, longitude: lng });
   if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(message);
