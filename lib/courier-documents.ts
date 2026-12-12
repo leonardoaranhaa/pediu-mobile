@@ -27,6 +27,18 @@ export function plateInput(value: string): string {
     .slice(0, 7);
 }
 
+/**
+ * What to say under the CNH field about what was typed: letters and symbols
+ * are left out, and so is anything past the 11th digit, which used to vanish
+ * without a word (R3-05). Empty when the typing is fine.
+ */
+export function cnhInputNotice(value: string): string {
+  if (/[^\d\s.-]/.test(value)) return "A CNH tem só números. Letras e símbolos ficam de fora.";
+  if (value.replace(/\D/g, "").length > CNH_DIGITS)
+    return `A CNH tem ${CNH_DIGITS} números. Ficaram os ${CNH_DIGITS} primeiros; confira se o número está certo.`;
+  return "";
+}
+
 /** Old (ABC1234) and Mercosul (ABC1D23) Brazilian plates. */
 export function isValidPlate(value: string): boolean {
   return /^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(plateInput(value));

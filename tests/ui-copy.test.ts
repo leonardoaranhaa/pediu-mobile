@@ -86,4 +86,17 @@ describe("Pediu user-facing UI copy", () => {
       expect(content, phrase).not.toContain(phrase);
     }
   });
+
+  it("shows \"Recebemos sua denúncia\" on the screen, not only in an alert (R3-05)", () => {
+    const sheet = source("components/review-report-sheet.tsx");
+    const reviews = source("components/store-reviews.tsx");
+    expect(sheet).toContain("onReported(review.id, REVIEW_REPORT_RECEIVED)");
+    expect(reviews).toContain("setReportNotice(`${notice.title}. ${notice.message}`)");
+    expect(source("shared/review-reports.ts")).toContain('title: "Recebemos sua denúncia"');
+  });
+
+  it("leaves no bare count beside Ganhos (R3-05)", () => {
+    expect(source("app/courier/index.tsx")).toContain('<OpsSectionTitle title="Ganhos" />');
+  });
 });
+

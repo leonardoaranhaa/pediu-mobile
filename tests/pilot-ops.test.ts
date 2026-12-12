@@ -3,6 +3,7 @@ import {
   countdownLabel,
   courierEarning,
   deliveryCodesMatch,
+  formatMoney,
   ignoreEmptyPriceBand,
   parseOptionalPrice,
   resolveStoreAvailability,
@@ -56,5 +57,12 @@ describe("pilot operations", () => {
     const now = new Date("2026-10-18T12:00:00");
     expect(countdownLabel(new Date("2026-10-18T12:01:05"), now)).toBe("1:05");
     expect(countdownLabel(new Date("2026-10-18T11:59:00"), now)).toBe("0:00");
+  });
+});
+
+describe("money on screen (R3-05)", () => {
+  it("keeps R$ and the amount together with a non-breaking space", () => {
+    expect(formatMoney(5)).toBe("R$\u00a05,00");
+    expect(formatMoney("12.5")).not.toContain("R$ ");
   });
 });

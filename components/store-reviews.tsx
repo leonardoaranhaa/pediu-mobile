@@ -44,13 +44,15 @@ export function StoreReviews({
   );
   const [reporting, setReporting] = useState<{ id: number; authorName: string } | null>(null);
   const [reported, setReported] = useState<number[]>([]);
+  // "Recebemos sua denúncia...", on the screen where the review was (R3-05).
+  const [reportNotice, setReportNotice] = useState("");
 
   const reviews = (query.data?.reviews ?? []).filter((review) => !reported.includes(review.id));
   const average = formatReviewAverage(query.data?.average);
   const count = query.data?.count ?? 0;
 
   if (!query.data && !emptyText) return null;
-  if (!reviews.length && !average && !emptyText) return null;
+  if (!reviews.length && !average && !emptyText && !reportNotice) return null;
 
   const openReport = (review: { id: number; authorName: string }) => {
     if (!user) {
@@ -68,6 +70,11 @@ export function StoreReviews({
       {average ? (
         <Text style={styles.summary} accessibilityLabel={`Nota média ${average} de 5, ${count} ${count === 1 ? "avaliação" : "avaliações"}`}>
           <Text style={styles.star}>★</Text> {average} · {count} {count === 1 ? "avaliação" : "avaliações"}
+        </Text>
+      ) : null}
+      {reportNotice ? (
+        <Text accessibilityLiveRegion="polite" style={styles.notice}>
+          {reportNotice}
         </Text>
       ) : null}
       {query.isLoading ? <Text style={styles.muted}>Carregando avaliações...</Text> : null}
@@ -104,8 +111,9 @@ export function StoreReviews({
       <ReviewReportSheet
         review={reporting}
         onClose={() => setReporting(null)}
-        onReported={(id) => {
+        onReported={(id, notice) => {
           setReporting(null);
+          setReportNotice(`${notice.title}. ${notice.message}`);
           setReported((ids) => (ids.includes(id) ? ids : [...ids, id]));
           void utils.pediu.experience.reviews.store.invalidate({ storeId });
         }}
@@ -120,6 +128,7 @@ const styles = themedStyleSheet(() => ({
   summary: { fontFamily: T.fontBody, fontSize: 15, fontWeight: "800", color: T.text },
   star: { color: T.primary },
   muted: { fontFamily: T.fontBody, fontSize: 14, color: T.muted },
+  notice: { fontFamily: T.fontBody, fontSize: 14, fontWeight: "800", lineHeight: 20, color: T.text },
   card: {
     backgroundColor: T.surface,
     borderWidth: 1,

@@ -6,7 +6,6 @@ import { Field, PEDIU, themedStyleSheet } from "@/components/pediu-page";
 import { Pressable } from "@/components/pressable";
 import { edgeModalProps } from "@/components/edge-modal";
 import { useDismissOnBack } from "@/hooks/use-dismiss-on-back";
-import { showMessage } from "@/lib/confirm";
 import { bottomSafeInset } from "@/lib/screen-space";
 import { trpc } from "@/lib/trpc";
 import {
@@ -15,6 +14,8 @@ import {
   REVIEW_REPORT_RECEIVED,
   type ReviewReportReason,
 } from "@/shared/review-reports";
+
+export type ReviewReportNotice = { title: string; message: string };
 
 /** Lets back (Android button, browser back, Escape) close only the sheet. */
 function CloseOnBack({ onClose }: { onClose: () => void }) {
@@ -34,8 +35,12 @@ export function ReviewReportSheet({
   /** The review being reported; null keeps the sheet closed. */
   review: { id: number; authorName: string } | null;
   onClose: () => void;
-  /** Called with the review id once it is reported (now or before). */
-  onReported: (reviewId: number) => void;
+  /**
+   * Called with the review id once it is reported (now or before) and what to
+   * tell the person ("Recebemos sua denúncia..."). The screen shows it in
+   * place: a browser alert can be blocked or missed (R3-05).
+   */
+  onReported: (reviewId: number, notice: ReviewReportNotice) => void;
 }) {
   const insets = useSafeAreaInsets();
   const [reason, setReason] = useState<ReviewReportReason | null>(null);
@@ -54,15 +59,11 @@ export function ReviewReportSheet({
     report.mutate(
       { reviewId: review.id, reason, details: details.trim() || undefined },
       {
-        onSuccess: () => {
-          onReported(review.id);
-          showMessage(REVIEW_REPORT_RECEIVED);
-        },
+        onSuccess: () => onReported(review.id, REVIEW_REPORT_RECEIVED),
         onError: (error) => {
           // Reported before (another device, a retry): it is hidden for them all the same.
           if (error.data?.code === "CONFLICT" || error.data?.code === "NOT_FOUND") {
-            onReported(review.id);
-            showMessage({
+            onReported(review.id, {
               title: error.data.code === "CONFLICT" ? "Você já denunciou esta avaliação" : "Esta avaliação já saiu do ar",
               message: "Ela não aparece mais para você.",
             });

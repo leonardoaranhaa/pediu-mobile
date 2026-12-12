@@ -74,8 +74,9 @@ export function courierEarning(deliveryFee: unknown, tipAmount: unknown): number
   return Math.round(total * 100) / 100;
 }
 
+/** "R$ 5,00" with a non-breaking space, so large text never leaves "R$" alone at the end of a line (R3-05). */
 export function formatMoney(value: unknown): string {
-  return `R$ ${Number(value ?? 0)
+  return `R$\u00a0${Number(value ?? 0)
     .toFixed(2)
     .replace(".", ",")}`;
 }

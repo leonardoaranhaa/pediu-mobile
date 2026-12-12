@@ -161,6 +161,11 @@ export default function OnboardingScreen() {
     void finish("/register");
   }, [finish]);
 
+  const startDelivering = useCallback(() => {
+    setAuthIntent({ action: "courier", role: "courier", returnTo: "/courier" });
+    void finish("/register");
+  }, [finish]);
+
   const askForLocation = useCallback(async () => {
     setAsking(true);
     try {
@@ -333,9 +338,25 @@ export default function OnboardingScreen() {
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
         <PrimaryButton title={isLast ? "Começar" : "Continuar"} onPress={goNext} />
         {slide.id === "venda" ? (
-          <Pressable onPress={startSelling} style={styles.secondary} accessibilityRole="button">
-            <Text style={[styles.secondaryText, { color: theme.primary }]}>Quero vender no Pediu</Text>
-          </Pressable>
+          // Side by side, so this page is as tall as the others.
+          <View style={styles.secondaryRow}>
+            <Pressable
+              onPress={startSelling}
+              style={[styles.secondary, { flex: 1 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Quero vender no Pediu"
+            >
+              <Text style={[styles.secondaryText, { color: theme.primary, textAlign: "center" }]}>Quero vender</Text>
+            </Pressable>
+            <Pressable
+              onPress={startDelivering}
+              style={[styles.secondary, { flex: 1 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Quero entregar com o Pediu"
+            >
+              <Text style={[styles.secondaryText, { color: theme.primary, textAlign: "center" }]}>Quero entregar</Text>
+            </Pressable>
+          </View>
         ) : (
           <View style={styles.secondary} />
         )}
@@ -384,6 +405,7 @@ const styles = themedStyleSheet(() => ({
   },
   footer: { marginTop: "auto", paddingHorizontal: 24, gap: 4 },
   secondary: { minHeight: 48, alignItems: "center", justifyContent: "center" },
+  secondaryRow: { flexDirection: "row", gap: 8 },
   secondaryText: { fontFamily: THEMED_TOKENS.fontBody, fontSize: 15, fontWeight: "800", color: THEMED_TOKENS.muted },
   where: { paddingHorizontal: 24, justifyContent: "space-between", backgroundColor: THEMED_TOKENS.canvas },
   back: {

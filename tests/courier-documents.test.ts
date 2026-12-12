@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cnhInput,
+  cnhInputNotice,
   isValidPlate,
   missingCourierDocuments,
   missingDocumentsHint,
@@ -78,5 +79,13 @@ describe("picked file that is not a photo (R2-98)", () => {
     expect(photoFileProblem("image/png")).toBeNull();
     expect(photoFileProblem("text/plain")).toMatch(/não é uma foto/);
     expect(photoFileProblem("")).toMatch(/JPG ou PNG/);
+  });
+});
+
+describe("courier copy (R3-05)", () => {
+  it("says so when a 12th CNH digit is left out, instead of cutting it in silence", () => {
+    expect(cnhInputNotice("12345678901")).toBe("");
+    expect(cnhInputNotice("123456789012")).toMatch(/11 números/);
+    expect(cnhInputNotice("12a")).toMatch(/só números/);
   });
 });

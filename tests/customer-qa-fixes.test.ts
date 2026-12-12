@@ -34,7 +34,10 @@ describe("sign-up field messages", () => {
   it("lists every blocking field next to the button, then the terms", () => {
     const errors = signupFieldErrors({ name: "Rita", email: "rita.gmail.com", password: "123" });
     expect(Object.keys(errors).sort()).toEqual(["email", "password"]);
-    expect(signupBlockerSummary(errors, false)).toBe("Para continuar, confira o e-mail e a senha.");
+    expect(signupBlockerSummary(errors, false)).toBe(
+      "Para continuar, confira o e-mail e a senha e marque a caixa dos Termos de uso e da Política de privacidade.",
+    );
+    expect(signupBlockerSummary(errors, true)).toBe("Para continuar, confira o e-mail e a senha.");
     const ok = signupFieldErrors({ name: "Rita", email: "rita@gmail.com", password: "12345678" });
     expect(ok).toEqual({});
     expect(signupBlockerSummary(ok, false)).toMatch(/Termos de uso/);

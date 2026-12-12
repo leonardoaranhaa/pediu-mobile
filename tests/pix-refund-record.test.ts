@@ -38,7 +38,7 @@ describe("PIX refund is recorded", () => {
   it("only says the money is back once the provider confirms", () => {
     expect(refundNotice("refunded", "24.50", false)).toEqual({
       title: "PIX estornado",
-      body: "O pedido foi cancelado. Os R$ 24,50 já foram devolvidos para a sua conta.",
+      body: "O pedido foi cancelado. Os R$\u00a024,50 já foram devolvidos para a sua conta.",
     });
     expect(refundNotice("processing", "24.50", true).title).toBe("Estorno do PIX pedido");
     expect(refundNotice("processing", "24.50", true).body).toContain("O PIX chegou depois que o pedido foi cancelado.");

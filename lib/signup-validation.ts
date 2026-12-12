@@ -143,7 +143,10 @@ export function signupBlockerSummary(
       names.length === 1
         ? names[0]
         : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
-    return `Para continuar, confira ${list}.`;
+    // The unticked terms box is named too, so it is not the next surprise (R3-05).
+    return acceptedLegal
+      ? `Para continuar, confira ${list}.`
+      : `Para continuar, confira ${list} e marque a caixa dos Termos de uso e da Política de privacidade.`;
   }
   if (!acceptedLegal)
     return "Para continuar, marque que você leu e aceita os Termos de uso e a Política de privacidade.";

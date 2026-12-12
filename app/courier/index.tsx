@@ -81,6 +81,7 @@ import { readPositionWithFallback } from "@/lib/courier-location";
 import {
   CNH_DIGITS,
   cnhInput,
+  cnhInputNotice,
   missingCourierDocuments,
   missingDocumentsHint,
   plateInput,
@@ -447,7 +448,7 @@ export default function CourierHomePage() {
   const [pixKey, setPixKey] = useState("");
   const [workArea, setWorkArea] = useState("");
   const [workHours, setWorkHours] = useState("");
-  // Said under the CNH field when letters or symbols were typed and left out.
+  // Said under the CNH field when letters, symbols or a 12th digit were typed and left out.
   const [cnhNotice, setCnhNotice] = useState("");
   // Account tab: the edit form, and what the last save did.
   const [editingProfile, setEditingProfile] = useState(false);
@@ -851,8 +852,10 @@ export default function CourierHomePage() {
         onChangeText={(value) => {
           const digits = cnhInput(value);
           setDocumentNumber(digits);
-          // Stays until the number is whole (or erased), so it is not gone by the next digit.
-          if (/[^\d\s.-]/.test(value)) setCnhNotice("A CNH tem só números. Letras e símbolos ficam de fora.");
+          // Stays until the number is whole (or erased), so it is not gone by the next digit;
+          // a 12th digit is left out with a word, not in silence (R3-05).
+          const notice = cnhInputNotice(value);
+          if (notice) setCnhNotice(notice);
           else if (!digits || digits.length === CNH_DIGITS) setCnhNotice("");
         }}
         placeholder="Somente números (11)"
@@ -1510,7 +1513,8 @@ export default function CourierHomePage() {
 
       {tab === "earnings" ? (
         <>
-          <OpsSectionTitle title="Ganhos" count={earnings.data?.length ?? 0} />
+          {/* No count: a bare "0" beside the title read as zero reais (R3-05). */}
+          <OpsSectionTitle title="Ganhos" />
           <OpsCard>
             <Text style={{ fontFamily: "Fredoka", fontSize: 28, fontWeight: "900", color: PEDIU.ink }}>
               {formatMoney(earnedToday)}

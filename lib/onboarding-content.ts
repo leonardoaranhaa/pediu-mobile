@@ -28,11 +28,12 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
   },
   {
     id: "venda",
-    eyebrow: "VENDA",
-    title: "Seu negócio também cabe no Pediu.",
-    body: "Catálogo, pedidos, clientes e anúncios com IA. Tudo em uma operação simples e local.",
+    // Couriers are told about delivering too, not only stores about selling (R3-05).
+    eyebrow: "VENDA OU ENTREGUE",
+    title: "Venda ou faça entregas com o Pediu.",
+    body: "Lojas têm catálogo, pedidos, clientes e anúncios com IA. De moto, bicicleta ou carro, você faz entregas na cidade e fica com a taxa de cada corrida.",
     reaction: "happy",
-    speech: "Obaaa! Hora de vender e brilhar com o seu negócio!",
+    speech: "Obaaa! Hora de vender, entregar e brilhar!",
   },
   {
     id: "seu-pediu",
