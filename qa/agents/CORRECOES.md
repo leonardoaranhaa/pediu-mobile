@@ -5,7 +5,7 @@ Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens 
 
 Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Voltou (R2)** / **Voltou (R3)** (estava corrigido e a rodada seguinte viu o problema de novo) · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
 
-Rodada 3: 0 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 14 pendentes, de 14. Rodada 2: 100 corrigidos, 2 parciais, 1 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 51 corrigidos, 0 parciais, 1 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+Rodada 3: 5 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 9 pendentes, de 14. Rodada 2: 100 corrigidos, 2 parciais, 1 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 51 corrigidos, 0 parciais, 1 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
 
 ## Rodada 3 (reverificação sobre a versão com as correções da rodada 2)
 
@@ -13,11 +13,11 @@ Relatórios completos em `.qa/reports/rodada-3/` (um por persona). As personas 1
 
 | ID | Sev. | Achado | Visto por | Situação | Correção | Observação |
 |---|---|---|---|---|---|---|
-| R3-01 | P2 | "Exportar meus dados" não traz CNH, placa, veículo, PIX, área, horários nem fotos do entregador (termos e privacidade) | 12 | Pendente | | Direito de acesso da LGPD e formulário de Segurança dos dados do Play. |
-| R3-02 | P2 | Leitor de tela não diz qual veículo nem qual motivo da denúncia está escolhido (cadastro do motoboy / denunciar avaliação) | 12 | Pendente | | Visto antes da junção da frente F (2112a7f, aria-pressed); conferir a folha de denúncia, que é nova. |
-| R3-03 | P3 | Com letra grande, o topo da central do motoboy cobre as abas Ofertas e Conta (central do entregador) | 12 | Pendente | | |
-| R3-04 | P3 | Configurações do motoboy mostram Endereços e Pediu Pay de cliente (configurações) | 12 | Pendente | | |
-| R3-05 | P3 | Textos: "0" solto em Ganhos, "R$" quebrado, aviso do cadastro não fala da caixa de termos, denúncia sem "Recebemos", CNH corta 12º dígito calado, apresentação não fala de entregar (vários) | 12 | Pendente | | |
+| R3-01 | P2 | "Exportar meus dados" não traz CNH, placa, veículo, PIX, área, horários nem fotos do entregador (termos e privacidade) | 12 | Corrigido | 05113a5 | Direito de acesso da LGPD e formulário de Segurança dos dados do Play. Exportação inclui o cadastro de entregador (CNH, placa, veículo, PIX, área, horários e fotos como data URL ou link); o resumo na tela e o texto de "Exportar meus dados" citam esses dados. |
+| R3-02 | P2 | Leitor de tela não diz qual veículo nem qual motivo da denúncia está escolhido (cadastro do motoboy / denunciar avaliação) | 12 | Corrigido | 3e79869 | Visto antes da junção da frente F (2112a7f, aria-pressed); conferir a folha de denúncia, que é nova. Veículo virou grupo de rádios com rótulo; a folha de denúncia manda selected+checked e o grupo se chama "Motivo da denúncia". |
+| R3-03 | P3 | Com letra grande, o topo da central do motoboy cobre as abas Ofertas e Conta (central do entregador) | 12 | Corrigido | 723580f | Com letra acima de 1,3x o topo vira uma linha com nome e status e os cartões "no radar"/"no total" somem (contagem no título Ofertas, total em Ganhos). |
+| R3-04 | P3 | Configurações do motoboy mostram Endereços e Pediu Pay de cliente (configurações) | 12 | Corrigido | ac6e82d | Endereços e Pediu Pay saem das configurações de motoboy e lojista (mesma regra de papel do Perfil); a seção restante se chama "CONTA". |
+| R3-05 | P3 | Textos: "0" solto em Ganhos, "R$" quebrado, aviso do cadastro não fala da caixa de termos, denúncia sem "Recebemos", CNH corta 12º dígito calado, apresentação não fala de entregar (vários) | 12 | Corrigido | 2882a2b | "0" removido; formatMoney usa espaço não separável depois de "R$" no app inteiro; aviso do cadastro pede a caixa de termos; "Recebemos sua denúncia" na própria tela; CNH guarda 11 dígitos e avisa o excedente; apresentação ganhou "Quero entregar". |
 | R3-06 | P2 | Interruptores do lojista (Loja aberta, Delivery, Retirada, produto disponível) não dizem ligado/desligado ao leitor de tela; Delivery e Retirada têm um switch interno sem rótulo de 40×20 (ajustes / cardápio) | 11 | Pendente | | Mesmo tema do R1-18 e R2-39, agora na área do lojista. Visto em 19eb3fe, antes da frente F. |
 | R3-07 | P2 | Motivo da recusa e produto do anúncio não são anunciados como escolhidos (pedidos / anúncios) | 11 | Pendente | | Mesmo tema do R3-02. |
 | R3-08 | P2 | Vendas soma a taxa de entrega do motoboy ao valor da loja ("R$ 16" para batata de R$ 13 + entrega de R$ 3) (vendas) | 11 | Pendente | | Incerto: no dinheiro a loja pode repassar a entrega. Separar loja e entrega, ou dizer que o total inclui a entrega. |
