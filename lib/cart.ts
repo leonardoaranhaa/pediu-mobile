@@ -54,11 +54,22 @@ function matchesLine(item: CartItem, key: number | string) {
   return cartLineKey(item) === key;
 }
 
+/** The bag that a swap would empty: what is lost, said before asking (QA R3-36). */
+export type CartConflict = { storeName: string; itemCount?: number; subtotal?: number };
+
+function bagConflict(items: CartItem[]): CartConflict {
+  return {
+    storeName: items[0].storeName,
+    itemCount: cartItemCount(items),
+    subtotal: Math.round(cartSubtotal(items) * 100) / 100,
+  };
+}
+
 export type CartResult = {
   items: CartItem[];
   error?: string;
   /** Set when the bag holds another store's items: the screen can offer to swap the bag. */
-  conflict?: { storeName: string };
+  conflict?: CartConflict;
 };
 
 const VERTICAL_LABEL: Record<StoreKind, string> = {
@@ -88,14 +99,14 @@ export function addProductToCart(items: CartItem[], product: CartProduct, quanti
       return {
         items,
         error: `Sua sacola é de ${storeKindLabel(currentKind)}. Não misture com ${storeKindLabel(nextKind)} no mesmo pedido.`,
-        conflict: { storeName: items[0].storeName },
+        conflict: bagConflict(items),
       };
     }
     if (items[0].storeId !== nextProduct.storeId) {
       return {
         items,
         error: "Seu pedido só pode reunir produtos da mesma loja.",
-        conflict: { storeName: items[0].storeName },
+        conflict: bagConflict(items),
       };
     }
   }

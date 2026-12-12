@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Alert: { alert: vi.fn() } }));
 
 import { addProductToCart, type CartProduct } from "../lib/cart";
-import { addOrOfferBagSwap } from "../lib/cart-swap";
+import { addOrOfferBagSwap, bagSwapLossText } from "../lib/cart-swap";
 import { rememberProductDraft, takeProductDraft } from "../lib/product-draft";
 
 const burger: CartProduct = {
@@ -24,8 +24,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe("bag from another store (R2-23)", () => {
   it("marks the refusal as a conflict naming the store in the bag", () => {
     const bag = addProductToCart([], burger).items;
-    expect(addProductToCart(bag, acai).conflict).toEqual({ storeName: "Loja Simulada 1" });
-    expect(addProductToCart(bag, banana).conflict).toEqual({ storeName: "Loja Simulada 1" });
+    expect(addProductToCart(bag, acai).conflict).toEqual({ storeName: "Loja Simulada 1", itemCount: 1, subtotal: 25 });
+    expect(addProductToCart(bag, banana).conflict).toMatchObject({ storeName: "Loja Simulada 1" });
     expect(addProductToCart(bag, burger).conflict).toBeUndefined();
   });
 
@@ -63,5 +63,14 @@ describe("product choices across sign-in (R2-86)", () => {
     expect(takeProductDraft(8)).toBeNull();
     expect(takeProductDraft(7)).toEqual({ selected: { 3: [11] }, quantity: 2 });
     expect(takeProductDraft(7)).toBeNull();
+  });
+});
+
+describe("what a bag swap empties (QA R3-36)", () => {
+  it("says how many items and how much before asking", () => {
+    expect(bagSwapLossText({ storeName: "Mercado", itemCount: 18, subtotal: 149.54 })).toBe(
+      "18 itens de Mercado (R$\u00a0149,54)",
+    );
+    expect(bagSwapLossText({ storeName: "Loja", itemCount: 1 })).toBe("1 item de Loja");
   });
 });
