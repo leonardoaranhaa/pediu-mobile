@@ -17,7 +17,14 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCartAvailability } from "@/hooks/use-cart-availability";
 import { useCheckoutDraft } from "@/hooks/use-checkout-draft";
 import { useIsOnline } from "@/hooks/use-is-online";
-import { cartFlashEligible, cartLineKey, cartNoteForOrder } from "@/lib/cart";
+import {
+  CART_WEIGHT_NOTE,
+  cartFlashEligible,
+  cartLineByMeasure,
+  cartLineKey,
+  cartNoteForOrder,
+  cartLineLabel,
+} from "@/lib/cart";
 import { brl } from "@/lib/order-copy";
 import { cancellationPolicyCopy, deliverySummaryCopy } from "@/lib/checkout-copy";
 import { confirmAction } from "@/lib/confirm";
@@ -526,7 +533,11 @@ export default function CheckoutScreen() {
               {quote.data.items.map((item) => (
                 <View key={item.productId} style={row}>
                   <Text style={[s.muted, { flex: 1 }]}>
-                    {item.quantity} × {item.name}
+                    {cartLineLabel({
+                      quantity: item.quantity,
+                      name: item.name,
+                      saleUnit: items.find((line) => line.id === item.productId)?.saleUnit,
+                    })}
                   </Text>
                   <Text style={valueStyles.value}>{money(item.lineTotal)}</Text>
                 </View>
@@ -583,6 +594,7 @@ export default function CheckoutScreen() {
                   {money(quote.data.total)}
                 </Text>
               </View>
+              {items.some(cartLineByMeasure) ? <Text style={s.muted}>{CART_WEIGHT_NOTE}</Text> : null}
             </View>
           </>
         ) : (
@@ -592,7 +604,7 @@ export default function CheckoutScreen() {
               {items.map((item) => (
                 <View key={cartLineKey(item)} style={row}>
                   <Text style={[s.muted, valueStyles.label]}>
-                    {item.quantity} × {item.name}
+                    {cartLineLabel(item)}
                   </Text>
                   <Text style={valueStyles.value}>
                     {money(Number(item.price) * item.quantity)}
@@ -620,7 +632,7 @@ export default function CheckoutScreen() {
           {unavailableItems.map((item) => (
             <View key={cartLineKey(item)} style={{ gap: 6 }}>
               <Text style={{ color: PEDIU.danger, fontWeight: "900" }}>
-                {item.quantity} × {item.name} · esgotado
+                {cartLineLabel(item)} · esgotado
               </Text>
               <OutlineButton
                 title={`Tirar ${item.name} da sacola`}

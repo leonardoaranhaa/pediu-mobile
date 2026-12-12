@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addProductToCart, cartDeliveryFee, cartFlashEligible, cartItemCount, cartStoreKind, cartSubtotal, cartTotal, cartNoteForOrder, updateCartNote, updateCartQuantity, type CartProduct } from "../lib/cart";
+import { addProductToCart, cartDeliveryFee, cartLineLabel, cartQuantityLabel, cartUnitPriceLabel, cartFlashEligible, cartItemCount, cartStoreKind, cartSubtotal, cartTotal, cartNoteForOrder, updateCartNote, updateCartQuantity, type CartProduct } from "../lib/cart";
 
 const burger: CartProduct = {
   id: 1,
@@ -90,5 +90,24 @@ describe("cart domain", () => {
     const again = addProductToCart(bag, grande).items;
     expect(again).toHaveLength(2);
     expect(again.find((item) => item.options?.[0]?.id === 12)?.quantity).toBe(2);
+  });
+});
+
+describe("items sold by weight in the bag (QA R3-35)", () => {
+  const banana = { quantity: 2, name: "Banana prata", price: "6.90", saleUnit: "kg" };
+  it("says kilos, not pieces", () => {
+    expect(cartQuantityLabel(banana)).toBe("2 kg");
+    expect(cartLineLabel(banana)).toBe("2 kg · Banana prata");
+    expect(cartUnitPriceLabel(banana)).toBe("R$ 6,90 / kg");
+    expect(cartLineLabel({ quantity: 2, name: "X-Burguer" })).toBe("2 × X-Burguer");
+    expect(cartUnitPriceLabel({ price: "10" })).toBe("R$ 10,00 cada");
+  });
+
+  it("counts a weighed line as one item", () => {
+    const items = [
+      { ...banana, id: 1, storeId: 5, storeName: "M", category: "Hortifruti", deliveryFee: "0" },
+      { id: 2, storeId: 5, storeName: "M", name: "Arroz", category: "Mercearia", price: "20", deliveryFee: "0", quantity: 3 },
+    ];
+    expect(cartItemCount(items)).toBe(4);
   });
 });

@@ -1,3 +1,6 @@
+// Relative on purpose: vitest resolves this file without the "@/" alias.
+import { formatCatalogPrice, normalizeSaleUnit, SALE_UNIT_LABELS } from "../shared/market-units";
+
 export type StoreKind = "restaurant" | "market" | "service";
 
 export type CartOption = {
@@ -144,9 +147,48 @@ export function cartTotal(items: CartItem[]): number {
   return cartSubtotal(items) + cartDeliveryFee(items);
 }
 
-export function cartItemCount(items: CartItem[]): number {
-  return items.reduce((total, item) => total + item.quantity, 0);
+/** Sold by weight or volume: the quantity is kilos or liters, not pieces. */
+export function cartLineByMeasure(item: { saleUnit?: string | null }): boolean {
+  const unit = normalizeSaleUnit(item.saleUnit);
+  return unit === "kg" || unit === "g" || unit === "L" || unit === "ml";
 }
+
+/**
+ * Items in the bag. A line sold by kg or liter counts once: 2 kg of banana
+ * is one item, not two (QA R3-35).
+ */
+export function cartItemCount(items: CartItem[]): number {
+  return items.reduce((total, item) => total + (cartLineByMeasure(item) ? 1 : item.quantity), 0);
+}
+
+/** "2 kg", "3 cx" or "2" for the quantity of a bag line (QA R3-35). */
+export function cartQuantityLabel(item: { quantity: number; saleUnit?: string | null }): string {
+  const unit = normalizeSaleUnit(item.saleUnit);
+  return unit === "unit" ? String(item.quantity) : `${item.quantity} ${SALE_UNIT_LABELS[unit]}`;
+}
+
+/** "2 kg · Banana prata" or "2 × X-Burguer" for an order summary line (QA R3-35). */
+export function cartLineLabel(item: { quantity: number; name: string; saleUnit?: string | null }): string {
+  return normalizeSaleUnit(item.saleUnit) === "unit"
+    ? `${item.quantity} × ${item.name}`
+    : `${cartQuantityLabel(item)} · ${item.name}`;
+}
+
+/** "R$ 6,90 / kg" for a weighed item, "R$ 6,90 cada" otherwise (QA R3-35). */
+export function cartUnitPriceLabel(item: {
+  price: string | number;
+  saleUnit?: string | null;
+  packSize?: string | number | null;
+}): string {
+  if (normalizeSaleUnit(item.saleUnit) === "unit") {
+    const amount = Number(item.price);
+    return `R$\u00a0${(Number.isFinite(amount) ? amount : 0).toFixed(2).replace(".", ",")} cada`;
+  }
+  return formatCatalogPrice(item.price, item.saleUnit, item.packSize).replace("R$ ", "R$\u00a0");
+}
+
+/** Said under the total when a line is sold by weight (QA R3-35). */
+export const CART_WEIGHT_NOTE = "Itens por peso: o peso final pode variar um pouco na separação.";
 
 export function cartStoreKind(items: CartItem[]): StoreKind | null {
   return items.length ? normalizeStoreKind(items[0].storeKind) : null;

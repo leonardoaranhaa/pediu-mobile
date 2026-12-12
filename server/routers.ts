@@ -626,6 +626,8 @@ export const appRouter = router({
               imageData: product.imageData,
               available: product.available,
               category: product.category,
+              saleUnit: product.saleUnit,
+              packSize: product.packSize,
             })),
           };
         }),

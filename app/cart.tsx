@@ -13,7 +13,14 @@ import {
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
 import { askToJoin } from "@/components/auth-prompt";
 import { useAuth } from "@/hooks/use-auth";
-import { cartLineKey, cartOptionsLabel } from "@/lib/cart";
+import {
+  CART_WEIGHT_NOTE,
+  cartLineByMeasure,
+  cartLineKey,
+  cartOptionsLabel,
+  cartQuantityLabel,
+  cartUnitPriceLabel,
+} from "@/lib/cart";
 import { useCart } from "@/providers/cart-provider";
 import { useCartAvailability } from "@/hooks/use-cart-availability";
 import { brl } from "@/lib/order-copy";
@@ -145,7 +152,7 @@ export default function CartPage() {
                       {cartOptionsLabel(item.options)}
                     </Text>
                   ) : null}
-                  <Text style={s.muted}>{money(Number(item.price))} cada</Text>
+                  <Text style={s.muted}>{cartUnitPriceLabel(item)}</Text>
                   {compactLine ? (
                     <Text style={{ color: PEDIU.ink, fontWeight: "900" }}>
                       Total: {money(Number(item.price) * item.quantity)}
@@ -171,7 +178,7 @@ export default function CartPage() {
                   </View>
                 </Pressable>
                 <Text style={{ color: PEDIU.ink, fontWeight: "900" }}>
-                  {item.quantity}
+                  {cartQuantityLabel(item)}
                 </Text>
                 <Pressable
                   onPress={() => updateQuantity(cartLineKey(item), item.quantity + 1)}
@@ -239,6 +246,7 @@ export default function CartPage() {
           <Text style={s.muted}>
             O valor final é confirmado na hora de fechar o pedido.
           </Text>
+          {items.some(cartLineByMeasure) ? <Text style={s.muted}>{CART_WEIGHT_NOTE}</Text> : null}
           {unavailableItems.length ? (
             <Text accessibilityLiveRegion="polite" style={styles.soldOut}>
               {unavailableItems.length === 1
