@@ -1320,6 +1320,43 @@ export default function CourierHomePage() {
             </Text>
             {current.order.isFlash === 1 ? <OpsBadge tone="primary">FLASH</OpsBadge> : null}
           </View>
+          {/* The step's main button comes before the map: below it, "Cheguei na
+              loja" sat under the tab bar right after accepting (QA R3-62). */}
+          {current.assignment.status === "assigned" ? (
+            <>
+              <OpsButton
+                title={
+                  arrive.isPending
+                    ? arrive.isPaused
+                      ? "Sem internet · aguardando"
+                      : "Avisando a loja..."
+                    : "Cheguei na loja"
+                }
+                onPress={() => arrive.mutate({ orderId: current.order.id })}
+                disabled={arrive.isPending}
+              />
+              <RequestNotice notice={arriveNotice} />
+            </>
+          ) : null}
+          {current.assignment.status === "arrived" ? (
+            <>
+              <OpsButton
+                title={
+                  pickup.isPending
+                    ? pickup.isPaused
+                      ? "Sem internet · aguardando"
+                      : "Confirmando..."
+                    : "Pedido retirado"
+                }
+                onPress={() => {
+                  pickup.mutate({ orderId: current.order.id });
+                  void startTracking(current.order.id, current.assignment.etaMinutes);
+                }}
+                disabled={pickup.isPending}
+              />
+              <RequestNotice notice={pickupNotice} />
+            </>
+          ) : null}
           <View>
             <RouteMap
               interactive={mapUnlocked}
@@ -1399,41 +1436,6 @@ export default function CourierHomePage() {
                 style={{ flex: 1 }}
               />
             </View>
-          ) : null}
-          {current.assignment.status === "assigned" ? (
-            <>
-              <OpsButton
-                title={
-                  arrive.isPending
-                    ? arrive.isPaused
-                      ? "Sem internet · aguardando"
-                      : "Avisando a loja..."
-                    : "Cheguei na loja"
-                }
-                onPress={() => arrive.mutate({ orderId: current.order.id })}
-                disabled={arrive.isPending}
-              />
-              <RequestNotice notice={arriveNotice} />
-            </>
-          ) : null}
-          {current.assignment.status === "arrived" ? (
-            <>
-              <OpsButton
-                title={
-                  pickup.isPending
-                    ? pickup.isPaused
-                      ? "Sem internet · aguardando"
-                      : "Confirmando..."
-                    : "Pedido retirado"
-                }
-                onPress={() => {
-                  pickup.mutate({ orderId: current.order.id });
-                  void startTracking(current.order.id, current.assignment.etaMinutes);
-                }}
-                disabled={pickup.isPending}
-              />
-              <RequestNotice notice={pickupNotice} />
-            </>
           ) : null}
           {headingToCustomer ? (
             <View style={{ gap: 10 }}>
