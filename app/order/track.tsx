@@ -15,6 +15,7 @@ import {
   customerCourierLine,
   customerOrderStatusLabel,
   orderDiscountLine,
+  paymentMethodName,
   orderStatusCopy,
   paymentStatusLabel,
   trackRefreshMs,
@@ -301,7 +302,7 @@ export default function TrackOrderPage() {
           </View>
         </View>
         {query.data.paymentLabel ? (
-          <Text style={s.muted}>Pagamento: {query.data.paymentLabel}</Text>
+          <Text style={s.muted}>Forma de pagamento: {query.data.paymentLabel}</Text>
         ) : null}
         {query.data.deliveryAddress ? (
           <Text style={s.muted}>Entrega: {query.data.deliveryAddress}</Text>
@@ -320,12 +321,7 @@ export default function TrackOrderPage() {
               Pagamento: {paymentStatusLabel(paymentQuery.data.status)}
             </Text>
             <Text style={s.muted}>
-              Método:{" "}
-              {paymentQuery.data.method === "pix"
-                ? "PIX"
-                : paymentQuery.data.method === "card"
-                  ? "Cartão"
-                  : "Dinheiro"}
+              Método: {paymentMethodName(paymentQuery.data.method)}
             </Text>
             {paymentQuery.data.method === "pix" &&
             paymentQuery.data.status === "pending" &&

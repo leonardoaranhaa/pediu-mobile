@@ -51,6 +51,26 @@ export function orderStatusCopy(status: string) {
   };
 }
 
+/** The payment method by name: card on delivery is not cash (QA R3-60). */
+export function paymentMethodName(method: string | null | undefined): string {
+  switch (method) {
+    case "pix":
+      return "PIX";
+    case "cash":
+      return "Dinheiro";
+    case "card_credit":
+      return "Cartão de crédito na entrega";
+    case "card_debit":
+      return "Cartão de débito na entrega";
+    case "card":
+      return "Cartão";
+    case "fiado":
+      return "Fiado";
+    default:
+      return "A confirmar";
+  }
+}
+
 export function paymentStatusLabel(status: string) {
   switch (status) {
     case "paid":

@@ -11,6 +11,7 @@ import {
   customerOrderStatusLabel,
   orderDiscountLine,
   orderMoneyLines,
+  paymentMethodName,
   STORE_ORDER_OFFLINE,
 } from "../lib/order-copy";
 
@@ -135,5 +136,14 @@ describe("store order card money lines (QA R3-59)", () => {
   it("leaves out what the order does not have", () => {
     expect(orderMoneyLines({ fulfillmentMode: "pickup", deliveryFeeSnapshot: "7.00" })).toEqual([]);
     expect(orderMoneyLines({})).toEqual([]);
+  });
+});
+
+describe("payment method on the tracking screen (QA R3-60)", () => {
+  it("does not call card on delivery cash", () => {
+    expect(paymentMethodName("card_debit")).toBe("Cartão de débito na entrega");
+    expect(paymentMethodName("card_credit")).toBe("Cartão de crédito na entrega");
+    expect(paymentMethodName("cash")).toBe("Dinheiro");
+    expect(paymentMethodName("pix")).toBe("PIX");
   });
 });
