@@ -176,12 +176,12 @@ export default function RegisterScreen() {
             keyboardType="email-address"
           />
           <Field
-            label="Telefone (opcional)"
+            label="Telefone com DDD (opcional)"
             value={phone}
             onChangeText={(value) => setPhone(maskPhoneTyping(value))}
             onBlur={() => setTouched((current) => ({ ...current, phone: true }))}
             error={shownError("phone")}
-            placeholder={`Com DDD, ex.: ${PHONE_EXAMPLE}`}
+            placeholder={`Ex.: ${PHONE_EXAMPLE}`}
             keyboardType="phone-pad"
             autoComplete="tel"
           />

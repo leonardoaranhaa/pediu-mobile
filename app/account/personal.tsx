@@ -102,11 +102,13 @@ export default function PersonalDataPage() {
       <Text style={s.sectionTitle}>Telefone</Text>
       <Text style={s.muted}>A loja e o entregador usam este número se precisarem falar com você sobre um pedido.</Text>
       <Field
-        label="TELEFONE"
+        // "Com DDD" goes in the label: in the placeholder it pushed the example
+        // past the edge with large text ("(11) 98765-") (QA R3-32).
+        label="TELEFONE COM DDD"
         value={phone}
         onChangeText={(value) => { setPhone(maskPhoneTyping(value)); setPhoneNotice(null); }}
         onBlur={() => setPhoneTouched(true)}
-        placeholder={`Com DDD, ex.: ${PHONE_EXAMPLE}`}
+        placeholder={`Ex.: ${PHONE_EXAMPLE}`}
         keyboardType="phone-pad"
         autoComplete="tel"
         error={phoneTouched && phoneChanged ? phoneProblem : undefined}
