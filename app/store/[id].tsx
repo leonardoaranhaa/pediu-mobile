@@ -14,6 +14,7 @@ import { bottomSafeInset } from "@/lib/screen-space";
 import { useCart } from "@/providers/cart-provider";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { trpc } from "@/lib/trpc";
+import { isNetworkError } from "@/lib/user-message";
 import { contentMaxWidth } from "@/lib/content-width";
 
 const T = THEMED_TOKENS;
@@ -100,17 +101,21 @@ export default function StoreScreen() {
     router.push({ pathname: "/product/[id]", params: { id: String(productId) } });
 
   if (!store || !header) {
+    // Offline the query waits (paused) instead of failing: say so instead of "not available" (QA R3-50).
+    const offline = query.fetchStatus === "paused" || (query.isError && isNetworkError(query.error));
     return (
       <View style={{ flex: 1, backgroundColor: PAGE, paddingTop: insets.top, paddingHorizontal: 16, gap: 12 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={goBack} style={{ width: 48, height: 48, justifyContent: "center" }}>
           <MaterialIcons name="arrow-back" size={22} color={T.text} />
         </Pressable>
-        <Text style={{ fontFamily: T.fontBody, fontSize: 15, color: query.error ? T.primary : T.muted, fontWeight: query.error ? "700" : "400" }}>
-          {query.isLoading
-            ? "Carregando a loja..."
-            : query.error
-              ? "Não foi possível abrir esta loja. Tente de novo."
-              : "Esta loja ainda não está disponível."}
+        <Text style={{ fontFamily: T.fontBody, fontSize: 15, color: query.error || offline ? T.primary : T.muted, fontWeight: query.error || offline ? "700" : "400" }}>
+          {offline
+            ? "Sem conexão com a internet. A loja abre sozinha quando a conexão voltar."
+            : query.isLoading
+              ? "Carregando a loja..."
+              : query.error
+                ? "Não foi possível abrir esta loja. Tente de novo."
+                : "Esta loja ainda não está disponível."}
         </Text>
       </View>
     );
