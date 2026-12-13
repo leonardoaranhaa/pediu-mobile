@@ -110,14 +110,26 @@ function nextId() {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+/**
+ * What was typed and not sent, per account and role, kept while the app is
+ * open: closing the chat with back no longer loses it (QA R3-57).
+ */
+const unsentDrafts = new Map<string, string>();
+
 export function AssistantChat({
   audience,
   onClose,
   onNavigate,
+  onLeave,
 }: {
   audience: Audience;
   onClose: () => void;
   onNavigate?: (target: AssistantNavigation) => void;
+  /**
+   * Called when a link opens another screen, so the host can open the chat
+   * again when the person comes back (QA R3-57).
+   */
+  onLeave?: () => void;
 }) {
   const { theme } = useAppPreferences();
   const cart = useCart();
@@ -139,7 +151,13 @@ export function AssistantChat({
   });
   const [lastTurnSimple, setLastTurnSimple] = useState(false);
   const simpleMode = status.data?.smart === false || lastTurnSimple;
-  const [draft, setDraft] = useState("");
+  const draftKey = `${user?.id ?? "visitante"}:${audience}`;
+  const [draft, setDraftState] = useState(() => unsentDrafts.get(draftKey) ?? "");
+  const setDraft = (value: string) => {
+    setDraftState(value);
+    if (value) unsentDrafts.set(draftKey, value);
+    else unsentDrafts.delete(draftKey);
+  };
   // Kept on the phone per account, so closing the chat or the app keeps it (R2-63).
   const { bubbles, setBubbles } = useAssistantConversation(user?.id, audience);
   const [voice, setVoice] = useState<Voice>("idle");
@@ -206,6 +224,8 @@ export function AssistantChat({
   const follow = (target?: AssistantNavigation) => {
     if (!target) return;
     onClose();
+    // These open another screen; back from it comes back to the chat.
+    if (!onNavigate || !["orders", "cart", "catalog", "store_orders"].includes(target.screen)) onLeave?.();
     if (target.screen === "search") {
       router.navigate((target.query ? { pathname: "/search", params: { q: target.query } } : "/search") as never);
       return;
@@ -231,6 +251,12 @@ export function AssistantChat({
   /** A store or product card opens its page, so an answer always leads somewhere. */
   const openCard = (card: AssistantCard) => {
     onClose();
+    onLeave?.();
+    // An order card opens the order (QA R3-57).
+    if (card.orderId) {
+      router.push({ pathname: "/order/track", params: { orderId: String(card.orderId) } });
+      return;
+    }
     if (card.productId) {
       router.push({ pathname: "/product/[id]", params: { id: String(card.productId) } } as never);
     } else if (card.storeId) {
@@ -501,7 +527,7 @@ export function AssistantChat({
                   {bubble.text}
                 </Text>
                 {bubble.cards?.map((card, index) => {
-                  const opens = Boolean(card.productId || card.storeId);
+                  const opens = Boolean(card.productId || card.storeId || card.orderId);
                   const body = (
                     <>
                       <Text style={[styles.cardTitle, { color: theme.ink }]}>{card.title}</Text>
@@ -517,7 +543,7 @@ export function AssistantChat({
                     <Pressable
                       key={key}
                       accessibilityLabel={`${card.title}${card.subtitle ? `, ${card.subtitle}` : ""}`}
-                      accessibilityHint={card.productId ? "Abre o produto" : "Abre a loja"}
+                      accessibilityHint={card.orderId ? "Abre o pedido" : card.productId ? "Abre o produto" : "Abre a loja"}
                       onPress={() => openCard(card)}
                       style={[styles.card, { borderColor: theme.line, backgroundColor: theme.card }]}
                     >

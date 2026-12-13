@@ -45,6 +45,8 @@ export type AssistantCard = {
   badge?: string;
   storeId?: number;
   productId?: number;
+  /** A card for one of the person's orders: opens it (QA R3-57). */
+  orderId?: number;
 };
 
 export type AssistantNavigation = {

@@ -61,6 +61,7 @@ function cleanCard(value: unknown): AssistantCard | null {
   if (typeof card.badge === "string") out.badge = cleanText(card.badge, 60);
   if (Number.isInteger(card.storeId)) out.storeId = card.storeId as number;
   if (Number.isInteger(card.productId)) out.productId = card.productId as number;
+  if (Number.isInteger(card.orderId)) out.orderId = card.orderId as number;
   return out;
 }
 

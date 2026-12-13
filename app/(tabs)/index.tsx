@@ -380,9 +380,17 @@ export default function HomeScreen() {
   // Web: the browser's back on Pedidos or Perfil returns to Início instead of
   // closing the app, as Android's back button already does (QA R1-50).
   const screenFocused = useRef(true);
+  // A link in the chat opened another screen: back from it opens the chat
+  // again, with the conversation (QA R3-57).
+  const reopenAssistant = useRef(0);
   useFocusEffect(
     useCallback(() => {
       screenFocused.current = true;
+      // Only a quick look (a product, the order): not hours later.
+      if (reopenAssistant.current && Date.now() - reopenAssistant.current < 10 * 60_000) {
+        setShowVoice(true);
+      }
+      reopenAssistant.current = 0;
       return () => {
         screenFocused.current = false;
       };
@@ -1860,6 +1868,9 @@ export default function HomeScreen() {
           <AssistantChat
             audience={role === "seller" ? "merchant" : isAuthenticated ? "customer" : "guest"}
             onClose={() => setShowVoice(false)}
+            onLeave={() => {
+              reopenAssistant.current = Date.now();
+            }}
             onNavigate={(target) => {
               if (target.screen === "orders") changeCustomerTab("orders");
               if (target.screen === "cart") setShowCart(true);

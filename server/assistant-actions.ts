@@ -622,6 +622,7 @@ async function listMyOrders(ctx: AssistantContext): Promise<ToolEffect> {
       subtitle: `Pedido ${order.id}`,
       amount: money(order.total),
       badge: order.status,
+      orderId: order.id,
     })),
     navigation: { screen: "orders", label: "Abrir pedidos" },
   });
