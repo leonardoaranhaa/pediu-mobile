@@ -115,6 +115,22 @@ describe("assistant suggestions without the AI model (simple mode)", () => {
     expect(turn.navigation).toMatchObject({ screen: "login" });
   });
 
+  it("answers common questions without turning them into a search (QA R3-55)", async () => {
+    expect(simpleIntent("quanto tempo falta pra chegar?", "customer")).toEqual({ kind: "orders" });
+    expect(simpleIntent("obrigada!", "customer")).toEqual({ kind: "thanks" });
+    expect(simpleIntent("qual o horário da Loja Simulada 2?", "customer")).toEqual({
+      kind: "store_hours",
+      query: "simulada",
+      number: "2",
+    });
+    expect((await ask("obrigada!", customer)).reply).toMatch(/De nada/);
+    vi.spyOn(db, "listAccountRoles").mockResolvedValue(["customer"]);
+    vi.spyOn(db, "searchAvailableProducts").mockResolvedValue(catalog as never);
+    const hours = await ask("que horas o Forno abre?", customer);
+    expect(hours.reply).toBe("Forno está aberta agora. Toque na loja para ver os horários.");
+    expect(hours.cards).toHaveLength(1);
+  });
+
   it("prepares 'Repetir último pedido' and waits for Confirmar", async () => {
     vi.spyOn(db, "listAccountRoles").mockResolvedValue(["customer"]);
     vi.spyOn(db, "listOrdersForCustomer").mockResolvedValue([

@@ -19,6 +19,8 @@ import * as db from "./db";
  */
 export type SimpleIntent =
   | { kind: "greeting" }
+  | { kind: "thanks" }
+  | { kind: "store_hours"; query: string; number?: string }
   | { kind: "nearby" }
   | { kind: "search"; query: string }
   | { kind: "orders" }
@@ -88,6 +90,24 @@ export function simpleIntent(text: string, audience: AssistantAudience): SimpleI
   if (/\b(repet\w*|mesmo pedido|pedir (de novo|outra vez|o mesmo|igual)|pedido (de novo|outra vez))\b/.test(plain)) {
     return { kind: "repeat" };
   }
+  // "Quanto tempo falta pra chegar?" is about the order, not a search (QA R3-55).
+  if (
+    /\b(quanto tempo|quanto falta|falta muito|demora|previsao|quando chega|vai chegar|ja chega)\b/.test(plain) &&
+    !/\b(horario|abre|fecha)\b/.test(plain)
+  ) {
+    return { kind: "orders" };
+  }
+  if (/^(muito )?(obrigad[oa]|brigad[oa]|valeu|agradeco|grat[oa])\b/.test(plain)) return { kind: "thanks" };
+  if (/\b(horario|horarios|abre|fecha|funciona|funcionamento|expediente)\b/.test(plain)) {
+    const name = keywords(plain).filter(
+      (word) => !/^(horarios?|abre|fecha|funciona|funcionamento|expediente|hora|horas)$/.test(word),
+    );
+    if (name.length) {
+      const number = plain.match(/\b(\d+)\b/)?.[1];
+      return { kind: "store_hours", query: name.join(" "), ...(number ? { number } : {}) };
+    }
+    return { kind: "nearby" };
+  }
   if (
     /\bpedidos\b/.test(plain) ||
     /\b(meu|ultimo|status|acompanhar|historico)\b.*\bpedido\b/.test(plain) ||
@@ -155,6 +175,33 @@ async function searchFor(query: string, ctx: AssistantContext): Promise<Assistan
     if (products.cards.length) return turn(products.text, { cards: products.cards, navigation });
   }
   return turn(`Não encontrei “${query}” nas lojas agora. ${WHAT_I_DO[ctx.audience]}`, { navigation });
+}
+
+/**
+ * "Qual o horário da Loja X?": the store named, open or closed now, with a
+ * card that opens it (where the hours are), instead of a product search
+ * (QA R3-55).
+ */
+async function storeHours(query: string, number: string | undefined, ctx: AssistantContext): Promise<AssistantTurn> {
+  const navigation: AssistantNavigation = { screen: "search", query, label: "Ver na busca" };
+  const found = await tool("search_stores", { query }, ctx);
+  const words = query.split(" ").filter(Boolean);
+  const named = found.cards.filter((card) => {
+    const name = plainText(card.title);
+    return (
+      words.every((word) => name.includes(word)) &&
+      (!number || new RegExp(`\\b${number}\\b`).test(name))
+    );
+  });
+  if (named.length === 1) {
+    const store = named[0];
+    return turn(
+      `${store.title} está ${store.badge === "Aberta" ? "aberta" : "fechada"} agora. Toque na loja para ver os horários.`,
+      { cards: named },
+    );
+  }
+  if (named.length > 1) return turn("Encontrei mais de uma loja. Qual delas?", { cards: named });
+  return turn("Não encontrei essa loja. Confira o nome ou procure na busca.", { navigation });
 }
 
 async function nearby(ctx: AssistantContext): Promise<AssistantTurn> {
@@ -240,6 +287,10 @@ export async function runSimpleAssistant(input: {
       return turn("Para falar com uma pessoa do Pediu, abra Ajuda e suporte.", {
         navigation: { screen: "help", label: "Abrir Ajuda e suporte" },
       });
+    case "thanks":
+      return turn("De nada! Se precisar, é só chamar.");
+    case "store_hours":
+      return storeHours(intent.query, intent.number, ctx);
     case "nearby":
       return nearby(ctx);
     case "search":
