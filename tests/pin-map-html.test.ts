@@ -34,3 +34,17 @@ describe("route map notice (QA R3-64)", () => {
     expect(route).not.toContain("você pode salvar");
   });
 });
+
+describe("point names fit on the route map (QA R3-76)", () => {
+  it("leaves room on the sides and above for the labels", () => {
+    const route = mapHtml(
+      [
+        { latitude: -23.55, longitude: -46.63, label: "Loja Simulada 4", color: "#E20D2A" },
+        { latitude: -23.56, longitude: -46.64, label: "Seu endereço", color: "#0A0" },
+      ],
+      false,
+    );
+    expect(route).toContain("paddingTopLeft");
+    expect(route).not.toContain("padding: [24, 24]");
+  });
+});

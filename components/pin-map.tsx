@@ -73,7 +73,12 @@ markers.forEach((marker, index) => {
   }
 });
 if (markers.length > 1) {
-  map.fitBounds(markers.map((marker) => [marker.latitude, marker.longitude]), { padding: [24, 24] });
+  // Room for the names above the points: with 24 px, "Loja Simulada 4" was cut
+  // at the left edge and "Seu endereço" touched the right one (QA R3-76).
+  map.fitBounds(markers.map((marker) => [marker.latitude, marker.longitude]), {
+    paddingTopLeft: [Math.min(96, map.getSize().x / 4), 48],
+    paddingBottomRight: [Math.min(96, map.getSize().x / 4), 16],
+  });
 }
 </script></body></html>`;
 }
