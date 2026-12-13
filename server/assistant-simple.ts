@@ -8,6 +8,7 @@ import type {
 import { performAssistantTool, type AssistantActor, type AssistantContext } from "./assistant-actions";
 import { saveAssistantConfirmation } from "./assistant-confirmations";
 import * as db from "./db";
+import { resolveStoreAvailability, todayHoursLabel } from "../shared/pilot-ops";
 
 /**
  * The assistant without the AI model ("modo simples", QA R2-16). It answers
@@ -195,10 +196,18 @@ async function storeHours(query: string, number: string | undefined, ctx: Assist
   });
   if (named.length === 1) {
     const store = named[0];
-    return turn(
-      `${store.title} está ${store.badge === "Aberta" ? "aberta" : "fechada"} agora. Toque na loja para ver os horários.`,
-      { cards: named },
-    );
+    // Say the hours themselves, not only open or closed (QA R3-55).
+    const full = store.storeId ? await db.getStoreById(store.storeId) : null;
+    const availability = full
+      ? resolveStoreAvailability({ isOpen: full.isOpen, openingHours: full.openingHours })
+      : null;
+    const today = full ? todayHoursLabel(full.openingHours) : null;
+    const open = availability ? availability.open : store.badge === "Aberta";
+    const parts = [`${store.title} está ${open ? "aberta" : "fechada"} agora.`];
+    if (today) parts.push(`Funciona ${today}.`);
+    if (!open && availability?.nextOpenLabel) parts.push(`${availability.nextOpenLabel}.`);
+    if (!today && !availability?.nextOpenLabel) parts.push("Toque na loja para ver os horários.");
+    return turn(parts.join(" "), { cards: named });
   }
   if (named.length > 1) return turn("Encontrei mais de uma loja. Qual delas?", { cards: named });
   return turn("Não encontrei essa loja. Confira o nome ou procure na busca.", { navigation });

@@ -244,6 +244,18 @@ export function resolveStoreAvailability(input: {
   return { open: false, nextOpenLabel: "Sem horário de abertura" };
 }
 
+/**
+ * A store's hours today in words, for the assistant: "hoje das 11:00 às 23:00",
+ * "hoje não abre", or null when the store set no schedule (QA R3-55).
+ */
+export function todayHoursLabel(raw: string | null | undefined, now: Date = new Date()): string | null {
+  const hours = parseOpeningHours(raw);
+  if (!hours) return null;
+  const today = hours[String(now.getDay()) as keyof OpeningHours];
+  if (!today || today.closed) return "hoje não abre";
+  return `hoje das ${today.open} às ${today.close}`;
+}
+
 export function defaultOpeningHours(): OpeningHours {
   const weekday = { open: "11:00", close: "23:00", closed: false };
   return {

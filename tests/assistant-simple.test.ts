@@ -221,3 +221,13 @@ describe("assistant suggestions without the AI model (simple mode)", () => {
     await expect(caller.pediu.assistant.status()).resolves.toEqual({ smart: true });
   });
 });
+
+describe("todayHoursLabel (QA R3-55)", () => {
+  it("says today's hours, a day off, or nothing without a schedule", async () => {
+    const { todayHoursLabel } = await import("../shared/pilot-ops");
+    const hours = JSON.stringify({ "1": { open: "11:00", close: "23:00" }, "0": { open: "11:00", close: "23:00", closed: true } });
+    expect(todayHoursLabel(hours, new Date(2026, 11, 14, 12))).toBe("hoje das 11:00 às 23:00");
+    expect(todayHoursLabel(hours, new Date(2026, 11, 13, 12))).toBe("hoje não abre");
+    expect(todayHoursLabel(null)).toBeNull();
+  });
+});
