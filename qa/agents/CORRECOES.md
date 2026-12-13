@@ -5,7 +5,22 @@ Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens 
 
 Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Voltou (R2)** / **Voltou (R3)** (estava corrigido e a rodada seguinte viu o problema de novo) · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
 
-Rodada 3: 76 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 1 pendentes, de 79. Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+Rodada 4: 0 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 2 pendentes, de 2. Rodada 3: 76 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 1 pendentes, de 79. Rodada 2: 101 corrigidos, 2 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+
+## Rodada 4 (reconferência das correções da rodada 3)
+
+Relatórios em `qa/reports/rodada-4/` (um por persona), rodados pela sessão do painel; este rastreador é atualizado aqui.
+
+| ID | Sev. | Achado | Visto por | Situação | Correção | Observação |
+|---|---|---|---|---|---|---|
+| R4-01 | P2 | Com sacola de outra loja, "Adicionar ao pedido" na folha do produto da home não mostra nada: o aviso fica atrás da folha e não oferece trocar a sacola (início) | 08 | Pendente | | Mesmo tipo do R3-48: a folha da home usa notify(result.error) em vez de addOrOfferBagSwap (app/(tabs)/index.tsx, addToCart). 3 de 3. |
+| R4-02 | P3 | Recarregar durante "Conferindo se o pedido chegou à loja..." leva ao Início com a sacola vazia sem dizer se o pedido foi; offline o "Conferindo..." fica mais de 12 s sem prazo nem botão (checkout) | 08 | Pendente | | Incerto. Sem duplicação. |
+
+### Reverificação (rodada 4)
+
+| Persona | Versão | Itens reconferidos | Resultado |
+|---|---|---|---|
+| 08-cliente-impaciente | bd82595 | R3-47, R3-48, R3-49, R3-50, R3-51 (de passagem R2-84, R2-35, R2-34) | 5 confirmados · 0 parciais · 0 voltaram. Play: 10 telas sem problema. |
 
 ## Rodada 3 (reverificação sobre a versão com as correções da rodada 2)
 
@@ -59,11 +74,11 @@ Relatórios das personas 11 e 12 ficaram em `.qa/reports/rodada-3/` e se perdera
 | R3-44 | P3 | Em Meus pedidos a barra de progresso diz "Pendente" enquanto o selo diz "Aguardando PIX" (pedidos) | 02, 06, 07 | Corrigido | 61269a7 | A primeira etapa da barra (e os textos de fonte grande e leitor de tela) diz "Aguardando PIX", como o selo. |
 | R3-45 | P3 | A tela do PIX mostra um ✓ de concluído antes do pagamento (pagamento PIX) | 02 | Corrigido | 1e26ac0 | Relógio enquanto o PIX está pendente, alerta se falhar e ✓ só com o pedido confirmado. |
 | R3-46 | P3 | Com fonte 1,4×, o endereço e a frase do Início cortam com "…" (início) | 02, 06 | Corrigido | aa1b50a | Endereço e frase do Início quebram linha com fonte grande. |
-| R3-47 | P1 | Pedido duplicado com internet ruim: o pedido é criado mas a resposta se perde, o checkout diz "Seu pedido ainda não foi enviado" e, ao voltar à sacola ou recarregar e confirmar de novo, a loja recebe dois pedidos iguais (checkout) | 08 | Corrigido | 4ad7f20 | A chave de idempotência (checkoutKey(), app/checkout.tsx:41) fica só no useState (linha 71) e não é guardada com pagamento, gorjeta e troco. Ficando na tela e tocando de novo, não duplica. A chave do checkout fica guardada com a sacola e, depois de "não foi enviado", o app confere se o pedido já existe antes de reenviar. |
-| R3-48 | P1 | Sem conta, "Adicionar ao pedido" na folha do produto da home não faz nada: o pedido de login abre atrás da folha e as escolhas se perdem ao fechá-la (início) | 08 | Corrigido | bd568e0 | Pela página da loja (/product/3) funciona. A folha de entrar aparece por cima da folha do produto para visitantes. |
-| R3-49 | P2 | Toque duplo atravessa a folha que está fechando: o segundo toque em Adicionar cai na aba Pedidos; uma vez o segundo "Pular" da abertura abriu Notificações (início / abertura) | 08 | Corrigido | 25c8476 | Toques duplos não atravessam folhas fechando nem a apresentação. |
-| R3-50 | P2 | Loja aberta sem internet diz "Esta loja ainda não está disponível." em vez de "Sem conexão" (loja) | 08 | Corrigido | 026b36e | Volta sozinha quando a internet volta. Loja aberta sem internet diz "sem conexão". |
-| R3-51 | P3 | Notificações sem conta não tem botão para entrar (notificações) | 08 | Corrigido | 956c522 | Notificações de visitante oferece entrar. |
+| R3-47 | P1 | Pedido duplicado com internet ruim: o pedido é criado mas a resposta se perde, o checkout diz "Seu pedido ainda não foi enviado" e, ao voltar à sacola ou recarregar e confirmar de novo, a loja recebe dois pedidos iguais (checkout) | 08 | Corrigido | 4ad7f20 | A chave de idempotência (checkoutKey(), app/checkout.tsx:41) fica só no useState (linha 71) e não é guardada com pagamento, gorjeta e troco. Ficando na tela e tocando de novo, não duplica. A chave do checkout fica guardada com a sacola e, depois de "não foi enviado", o app confere se o pedido já existe antes de reenviar. Rodada 4: confirmado (08; resposta perdida → o app acha o pedido pela chave, sem duplicados). |
+| R3-48 | P1 | Sem conta, "Adicionar ao pedido" na folha do produto da home não faz nada: o pedido de login abre atrás da folha e as escolhas se perdem ao fechá-la (início) | 08 | Corrigido | bd568e0 | Pela página da loja (/product/3) funciona. A folha de entrar aparece por cima da folha do produto para visitantes. Rodada 4: confirmado (08). |
+| R3-49 | P2 | Toque duplo atravessa a folha que está fechando: o segundo toque em Adicionar cai na aba Pedidos; uma vez o segundo "Pular" da abertura abriu Notificações (início / abertura) | 08 | Corrigido | 25c8476 | Toques duplos não atravessam folhas fechando nem a apresentação. Rodada 4: confirmado (08). |
+| R3-50 | P2 | Loja aberta sem internet diz "Esta loja ainda não está disponível." em vez de "Sem conexão" (loja) | 08 | Corrigido | 026b36e | Volta sozinha quando a internet volta. Loja aberta sem internet diz "sem conexão". Rodada 4: confirmado (08). |
+| R3-51 | P3 | Notificações sem conta não tem botão para entrar (notificações) | 08 | Corrigido | 956c522 | Notificações de visitante oferece entrar. Rodada 4: confirmado (08). |
 | R3-52 | P1 | "Confirmar" do assistente sempre falha: em "Repetir último pedido", Confirmar mostra "Não consegui confirmar agora" e a API responde 500 em pediu.assistant.confirm; Cancelar também dá 500 (3 de 3) (assistente) | 03 | Corrigido | 5d61d47 | Causa provável pelo log: new Date dentro de um sql`` em server/assistant-confirmations.ts:161, recusado pelo driver; deve quebrar toda confirmação do assistente (loja e motoboy também). Pelo código, se funcionasse, faria o pedido na hora em PIX sem mostrar pagamento, endereço nem valor. Causa era a data dentro de sql`` (trocado por gt()); o Confirmar agora mostra pagamento, endereço e valor antes de pedir. |
 | R3-53 | P2 | Depois de abrir o assistente pela Ajuda, o voltar cai no Início com o endereço em /?tab=profile (ajuda / assistente) | 03 | Corrigido | 3b8948d | Mesma família do R3-25; sem abrir o chat, a Ajuda volta certo ao Perfil. Fechar o assistente aberto pela Ajuda não troca mais a aba Perfil pelo Início (o hook de voltar ignora o voltar quando o Início não está à vista). |
 | R3-54 | P3 | Conversa reaberta mostra "Toque em Confirmar" sem o botão Confirmar (assistente) | 03 | Corrigido | 59f0795 | Conversa reaberta diz "Esta confirmação não vale mais. Se ainda quiser, peça de novo." |
