@@ -254,7 +254,7 @@ export default function AddressesPage() {
         <View style={{ flex: stackFields ? undefined : 1 }}><Field label="RUA" value={form.street} onChangeText={(value) => setField("street", value)} onBlur={leave("street")} error={shown("street")} placeholder="Ex.: Rua das Flores" /></View>
         <View style={{ width: stackFields ? undefined : 96 }}><Field label="NÚMERO" value={form.number} onChangeText={(value) => setField("number", value)} onBlur={leave("number")} error={shown("number")} placeholder="Ex.: 100" /></View>
       </View>
-      <Field label="COMPLEMENTO" value={form.complement} onChangeText={(value) => setField("complement", value)} placeholder="Ex.: Apto 12, bloco B (se tiver)" />
+      <Field label="COMPLEMENTO (SE TIVER)" value={form.complement} onChangeText={(value) => setField("complement", value)} placeholder="Ex.: Apto 12, bloco B" />
       <Field label="BAIRRO" value={form.neighborhood} onChangeText={(value) => setField("neighborhood", value)} onBlur={leave("neighborhood")} error={shown("neighborhood")} placeholder="Ex.: Centro" />
       <View style={{ flexDirection: stackFields ? "column" : "row", gap: 10 }}>
         <View style={{ flex: stackFields ? undefined : 1 }}><Field label="CIDADE" value={form.city} onChangeText={(value) => setField("city", value)} onBlur={leave("city")} error={shown("city")} placeholder="Ex.: São Paulo" /></View>
