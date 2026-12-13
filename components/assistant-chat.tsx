@@ -146,6 +146,14 @@ export function AssistantChat({
   const [voiceNote, setVoiceNote] = useState("");
   const recognitionRef = useRef<WebRecognition | null>(null);
   const scrollRef = useRef<ScrollView>(null);
+  // The "no internet" voice notice goes away once the connection is back (QA R3-56).
+  useEffect(() => {
+    if (online) setVoiceNote((note) => (note === VOICE_OFFLINE ? "" : note));
+  }, [online]);
+  // A notice below the thread shrinks it: keep the last message in view (QA R3-56).
+  useEffect(() => {
+    scrollRef.current?.scrollToEnd({ animated: true });
+  }, [voiceNote, online]);
   const busy = chat.isPending || confirm.isPending || cancel.isPending || transcribe.isPending;
   const listening = voice === "listening" || recorderState.isRecording;
 
