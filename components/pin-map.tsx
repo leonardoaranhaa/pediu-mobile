@@ -7,6 +7,13 @@ import { LEAFLET_CSS, LEAFLET_ICONS, LEAFLET_JS } from "./leaflet-assets";
 export const MAP_UNAVAILABLE_MESSAGE =
   "Não conseguimos carregar o mapa agora. Confira a internet. O ponto continua marcado e você pode salvar.";
 
+/**
+ * The same notice on a map that only shows the route (courier, tracking):
+ * there is nothing to save there (QA R3-64).
+ */
+export const ROUTE_MAP_UNAVAILABLE_MESSAGE =
+  "Não conseguimos carregar o mapa agora. Confira a internet. Os endereços continuam escritos na tela.";
+
 type Point = { latitude: number; longitude: number };
 type Marker = Point & { label: string; color: string };
 
@@ -17,7 +24,7 @@ export function mapHtml(markers: Marker[], draggable: boolean) {
 <style>${LEAFLET_CSS}</style>
 <style>html,body,#map{margin:0;height:100%;background:#e7efe4}
 #pediu-map-off{display:none;position:absolute;left:12px;right:12px;bottom:12px;z-index:1000;padding:10px 12px;border-radius:12px;background:#fff;color:#1d1d1b;font:600 14px/1.35 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)}</style>
-</head><body><div id="map"></div><div id="pediu-map-off" role="status">${MAP_UNAVAILABLE_MESSAGE}</div>
+</head><body><div id="map"></div><div id="pediu-map-off" role="status">${draggable ? MAP_UNAVAILABLE_MESSAGE : ROUTE_MAP_UNAVAILABLE_MESSAGE}</div>
 <script>${LEAFLET_JS}</script>
 <script>
 // Leaflet ships inside the app (no unpkg, QA R3-33); only the tiles need the internet.

@@ -1381,7 +1381,8 @@ export default function CourierHomePage() {
                   position: "absolute",
                   top: 8,
                   right: 8,
-                  minHeight: 44,
+                  // 48 dp like the other buttons (QA R3-64).
+                  minHeight: 48,
                   paddingHorizontal: 14,
                   borderRadius: 999,
                   flexDirection: "row",
