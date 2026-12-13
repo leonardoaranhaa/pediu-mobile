@@ -182,15 +182,22 @@ export default function CheckoutScreen() {
     navigatedRef.current = true;
     checkoutDraft.clear();
     clear();
-    router.dismissAll();
-    router.push({
-      pathname: "/order/success",
+    const success = {
+      pathname: "/order/success" as const,
       params: {
         orderId: String(result.orderId),
         paymentId: paymentId ? String(paymentId) : "",
         total: result.total ?? quote.data?.total ?? "",
       },
-    });
+    };
+    // After a reload the checkout is the only screen: dismissing it first left the
+    // customer on Início with an empty bag and no word on the order (QA R4-02).
+    if (router.canDismiss()) {
+      router.dismissAll();
+      router.push(success);
+    } else {
+      router.replace(success);
+    }
   };
   // When the answer to "Confirmar pedido" is lost, or the checkout comes back
   // with the key of an earlier attempt, ask the server whether that order
@@ -198,6 +205,8 @@ export default function CheckoutScreen() {
   const [recovery, setRecovery] = useState<{
     reason: "lost" | "resume";
     state: "checking" | "not_found";
+    /** The check itself has no connection yet; it keeps trying (QA R4-02). */
+    offline?: boolean;
   } | null>(null);
   const createOrder = trpc.pediu.orders.create.useMutation({
     networkMode: "always",
@@ -225,8 +234,14 @@ export default function CheckoutScreen() {
           );
         })
         .catch(() => {
-          // Still no connection: ask again in a moment.
-          if (active) retry = setTimeout(check, 5000);
+          // Still no connection: say so and ask again in a moment.
+          if (!active) return;
+          setRecovery((current) =>
+            current && current.state === "checking" && !current.offline
+              ? { ...current, offline: true }
+              : current,
+          );
+          retry = setTimeout(check, 5000);
         });
     };
     check();
@@ -463,12 +478,16 @@ export default function CheckoutScreen() {
   const offlineOrderError = Boolean(createOrder.error && isNetworkError(createOrder.error));
   // The request left the phone: it may have reached the store, so the screen
   // checks before saying it was not sent (QA R3-47).
+  // Without internet the check waits; say so instead of a "Conferindo..." with no end,
+  // also after a reload (QA R4-02).
   const lostAnswerNotice =
-    recovery?.reason === "lost"
-      ? recovery.state === "checking"
-        ? "A conexão caiu antes da resposta. Conferindo se o pedido chegou à loja..."
-        : "O pedido não chegou à loja. Toque em Confirmar pedido de novo."
-      : "";
+    recovery?.state === "checking" && recovery.offline
+      ? "Sem internet para conferir se o pedido chegou à loja. Não confirme de novo: quando a conexão voltar, a gente confere sozinho. Você também pode ver em Pedidos."
+      : recovery?.reason === "lost"
+        ? recovery.state === "checking"
+          ? "A conexão caiu antes da resposta. Conferindo se o pedido chegou à loja..."
+          : "O pedido não chegou à loja. Toque em Confirmar pedido de novo."
+        : "";
   const offlineNotice =
     submitNotice || lostAnswerNotice || (offlineOrderError ? OFFLINE_ORDER_NOTICE : "");
   const checkingPlacedOrder = recovery?.state === "checking";
