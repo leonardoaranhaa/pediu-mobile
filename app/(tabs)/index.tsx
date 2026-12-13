@@ -214,6 +214,16 @@ const CATEGORIES = [
   { label: "Saudável", query: "Saudável", image: FOOD_ASSETS.acai },
 ];
 
+/**
+ * The first step of the order bar says "Aguardando PIX" while the PIX is
+ * unpaid, the same word as the badge and the tracking screen (QA R3-44).
+ */
+function progressStepLabel(status: string, order: object) {
+  return status === "Pendente" && (order as { pixPending?: boolean }).pixPending
+    ? "Aguardando PIX"
+    : status;
+}
+
 export default function HomeScreen() {
   const { user, nameConfirmed, isAuthenticated, refresh: refreshAuth } = useAuth();
   const insets = useSafeAreaInsets();
@@ -2478,7 +2488,7 @@ function CustomerOrders({
                   aria-valuemin={1}
                   aria-valuemax={progress.length}
                   aria-valuenow={Math.max(0, progress.indexOf(order.status)) + 1}
-                  aria-valuetext={`Etapa ${Math.max(0, progress.indexOf(order.status)) + 1} de ${progress.length}: ${order.status}`}
+                  aria-valuetext={`Etapa ${Math.max(0, progress.indexOf(order.status)) + 1} de ${progress.length}: ${progressStepLabel(order.status, order)}`}
                 >
                   <View
                     style={[
@@ -2494,7 +2504,7 @@ function CustomerOrders({
                     importantForAccessibility="no-hide-descendants"
                     style={[styles.muted, t.muted]}
                   >
-                    {`Etapa ${Math.max(0, progress.indexOf(order.status)) + 1} de ${progress.length} · ${order.status}`}
+                    {`Etapa ${Math.max(0, progress.indexOf(order.status)) + 1} de ${progress.length} · ${progressStepLabel(order.status, order)}`}
                   </Text>
                 ) : (
                   <View
@@ -2505,7 +2515,7 @@ function CustomerOrders({
                   >
                     {progress.map((status) => (
                       <Text key={status} style={[styles.progressLabelsText, t.muted]}>
-                        {status}
+                        {progressStepLabel(status, order)}
                       </Text>
                     ))}
                   </View>
