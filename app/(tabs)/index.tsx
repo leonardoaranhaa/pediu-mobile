@@ -31,6 +31,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { useLargeText } from "@/lib/large-text";
 import { Pressable } from "@/components/pressable";
 import { OpeningHoursEditor } from "@/components/opening-hours-editor";
 import { PinMap } from "@/components/pin-map";
@@ -216,13 +217,13 @@ const CATEGORIES = [
 ];
 
 /**
- * The first step of the order bar says "Aguardando PIX" while the PIX is
- * unpaid, the same word as the badge and the tracking screen (QA R3-44).
+ * Short name of a step under the order bar. The first step says "Aguardando PIX"
+ * while the PIX is unpaid (QA R3-44) and "Recebido" otherwise, the badge's word,
+ * never the internal "Pendente" (QA R4-10).
  */
 function progressStepLabel(status: string, order: object) {
-  return status === "Pendente" && (order as { pixPending?: boolean }).pixPending
-    ? "Aguardando PIX"
-    : status;
+  if (status !== "Pendente") return status;
+  return (order as { pixPending?: boolean }).pixPending ? "Aguardando PIX" : "Recebido";
 }
 
 /**
@@ -2400,7 +2401,7 @@ function CustomerOrders({
     muted: { color: theme.muted },
   };
   // Large text: one "Etapa 2 de 6" line instead of six labels that run together (QA R3-65).
-  const largeText = useWindowDimensions().fontScale > 1.15;
+  const largeText = useLargeText();
   const progress: OrderStatus[] = [
     "Pendente",
     "Aceito",
@@ -2535,7 +2536,7 @@ function CustomerOrders({
                   aria-valuemin={1}
                   aria-valuemax={progress.length}
                   aria-valuenow={Math.max(0, progress.indexOf(order.status)) + 1}
-                  aria-valuetext={`Etapa ${Math.max(0, progress.indexOf(order.status)) + 1} de ${progress.length}: ${progressStepLabel(order.status, order)}`}
+                  aria-valuetext={`Etapa ${Math.max(0, progress.indexOf(order.status)) + 1} de ${progress.length}: ${customerOrderStatusLabel(order.status, (order as { pixPending?: boolean }).pixPending)}`}
                 >
                   <View
                     style={[
@@ -2551,7 +2552,7 @@ function CustomerOrders({
                     importantForAccessibility="no-hide-descendants"
                     style={[styles.muted, t.muted]}
                   >
-                    {`Etapa ${Math.max(0, progress.indexOf(order.status)) + 1} de ${progress.length} · ${progressStepLabel(order.status, order)}`}
+                    {`Etapa ${Math.max(0, progress.indexOf(order.status)) + 1} de ${progress.length} · ${customerOrderStatusLabel(order.status, (order as { pixPending?: boolean }).pixPending)}`}
                   </Text>
                 ) : (
                   <View
