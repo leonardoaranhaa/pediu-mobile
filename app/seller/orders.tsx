@@ -11,6 +11,7 @@ import {
   courierDisplayName,
   courierIsAssigned,
   orderMoneyLines,
+  STORE_SEARCHING_HINT,
   storeCourierLine,
 } from "@/lib/order-copy";
 import { userFacingError } from "@/lib/user-message";
@@ -294,17 +295,20 @@ export default function SellerOrdersPage() {
                               <Text style={s.muted}>
                                 {storeCourierLine(order.courierStage) ?? "Procurando motoboy…"}
                               </Text>
-                              <OpsButton
-                                title={
-                                  callCourier.isPending && callCourier.variables?.orderId === order.id
-                                    ? "Chamando..."
-                                    : order.courierStage === "searching"
-                                      ? "Chamar de novo"
+                              {/* An offer is out: say so instead of a button next to "Procurando motoboy…" (QA R4-03). */}
+                              {order.courierStage === "searching" ? (
+                                <Text style={s.muted}>{STORE_SEARCHING_HINT}</Text>
+                              ) : (
+                                <OpsButton
+                                  title={
+                                    callCourier.isPending && callCourier.variables?.orderId === order.id
+                                      ? "Chamando..."
                                       : "Chamar motoboy"
-                                }
-                                onPress={() => callCourier.mutate({ orderId: order.id })}
-                                disabled={callCourier.isPending}
-                              />
+                                  }
+                                  onPress={() => callCourier.mutate({ orderId: order.id })}
+                                  disabled={callCourier.isPending}
+                                />
+                              )}
                               {callCourier.isError && callCourier.variables?.orderId === order.id ? (
                                 <Text
                                   accessibilityLiveRegion="polite"

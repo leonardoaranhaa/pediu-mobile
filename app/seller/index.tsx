@@ -12,7 +12,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useStoreOrderStatus } from "@/hooks/use-store-order-status";
 import { trpc } from "@/lib/trpc";
 import { useAppPreferences } from "@/lib/app-preferences";
-import { courierIsAssigned, orderMoneyLines, storeCourierLine } from "@/lib/order-copy";
+import { courierIsAssigned, orderMoneyLines, STORE_SEARCHING_HINT, storeCourierLine } from "@/lib/order-copy";
 import { sellerStoreStatus } from "@/lib/store-status";
 import {
   Card,
@@ -98,6 +98,8 @@ function SellerOrderCard({
   const isReady = order.status === "Pronto";
   // Once a courier took the ride the store follows it instead of calling again.
   const courierOnIt = delivery && courierIsAssigned(order.courierStage);
+  // An offer is out: the call went by itself, so no "Chamar motoboy" next to "Procurando motoboy…" (QA R4-03).
+  const searching = delivery && isReady && order.courierStage === "searching";
   const courierLine = delivery
     ? storeCourierLine(
         order.status === "A caminho" ? "to_customer" : order.courierStage,
@@ -187,9 +189,11 @@ function SellerOrderCard({
         />
       ) : null}
       {courierLine && isReady && !courierOnIt ? (
-        <Text style={{ fontFamily: "Nunito", color: theme.muted }}>{courierLine}</Text>
+        <Text style={{ fontFamily: "Nunito", color: theme.muted }}>
+          {searching ? `${courierLine} ${STORE_SEARCHING_HINT}` : courierLine}
+        </Text>
       ) : null}
-      {next || (isReady && delivery && !courierOnIt) ? (
+      {next || (isReady && delivery && !courierOnIt && !searching) ? (
         <View style={{ flexDirection: "row", gap: 10 }}>
           <OpsButton
             title={

@@ -145,6 +145,13 @@ export function storeCourierLine(
   }
 }
 
+/**
+ * Said under "Procurando motoboy…" while an offer is out: the call already went
+ * by itself, so the store has nothing to tap (QA R4-03).
+ */
+export const STORE_SEARCHING_HINT =
+  "Os motoboys por perto já receberam a oferta. Não precisa tocar em nada.";
+
 /** What the customer reads about the courier while the order is ready, or null. */
 export function customerCourierLine(
   stage: string | null | undefined,
