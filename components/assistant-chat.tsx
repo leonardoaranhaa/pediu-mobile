@@ -25,7 +25,7 @@ import { useAssistantConversation } from "@/hooks/use-assistant-conversation";
 import { useAuth } from "@/hooks/use-auth";
 import { useDismissOnBack } from "@/hooks/use-dismiss-on-back";
 import { useIsOnline } from "@/hooks/use-is-online";
-import { ASSISTANT_CONFIRMATION_DROPPED, assistantHistory, type ChatBubble } from "@/lib/assistant-conversation";
+import { ASSISTANT_CONFIRMATION_DROPPED, assistantAnsweredLabel, assistantHistory, type ChatBubble } from "@/lib/assistant-conversation";
 import { bottomSafeInset } from "@/lib/screen-space";
 import { cartLineKey, type CartProduct } from "@/lib/cart";
 import { useAppPreferences } from "@/lib/app-preferences";
@@ -316,9 +316,16 @@ export function AssistantChat({
   const sendRef = useRef(send);
   sendRef.current = send;
 
-  const onConfirm = async (pending: AssistantPending) => {
+  // A used question loses its buttons, so they no longer look active (QA R4-06).
+  const markAnswered = (id: string, answered: "confirmed" | "cancelled") =>
+    setBubbles((current) =>
+      current.map((item) => (item.id === id ? { ...item, pending: undefined, answered } : item)),
+    );
+
+  const onConfirm = async (bubbleId: string, pending: AssistantPending) => {
     try {
       const turn = await confirm.mutateAsync({ token: pending.token, cart: cartPayload });
+      markAnswered(bubbleId, "confirmed");
       showTurn(turn);
     } catch (error) {
       say(
@@ -329,9 +336,10 @@ export function AssistantChat({
     }
   };
 
-  const onCancel = async (pending: AssistantPending) => {
+  const onCancel = async (bubbleId: string, pending: AssistantPending) => {
     try {
       const turn = await cancel.mutateAsync({ token: pending.token });
+      markAnswered(bubbleId, "cancelled");
       showTurn(turn);
     } catch {
       say("Nada foi alterado.");
@@ -555,7 +563,10 @@ export function AssistantChat({
                     </View>
                   );
                 })}
-                {bubble.confirmationDropped && !bubble.pending ? (
+                {bubble.answered && !bubble.pending ? (
+                  <Text style={{ color: theme.muted, fontWeight: "700" }}>{assistantAnsweredLabel(bubble.answered)}</Text>
+                ) : null}
+                {bubble.confirmationDropped && !bubble.pending && !bubble.answered ? (
                   <Text style={{ color: theme.muted, fontWeight: "700" }}>{ASSISTANT_CONFIRMATION_DROPPED}</Text>
                 ) : null}
                 {bubble.pending ? (
@@ -564,7 +575,7 @@ export function AssistantChat({
                       accessibilityLabel="Confirmar"
                       style={[styles.confirm, { backgroundColor: theme.primary }]}
                       disabled={busy}
-                      onPress={() => void onConfirm(bubble.pending!)}
+                      onPress={() => void onConfirm(bubble.id, bubble.pending!)}
                     >
                       <Text style={[styles.confirmText, { color: theme.onPrimary }]}>Confirmar</Text>
                     </Pressable>
@@ -572,7 +583,7 @@ export function AssistantChat({
                       accessibilityLabel="Cancelar"
                       style={[styles.confirm, { backgroundColor: theme.canvas, borderWidth: 1, borderColor: theme.line }]}
                       disabled={busy}
-                      onPress={() => void onCancel(bubble.pending!)}
+                      onPress={() => void onCancel(bubble.id, bubble.pending!)}
                     >
                       <Text style={{ color: theme.ink, fontWeight: "700" }}>Cancelar</Text>
                     </Pressable>

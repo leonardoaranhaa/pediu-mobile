@@ -26,7 +26,14 @@ export type ChatBubble = {
    * "Toque em Confirmar" with no button (QA R3-54).
    */
   confirmationDropped?: boolean;
+  /** Confirmar or Cancelar was used: the buttons give way to what happened (QA R4-06). */
+  answered?: "confirmed" | "cancelled";
 };
+
+/** Said where the buttons were, once the question was answered (QA R4-06). */
+export function assistantAnsweredLabel(answered: "confirmed" | "cancelled") {
+  return answered === "confirmed" ? "Confirmado." : "Cancelado.";
+}
 
 /** Said under a reopened question whose Confirmar was not kept (QA R3-54). */
 export const ASSISTANT_CONFIRMATION_DROPPED =
@@ -96,6 +103,7 @@ function cleanBubble(value: unknown): ChatBubble | null {
   if (bubble.failed === "offline" || bubble.failed === "error") out.failed = bubble.failed;
   if (bubble.local === true) out.local = true;
   if (bubble.confirmationDropped === true) out.confirmationDropped = true;
+  if (bubble.answered === "confirmed" || bubble.answered === "cancelled") out.answered = bubble.answered;
   return out;
 }
 

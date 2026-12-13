@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ASSISTANT_CONFIRMATION_DROPPED,
   ASSISTANT_CONVERSATION_LIMIT,
+  assistantAnsweredLabel,
   assistantConversationKey,
   assistantHistory,
   parseAssistantConversation,
@@ -88,5 +89,20 @@ describe("a reopened chat with a question that asked for Confirmar (QA R3-54)", 
     expect(restored.pending).toBeUndefined();
     expect(restored.confirmationDropped).toBe(true);
     expect(ASSISTANT_CONFIRMATION_DROPPED).toMatch(/não vale mais/);
+  });
+});
+
+describe("a question already answered with Confirmar or Cancelar (QA R4-06)", () => {
+  it("keeps what happened instead of buttons or the dropped notice", () => {
+    const raw = serializeAssistantConversation([
+      { id: "a1", role: "assistant", text: "Toque em Confirmar para repetir o último pedido.", answered: "confirmed" },
+      { id: "a2", role: "assistant", text: "Toque em Confirmar para repetir o último pedido.", answered: "cancelled" },
+    ]);
+    const [confirmed, cancelled] = parseAssistantConversation(raw);
+    expect(confirmed.answered).toBe("confirmed");
+    expect(confirmed.confirmationDropped).toBeFalsy();
+    expect(cancelled.answered).toBe("cancelled");
+    expect(assistantAnsweredLabel("confirmed")).toBe("Confirmado.");
+    expect(assistantAnsweredLabel("cancelled")).toBe("Cancelado.");
   });
 });
