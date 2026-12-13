@@ -2486,6 +2486,12 @@ function CustomerOrders({
             ) : null}
             {order.status !== "Cancelado" ? (
               <>
+                {order.status === "Entregue" && (order as { reviewRating?: number | null }).reviewRating ? (
+                  // Already rated: "Avaliado ★5" instead of "Avaliar pedido" (QA R3-63).
+                  <Text style={[styles.muted, t.text, { fontWeight: "800" }]}>
+                    {`Avaliado ${"★".repeat(Math.max(1, Math.min(5, Number((order as { reviewRating?: number | null }).reviewRating))))}`}
+                  </Text>
+                ) : (
                 <Pressable
                   accessibilityRole="button"
                   style={styles.outlineButtonSmall}
@@ -2505,6 +2511,7 @@ function CustomerOrders({
                     {order.status === "Entregue" ? "Avaliar pedido" : "Acompanhar pedido"}
                   </Text>
                 </Pressable>
+                )}
                 <View
                   style={styles.progressTrack}
                   role="progressbar"

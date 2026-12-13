@@ -3637,6 +3637,9 @@ export async function listOrdersForCustomer(
       updatedAt: orders.updatedAt,
       // "Pendente" alone does not say the store is waiting for the PIX.
       pixPending: sql<boolean>`exists (select 1 from ${payments} where ${payments.orderId} = ${orders.id} and ${payments.method} = 'pix' and ${payments.status} = 'pending')`,
+      // Stars the customer gave (the store's review first): an order already
+      // rated says "Avaliado" instead of offering "Avaliar pedido" (QA R3-63).
+      reviewRating: sql<number | null>`(select ${orderReviews.rating} from ${orderReviews} where ${orderReviews.orderId} = ${orders.id} and ${orderReviews.userId} = ${orders.customerId} order by (${orderReviews.target} = 'store') desc, ${orderReviews.id} desc limit 1)`,
     })
     .from(orders)
     .innerJoin(stores, eq(stores.id, orders.storeId))

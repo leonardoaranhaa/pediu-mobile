@@ -1785,12 +1785,19 @@ export const appRouter = router({
           const order = await db.getOrderForUser(input.orderId, ctx.user.id);
           if (!order)
             throw new Error("Pedido não encontrado ou não autorizado");
-          const [enriched, store, payment] = await Promise.all([
+          const [enriched, store, payment, reviews] = await Promise.all([
             db.enrichOrdersForStore([order]).then((rows) => rows[0]),
             db.getStoreById(order.storeId),
             // Only the customer's own payment: undefined for the store and courier.
             db.getPaymentForOrder(order.id, ctx.user.id),
+            order.status === "Entregue" && order.customerId === ctx.user.id
+              ? db.listOrderReviews(order.id)
+              : Promise.resolve([]),
           ]);
+          // An order already rated says so instead of "Avaliar pedido" (QA R3-63).
+          const ownReviews = reviews.filter((review) => review.userId === ctx.user.id);
+          const reviewRating =
+            (ownReviews.find((review) => review.target === "store") ?? ownReviews[0])?.rating ?? null;
           return {
             ...hideDeliveryCodeFrom(enriched, ctx.user.id),
             storeName: store?.name ?? null,
@@ -1798,6 +1805,7 @@ export const appRouter = router({
             // recebido" while the PIX is unpaid (QA R2-56).
             paymentId: payment?.id ?? null,
             paymentStatus: payment?.status ?? null,
+            reviewRating,
           };
         }),
       storeMine: protectedProcedure

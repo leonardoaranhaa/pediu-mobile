@@ -393,7 +393,12 @@ export default function TrackOrderPage() {
             {friendlyUserMessage(cancelOrder.error.message)}
           </Text>
         ) : null}
-        {query.data.status === "Entregue" ? (
+        {query.data.status === "Entregue" && query.data.reviewRating ? (
+          // Already rated: said, not offered again (QA R3-63).
+          <Text style={{ color: PEDIU.ink, fontWeight: "800" }}>
+            Avaliado {"★".repeat(Math.max(1, Math.min(5, query.data.reviewRating)))}. Obrigado!
+          </Text>
+        ) : query.data.status === "Entregue" ? (
           <PrimaryButton
             title="Avaliar pedido"
             onPress={() =>
