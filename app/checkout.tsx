@@ -530,14 +530,18 @@ export default function CheckoutScreen() {
           <>
             <Text style={s.muted}>Valores confirmados para este pedido.</Text>
             <View style={{ gap: 6, marginTop: 10 }}>
-              {quote.data.items.map((item) => (
-                <View key={item.productId} style={row}>
+              {quote.data.items.map((item, index) => (
+                <View key={`${item.productId}-${index}`} style={row}>
                   <Text style={[s.muted, { flex: 1 }]}>
                     {cartLineLabel({
                       quantity: item.quantity,
                       name: item.name,
                       saleUnit: items.find((line) => line.id === item.productId)?.saleUnit,
                     })}
+                    {/* The item's choices, as in the bag and the store (QA R3-41). */}
+                    {items[index]?.options?.length
+                      ? ` (${items[index].options!.map((option) => option.name).join(", ")})`
+                      : ""}
                   </Text>
                   <Text style={valueStyles.value}>{money(item.lineTotal)}</Text>
                 </View>

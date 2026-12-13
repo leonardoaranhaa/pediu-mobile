@@ -13,6 +13,7 @@ import {
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
 import { askToJoin } from "@/components/auth-prompt";
 import { useAuth } from "@/hooks/use-auth";
+import { useCheckoutDraft } from "@/hooks/use-checkout-draft";
 import {
   CART_WEIGHT_NOTE,
   cartLineByMeasure,
@@ -28,7 +29,7 @@ import { brl } from "@/lib/order-copy";
 const money = (value: number) => brl(value);
 
 export default function CartPage() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, user } = useAuth();
   const {
     items,
     hydrated,
@@ -45,6 +46,9 @@ export default function CartPage() {
     undoReplace,
     dismissReplaced,
   } = useCart();
+  // The coupon chosen at checkout stays saved for this store: the bag says so,
+  // so the estimate without it does not look like the coupon was lost (QA R3-41).
+  const savedCoupon = useCheckoutDraft(user?.id, items[0]?.storeId).draft?.couponCode;
   const { width, fontScale } = useWindowDimensions();
   // Large text or a narrow screen: the line total goes under the name, so the
   // name keeps the width and is not broken in two ("X- / Burguer") (R2-75).
@@ -269,6 +273,11 @@ export default function CartPage() {
           <Text style={s.muted}>
             O valor final é confirmado na hora de fechar o pedido.
           </Text>
+          {savedCoupon ? (
+            <Text style={{ color: PEDIU.ink, fontWeight: "800" }}>
+              Cupom {savedCoupon} salvo: o desconto entra no fechamento do pedido.
+            </Text>
+          ) : null}
           {items.some(cartLineByMeasure) ? <Text style={s.muted}>{CART_WEIGHT_NOTE}</Text> : null}
           {unavailableItems.length ? (
             <Text accessibilityLiveRegion="polite" style={styles.soldOut}>
