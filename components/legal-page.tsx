@@ -1,7 +1,8 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
-import { Text, useWindowDimensions, View } from "react-native";
+import { Text, View } from "react-native";
+import { useLargeText } from "@/lib/large-text";
 import { Card, Page, s } from "@/components/pediu-page";
 import { PediuPressable } from "@/components/pediu-motion";
 import { useAppPreferences } from "@/lib/app-preferences";
@@ -112,7 +113,7 @@ export function LegalLinkRow({
   const { theme } = useAppPreferences();
   // Large text: the decorative icon gives its room to the text, so the date does not
   // break in the middle ("30/11/202" + "6") (QA R3-70).
-  const largeText = useWindowDimensions().fontScale > 1.15;
+  const largeText = useLargeText();
   return (
     <PediuPressable
       accessibilityRole="link"

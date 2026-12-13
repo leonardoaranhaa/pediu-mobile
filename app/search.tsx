@@ -10,6 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { isLargeText } from "@/lib/large-text";
 import { Pressable } from "@/components/pressable";
 import { OrdersOfflineNotice, useOrdersOffline } from "@/components/orders-offline-notice";
 import { EmptyState } from "@/components/pediu/empty-state";
@@ -58,8 +59,8 @@ export default function SearchScreen() {
   const [maxPrice, setMaxPrice] = useState("");
   const [showPrice, setShowPrice] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
-  const { fontScale } = useWindowDimensions();
-  const largeText = fontScale > 1.15;
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const largeText = isLargeText(windowWidth, fontScale);
   // The home sends the typed term as ?q=, so the first search must already use it.
   const [filters, setFilters] = useState({
     query: initialQuery.trim(),
@@ -409,7 +410,7 @@ export default function SearchScreen() {
             </View>
           )}
           <View style={{ flex: 1, gap: 3 }}>
-            <Text style={styles.resultName} numberOfLines={2}>
+            <Text style={styles.resultName} numberOfLines={largeText ? 3 : 2}>
               {item.name}
             </Text>
             <Text style={styles.resultMeta} numberOfLines={2}>

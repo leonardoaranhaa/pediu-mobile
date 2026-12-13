@@ -1091,7 +1091,8 @@ export default function CheckoutScreen() {
             label="PRECISA DE TROCO? PARA QUANTO?"
             value={changeFor}
             onChangeText={setChangeFor}
-            placeholder="Ex.: 50,00. Deixe em branco se não precisar."
+            hint="Deixe em branco se não precisar de troco."
+            placeholder="Ex.: 50,00"
             keyboardType="decimal-pad"
           />
         ) : null}

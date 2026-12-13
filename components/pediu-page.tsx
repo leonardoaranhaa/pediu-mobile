@@ -244,31 +244,42 @@ export function Section({
 export function Field({
   label,
   error,
+  hint,
   inputRef,
   ...props
 }: TextInputProps & {
   label: string;
   /** Shown under the field, in the danger color. */
   error?: string;
+  /** Instruction shown under the label, so it is not lost in a placeholder that large text cuts (QA R3-70). */
+  hint?: string;
   /** To move the focus here, e.g. on Enter in the field above. */
   inputRef?: Ref<TextInput>;
 }) {
   const { theme } = useAppPreferences();
-  const errorId = `field-error-${useId().replace(/:/g, "")}`;
+  const fieldId = useId().replace(/:/g, "");
+  const errorId = `field-error-${fieldId}`;
+  const hintId = `field-hint-${fieldId}`;
   // Passwords can be shown, so people who see poorly can check what they typed (QA R3-73).
   const [passwordShown, setPasswordShown] = useState(false);
   const password = Boolean(props.secureTextEntry);
   // Web: the field says it is invalid and points at its message, so coming back to it
   // reads what is wrong (QA R3-71). Native reads the hint.
+  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ");
   const webErrorProps =
-    Platform.OS === "web" ? { "aria-invalid": Boolean(error), "aria-describedby": error ? errorId : undefined } : {};
+    Platform.OS === "web" ? { "aria-invalid": Boolean(error), "aria-describedby": describedBy || undefined } : {};
   return (
     <View style={{ gap: 7 }}>
       <Text style={s.label}>{label}</Text>
+      {hint ? (
+        <Text nativeID={hintId} style={{ color: theme.muted, fontSize: 13, marginTop: -3 }}>
+          {hint}
+        </Text>
+      ) : null}
       <TextInput
         ref={inputRef}
         accessibilityLabel={label}
-        accessibilityHint={error}
+        accessibilityHint={error ?? hint}
         {...webErrorProps}
         {...props}
         secureTextEntry={password && !passwordShown}
