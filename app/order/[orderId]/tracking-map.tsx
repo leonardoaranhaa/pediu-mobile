@@ -15,6 +15,13 @@ export default function TrackingMapPage() {
   const id = Number(orderId);
   const events = trpc.pediu.experience.tracking.events.useQuery({ orderId: id }, { enabled: Number.isInteger(id) && id > 0, refetchInterval: 10000 });
   const current = trpc.pediu.experience.delivery.current.useQuery({ orderId: id }, { enabled: Number.isInteger(id) && id > 0, refetchInterval: 8000 });
+  // The "Entrega a caminho" notification opens this screen: the code the courier asks for
+  // shows on top, not only at the end of Pedidos › Acompanhar pedido (QA R4-04).
+  const order = trpc.pediu.orders.get.useQuery({ orderId: id }, { enabled: Number.isInteger(id) && id > 0, refetchInterval: 15000 });
+  const deliveryCode =
+    order.data?.deliveryCode && order.data.status !== "Cancelado" && order.data.status !== "Entregue"
+      ? order.data.deliveryCode
+      : null;
   const latest = events.data?.find((event) => event.latitude != null && event.longitude != null);
   const freshness = current.data?.locationFreshness ?? "unavailable";
   const freshnessLabel = trackingFreshnessLabel(freshness);
@@ -26,6 +33,12 @@ export default function TrackingMapPage() {
       : `há ${Math.max(1, Math.round(ageSeconds / 60))} min`;
   const hasNetworkError = current.isError || events.isError;
   return <Page title="Acompanhar entrega" eyebrow="RASTREAMENTO">
+    {deliveryCode ? (
+      <Card>
+        <Text style={{ color: PEDIU.ink, fontSize: 22, fontWeight: "900" }}>Código para o motoboy: {deliveryCode}</Text>
+        <Text style={s.muted}>Diga esse código ao motoboy quando ele chegar com o pedido.</Text>
+      </Card>
+    ) : null}
     <Card>
       <RouteMap
         markers={[
