@@ -25,7 +25,7 @@ import { useAssistantConversation } from "@/hooks/use-assistant-conversation";
 import { useAuth } from "@/hooks/use-auth";
 import { useDismissOnBack } from "@/hooks/use-dismiss-on-back";
 import { useIsOnline } from "@/hooks/use-is-online";
-import { assistantHistory, type ChatBubble } from "@/lib/assistant-conversation";
+import { ASSISTANT_CONFIRMATION_DROPPED, assistantHistory, type ChatBubble } from "@/lib/assistant-conversation";
 import { bottomSafeInset } from "@/lib/screen-space";
 import { cartLineKey, type CartProduct } from "@/lib/cart";
 import { useAppPreferences } from "@/lib/app-preferences";
@@ -521,6 +521,9 @@ export function AssistantChat({
                     </View>
                   );
                 })}
+                {bubble.confirmationDropped && !bubble.pending ? (
+                  <Text style={{ color: theme.muted, fontWeight: "700" }}>{ASSISTANT_CONFIRMATION_DROPPED}</Text>
+                ) : null}
                 {bubble.pending ? (
                   <View style={styles.confirmRow}>
                     <Pressable

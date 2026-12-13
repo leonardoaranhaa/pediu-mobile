@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ASSISTANT_CONFIRMATION_DROPPED,
   ASSISTANT_CONVERSATION_LIMIT,
   assistantConversationKey,
   assistantHistory,
@@ -70,5 +71,22 @@ describe("assistant conversation kept on the phone (R2-63)", () => {
       { role: "assistant", content: "Oi! Posso ajudar." },
       { role: "user", content: "Ver meus pedidos" },
     ]);
+  });
+});
+
+describe("a reopened chat with a question that asked for Confirmar (QA R3-54)", () => {
+  it("says the confirmation is no longer valid instead of keeping a dead prompt", () => {
+    const raw = serializeAssistantConversation([
+      {
+        id: "a1",
+        role: "assistant",
+        text: "Toque em Confirmar para repetir o último pedido.",
+        pending: { token: "x.1.y", summary: "Repetir" },
+      },
+    ]);
+    const [restored] = parseAssistantConversation(raw);
+    expect(restored.pending).toBeUndefined();
+    expect(restored.confirmationDropped).toBe(true);
+    expect(ASSISTANT_CONFIRMATION_DROPPED).toMatch(/não vale mais/);
   });
 });

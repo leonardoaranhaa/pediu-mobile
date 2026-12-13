@@ -20,7 +20,17 @@ export type ChatBubble = {
   failed?: "offline" | "error";
   /** Said by the app (an error, a notice), not by the assistant: never sent as history. */
   local?: boolean;
+  /**
+   * The bubble asked for Confirmar, but confirmations are not kept on the
+   * phone: a reopened chat says the question is no longer valid instead of
+   * "Toque em Confirmar" with no button (QA R3-54).
+   */
+  confirmationDropped?: boolean;
 };
+
+/** Said under a reopened question whose Confirmar was not kept (QA R3-54). */
+export const ASSISTANT_CONFIRMATION_DROPPED =
+  "Esta confirmação não vale mais. Se ainda quiser, peça de novo.";
 
 export const ASSISTANT_CONVERSATION_PREFIX = "pediu:assistant-chat:";
 /** Bubbles kept on the phone. */
@@ -84,6 +94,7 @@ function cleanBubble(value: unknown): ChatBubble | null {
   if (navigation) out.navigation = navigation;
   if (bubble.failed === "offline" || bubble.failed === "error") out.failed = bubble.failed;
   if (bubble.local === true) out.local = true;
+  if (bubble.confirmationDropped === true) out.confirmationDropped = true;
   return out;
 }
 
@@ -91,7 +102,13 @@ function cleanBubble(value: unknown): ChatBubble | null {
 export function serializeAssistantConversation(bubbles: ChatBubble[], now = new Date()): string {
   const kept = bubbles
     .slice(-ASSISTANT_CONVERSATION_LIMIT)
-    .map((bubble) => cleanBubble({ ...bubble, pending: undefined }))
+    .map((bubble) =>
+      cleanBubble({
+        ...bubble,
+        pending: undefined,
+        confirmationDropped: bubble.confirmationDropped || Boolean(bubble.pending),
+      }),
+    )
     .filter((bubble): bubble is ChatBubble => Boolean(bubble));
   return JSON.stringify({ version: 1, savedAt: now.toISOString(), bubbles: kept });
 }
