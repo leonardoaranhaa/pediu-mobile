@@ -225,6 +225,13 @@ function progressStepLabel(status: string, order: object) {
     : status;
 }
 
+/**
+ * When a link in the assistant opened another screen. Kept outside the screen:
+ * Início can be mounted again on the way back, and a ref then started at 0, so
+ * the chat never reopened (QA R4-05, R3-57).
+ */
+let assistantLeftAt = 0;
+
 export default function HomeScreen() {
   const { user, nameConfirmed, isAuthenticated, refresh: refreshAuth } = useAuth();
   const insets = useSafeAreaInsets();
@@ -381,17 +388,16 @@ export default function HomeScreen() {
   // Web: the browser's back on Pedidos or Perfil returns to Início instead of
   // closing the app, as Android's back button already does (QA R1-50).
   const screenFocused = useRef(true);
-  // A link in the chat opened another screen: back from it opens the chat
-  // again, with the conversation (QA R3-57).
-  const reopenAssistant = useRef(0);
   useFocusEffect(
     useCallback(() => {
       screenFocused.current = true;
-      // Only a quick look (a product, the order): not hours later.
-      if (reopenAssistant.current && Date.now() - reopenAssistant.current < 10 * 60_000) {
+      // A link in the chat opened another screen: back from it opens the chat
+      // again, with the conversation (QA R3-57). Only after a quick look (a
+      // product, the order), not hours later.
+      if (assistantLeftAt && Date.now() - assistantLeftAt < 10 * 60_000) {
         setShowVoice(true);
       }
-      reopenAssistant.current = 0;
+      assistantLeftAt = 0;
       return () => {
         screenFocused.current = false;
       };
@@ -1879,7 +1885,7 @@ export default function HomeScreen() {
             audience={role === "seller" ? "merchant" : isAuthenticated ? "customer" : "guest"}
             onClose={() => setShowVoice(false)}
             onLeave={() => {
-              reopenAssistant.current = Date.now();
+              assistantLeftAt = Date.now();
             }}
             onNavigate={(target) => {
               if (target.screen === "orders") changeCustomerTab("orders");
