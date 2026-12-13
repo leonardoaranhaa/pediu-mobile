@@ -85,7 +85,9 @@ export default function MarketScreen() {
       result.cancelled
         ? "Sua sacola continua como estava."
         : result.ok
-          ? `${item.name} foi para a sacola.`
+          ? result.swapped
+            ? `Sacola trocada: ${item.name} entrou. Para desfazer, abra a sacola.`
+            : `${item.name} foi para a sacola.`
           : (result.error ?? "Não foi possível adicionar o produto."),
     );
   };

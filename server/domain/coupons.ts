@@ -45,17 +45,29 @@ export type CouponCalculation = {
   code?: string;
   discount: string;
   reason?: string;
+  /** Why it was refused: the code itself, or a bag below the coupon's minimum. */
+  refusal?: "code" | "minimum";
 };
+
+function brl(cents: number) {
+  return `R$ ${(cents / 100).toFixed(2).replace(".", ",")}`;
+}
 
 export function calculateCouponDiscount(coupon: CouponForCalculation | undefined, subtotal: number, now = Date.now()): CouponCalculation {
   if (!coupon || coupon.active !== 1 || (coupon.expiresAt && coupon.expiresAt.getTime() <= now)) {
-    return { valid: false, discount: "0.00", reason: "Cupom inválido, inativo ou expirado" };
+    return { valid: false, discount: "0.00", reason: "Cupom inválido, inativo ou expirado", refusal: "code" };
   }
 
   const subtotalCents = Math.round(subtotal * 100);
   const minimumCents = Math.round(Number(coupon.minSubtotal) * 100);
   if (subtotalCents < minimumCents) {
-    return { valid: false, discount: "0.00", reason: "Valor mínimo não atingido" };
+    // The minimum and what is missing, not only "mínimo não atingido" (QA R3-39).
+    return {
+      valid: false,
+      discount: "0.00",
+      reason: `Este cupom vale a partir de ${brl(minimumCents)} em produtos. Faltam ${brl(minimumCents - subtotalCents)}`,
+      refusal: "minimum",
+    };
   }
 
   const rawCents = coupon.type === "percentage"

@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { storeHeaderCopy } from "@/lib/store-header";
 import { minimumOrderShortfall } from "@/shared/pilot-ops";
 import { matchesSearch } from "@/shared/search-text";
+import { formatCatalogPrice } from "@/shared/market-units";
 import { cardElevation } from "@/lib/pediu-tokens";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
 import { bottomSafeInset } from "@/lib/screen-space";
@@ -281,7 +282,10 @@ export default function StoreScreen() {
                     </Text>
                   ) : null}
                   <Text style={{ marginTop: 4, fontFamily: T.fontBody, fontWeight: "800", fontSize: 16, color: product.available ? T.text : T.muted }}>
-                    {product.available ? money(product.price) : "Esgotado"}
+                    {/* "/ kg" like the Busca, so a weighed item is not read as a unit (QA R3-35). */}
+                    {product.available
+                      ? formatCatalogPrice(product.price, product.saleUnit, product.packSize)
+                      : "Esgotado"}
                   </Text>
                 </View>
                 <View style={{ width: 96, height: 96 }}>

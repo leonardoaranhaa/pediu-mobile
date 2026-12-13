@@ -697,9 +697,30 @@ export const experienceRouter = router({
       }),
     pickup: protectedProcedure
       .input(z.object({ orderId: z.number().int().positive() }))
-      .mutation(({ ctx, input }) =>
-        data.markCourierPickup(input.orderId, ctx.user.id),
-      ),
+      .mutation(async ({ ctx, input }) => {
+        const result = await data.markCourierPickup(input.orderId, ctx.user.id);
+        // "Saiu para entrega" reaches the customer outside the tracking
+        // screen too, like Aceito, Pronto and Entregue (QA R3-61).
+        if (result.dispatched) {
+          const order = await data.getOrderForUser(input.orderId, ctx.user.id);
+          if (order) {
+            try {
+              await sendPushToUser(
+                order.customerId,
+                "Entrega a caminho",
+                `O pedido #${order.id} saiu para entrega.`,
+                { type: "delivery", orderId: order.id, status: "A caminho" },
+              );
+            } catch (error) {
+              console.warn(
+                "[Delivery] Failed to notify customer about pickup:",
+                error,
+              );
+            }
+          }
+        }
+        return result;
+      }),
     complete: protectedProcedure
       .input(
         z.object({

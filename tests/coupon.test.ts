@@ -17,7 +17,9 @@ describe("coupon domain", () => {
   });
 
   it("respects the minimum subtotal", () => {
-    expect(calculateCouponDiscount(baseCoupon, 19.99)).toMatchObject({ valid: false, discount: "0.00", reason: "Valor mínimo não atingido" });
+    expect(calculateCouponDiscount(baseCoupon, 19.99)).toMatchObject({ valid: false, discount: "0.00", refusal: "minimum" });
+    // Says the minimum and what is missing (QA R3-39).
+    expect(calculateCouponDiscount(baseCoupon, 19.99).reason).toMatch(/a partir de R\$ 20,00 em produtos\. Faltam R\$ 0,01/);
   });
 
   it("caps a percentage discount at the maximum value", () => {

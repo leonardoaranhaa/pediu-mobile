@@ -4,7 +4,7 @@ import { Text, useWindowDimensions, View } from "react-native";
 import { Pressable } from "@/components/pressable";
 import { askToJoin } from "@/components/auth-prompt";
 import { Page, Card, Field, OutlineButton, PrimaryButton, s } from "@/components/pediu-page";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { confirmAction } from "@/lib/confirm";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/hooks/use-auth";
@@ -35,7 +35,21 @@ export default function AddressesPage() {
   const addresses = trpc.pediu.addresses.list.useQuery(undefined, { enabled: isAuthenticated });
   // Confirms the save in place: the form simply emptying looked like nothing happened.
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
-  const create = trpc.pediu.addresses.create.useMutation({ onSuccess: () => { resetForm(); setSavedNotice("Endereço salvo. Ele já aparece em Endereços salvos."); void addresses.refetch(); } });
+  // Opened from the checkout: once the address is saved, go back to the
+  // order instead of staying here (QA R3-38).
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const create = trpc.pediu.addresses.create.useMutation({
+    onSuccess: () => {
+      resetForm();
+      void addresses.refetch();
+      if (from === "checkout") {
+        if (router.canGoBack()) router.back();
+        else router.replace("/checkout");
+        return;
+      }
+      setSavedNotice("Endereço salvo. Ele já aparece em Endereços salvos.");
+    },
+  });
   const update = trpc.pediu.addresses.update.useMutation({ onSuccess: () => { setEditingId(null); resetForm(); setSavedNotice("Endereço atualizado."); void addresses.refetch(); } });
   const remove = trpc.pediu.addresses.delete.useMutation({ onSuccess: () => void addresses.refetch() });
   const setDefault = trpc.pediu.addresses.setDefault.useMutation({ onSuccess: () => void addresses.refetch() });

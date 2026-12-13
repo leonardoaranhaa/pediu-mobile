@@ -12,7 +12,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useStoreOrderStatus } from "@/hooks/use-store-order-status";
 import { trpc } from "@/lib/trpc";
 import { useAppPreferences } from "@/lib/app-preferences";
-import { courierIsAssigned, orderDiscountLine, storeCourierLine } from "@/lib/order-copy";
+import { courierIsAssigned, orderMoneyLines, storeCourierLine } from "@/lib/order-copy";
 import { sellerStoreStatus } from "@/lib/store-status";
 import {
   Card,
@@ -169,15 +169,11 @@ function SellerOrderCard({
             (line) =>
               `${line.quantity}× ${line.name}${line.note ? ` · ${line.note}` : ""} · ${money(line.unitPrice)}`,
           ),
+          // Delivery, tip and coupon: the total adds up (QA R2-65, R3-59).
+          ...orderMoneyLines(order),
           order.paymentLabel || "Pagamento a confirmar",
-          order.tipAmount && Number(order.tipAmount) > 0
-            ? `Gorjeta incluída: ${money(order.tipAmount)}`
-            : isFlash
-              ? "Entrega Flash"
-              : "Entrega padrão da loja",
-          // The total already has the coupon off (QA R2-65).
-          ...(orderDiscountLine(order) ? [orderDiscountLine(order) as string] : []),
-        ]}
+          isFlash ? "Entrega Flash" : "",
+        ].filter(Boolean)}
       />
       <OpsButton
         title="Ver pedido"

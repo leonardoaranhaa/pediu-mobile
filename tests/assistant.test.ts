@@ -185,6 +185,24 @@ describe("assistant tools by role", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it("does not repeat an order from a confirmation that did not show the details (R3-52)", async () => {
+    const create = vi.spyOn(db, "createOrderWithPayment");
+    const saved = await saveAssistantConfirmation({
+      userId: customer.id,
+      tool: "repeat_last_order",
+      payload: { orderId: 3 },
+      summary: "Repetir o pedido 3.",
+    });
+    const turn = await confirmAssistantTurn({
+      user: customer,
+      token: saved.token,
+      audience: "customer",
+      cart: [],
+    });
+    expect(turn.reply).toMatch(/não vale mais/);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("runs a tool loop with a fake OpenAI reply", async () => {
     vi.spyOn(db, "listAccountRoles").mockResolvedValue(["customer"]);
     vi.spyOn(db, "getPlatformSettings").mockResolvedValue({ textModel: "gpt-5-mini" } as never);

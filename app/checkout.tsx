@@ -17,7 +17,14 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCartAvailability } from "@/hooks/use-cart-availability";
 import { useCheckoutDraft } from "@/hooks/use-checkout-draft";
 import { useIsOnline } from "@/hooks/use-is-online";
-import { cartFlashEligible, cartLineKey, cartNoteForOrder } from "@/lib/cart";
+import {
+  CART_WEIGHT_NOTE,
+  cartFlashEligible,
+  cartLineByMeasure,
+  cartLineKey,
+  cartNoteForOrder,
+  cartLineLabel,
+} from "@/lib/cart";
 import { brl } from "@/lib/order-copy";
 import { cancellationPolicyCopy, deliverySummaryCopy } from "@/lib/checkout-copy";
 import { confirmAction } from "@/lib/confirm";
@@ -150,43 +157,86 @@ export default function CheckoutScreen() {
   // "always": offline the request fails at once and the screen says so,
   // instead of waiting in silence and sending the order later (R2-33).
   const createPix = trpc.pediu.payments.createPix.useMutation({ networkMode: "always" });
+  const utils = trpc.useUtils();
+  // The order was created (now or by an earlier tap whose answer was lost):
+  // set up the PIX, then leave the checkout for the success screen.
+  const finishOrder = async (result: {
+    orderId: number;
+    paymentId: number | null;
+    total?: string;
+  }) => {
+    let paymentId = result.paymentId;
+    if (paymentMethod === "pix" && result.paymentId) {
+      try {
+        const pixCharge = await createPix.mutateAsync({
+          orderId: result.orderId,
+        });
+        paymentId = pixCharge.paymentId;
+      } catch {
+        // The idempotent order key lets the customer safely retry PIX setup.
+        submittingRef.current = false;
+        return;
+      }
+    }
+    if (navigatedRef.current) return;
+    navigatedRef.current = true;
+    checkoutDraft.clear();
+    clear();
+    router.dismissAll();
+    router.push({
+      pathname: "/order/success",
+      params: {
+        orderId: String(result.orderId),
+        paymentId: paymentId ? String(paymentId) : "",
+        total: result.total ?? quote.data?.total ?? "",
+      },
+    });
+  };
+  // When the answer to "Confirmar pedido" is lost, or the checkout comes back
+  // with the key of an earlier attempt, ask the server whether that order
+  // exists before letting the customer send it again (QA R3-47).
+  const [recovery, setRecovery] = useState<{
+    reason: "lost" | "resume";
+    state: "checking" | "not_found";
+  } | null>(null);
   const createOrder = trpc.pediu.orders.create.useMutation({
     networkMode: "always",
-    onError: () => {
+    onError: (error) => {
       submittingRef.current = false;
+      if (isNetworkError(error)) setRecovery({ reason: "lost", state: "checking" });
     },
-    onSuccess: async (result) => {
-      let paymentId = result.paymentId;
-      if (paymentMethod === "pix" && result.paymentId) {
-        try {
-          const pixCharge = await createPix.mutateAsync({
-            orderId: result.orderId,
-          });
-          paymentId = pixCharge.paymentId;
-        } catch {
-          // The idempotent order key lets the customer safely retry PIX setup.
-          submittingRef.current = false;
-          return;
-        }
-      }
-      if (navigatedRef.current) return;
-      navigatedRef.current = true;
-      checkoutDraft.clear();
-      clear();
-      router.dismissAll();
-      router.push({
-        pathname: "/order/success",
-        params: {
-          orderId: String(result.orderId),
-          paymentId: paymentId ? String(paymentId) : "",
-          total: quote.data?.total ?? "",
-        },
-      });
-    },
+    onSuccess: (result) => finishOrder(result),
   });
   useEffect(() => {
-    if (!idempotencyKey) setIdempotencyKey(checkoutKey());
-  }, [idempotencyKey]);
+    if (recovery?.state !== "checking" || !idempotencyKey) return;
+    let active = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      utils.pediu.orders.byCheckoutKey
+        .fetch({ idempotencyKey }, { staleTime: 0 })
+        .then((placed) => {
+          if (!active) return;
+          if (placed) {
+            void finishOrder(placed);
+            return;
+          }
+          setRecovery((current) =>
+            current?.reason === "lost" ? { reason: "lost", state: "not_found" } : null,
+          );
+        })
+        .catch(() => {
+          // Still no connection: ask again in a moment.
+          if (active) retry = setTimeout(check, 5000);
+        });
+    };
+    check();
+    return () => {
+      active = false;
+      if (retry) clearTimeout(retry);
+    };
+    // finishOrder reads the latest screen state; the check runs once per attempt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idempotencyKey, recovery?.state, recovery?.reason]);
 
   // Choices saved on this device (payment, tip, coupon...) come back after a
   // reload or a trip to the bag (QA R2-19, R2-34). A coupon in the link wins.
@@ -200,11 +250,17 @@ export default function CheckoutScreen() {
       setFulfillment(saved.fulfillment);
       setFulfillmentMode(saved.fulfillmentMode);
       setChangeFor(saved.changeFor);
+      if (saved.idempotencyKey) {
+        setIdempotencyKey(saved.idempotencyKey);
+        setRecovery({ reason: "resume", state: "checking" });
+      }
       if (saved.couponCode && !params.coupon) {
         setCouponCode(saved.couponCode);
         setAppliedCouponCode(saved.couponCode);
       }
     }
+    // A new key only once the saved one is known, so a reload never trades it.
+    if (!saved?.idempotencyKey) setIdempotencyKey(checkoutKey());
     setDraftReady(true);
   }, [checkoutDraft.draft, checkoutDraft.loaded, draftReady, params.coupon]);
   const saveDraft = checkoutDraft.save;
@@ -217,8 +273,9 @@ export default function CheckoutScreen() {
       fulfillment,
       fulfillmentMode,
       changeFor,
+      idempotencyKey: idempotencyKey || undefined,
     });
-  }, [appliedCouponCode, changeFor, draftReady, fulfillment, fulfillmentMode, paymentMethod, saveDraft, tipAmount]);
+  }, [appliedCouponCode, changeFor, draftReady, fulfillment, fulfillmentMode, idempotencyKey, paymentMethod, saveDraft, tipAmount]);
 
   // A coupon passed in the link is applied once, so removing or editing it sticks.
   const linkedCoupon = useRef("");
@@ -295,12 +352,19 @@ export default function CheckoutScreen() {
   };
 
   const submit = () => {
-    if (submittingRef.current || createOrder.isPending || createPix.isPending) return;
+    if (
+      submittingRef.current ||
+      createOrder.isPending ||
+      createPix.isPending ||
+      recovery?.state === "checking"
+    )
+      return;
     if (!online) {
       setSubmitNotice(OFFLINE_ORDER_NOTICE);
       return;
     }
     setSubmitNotice("");
+    setRecovery(null);
     if (
       unavailableItems.length > 0 ||
       !items.length ||
@@ -382,6 +446,12 @@ export default function CheckoutScreen() {
     );
 
   const quotedTotal = quote.data ? Number(quote.data.total) : estimatedTotal;
+  // A new account has no address yet: say what to do at the top, not an
+  // error about "this address" (QA R3-34).
+  const needsFirstAddress =
+    effectiveFulfillmentMode === "delivery" &&
+    addresses.isSuccess &&
+    addresses.data.length === 0;
   const deliverySummary = deliverySummaryCopy({
     mode: effectiveFulfillmentMode,
     isFlash: quote.data?.isFlash,
@@ -391,13 +461,25 @@ export default function CheckoutScreen() {
     couponAccepted && normalizedCouponInput === appliedCouponCode,
   );
   const offlineOrderError = Boolean(createOrder.error && isNetworkError(createOrder.error));
-  const offlineNotice = submitNotice || (offlineOrderError ? OFFLINE_ORDER_NOTICE : "");
+  // The request left the phone: it may have reached the store, so the screen
+  // checks before saying it was not sent (QA R3-47).
+  const lostAnswerNotice =
+    recovery?.reason === "lost"
+      ? recovery.state === "checking"
+        ? "A conexão caiu antes da resposta. Conferindo se o pedido chegou à loja..."
+        : "O pedido não chegou à loja. Toque em Confirmar pedido de novo."
+      : "";
+  const offlineNotice =
+    submitNotice || lostAnswerNotice || (offlineOrderError ? OFFLINE_ORDER_NOTICE : "");
+  const checkingPlacedOrder = recovery?.state === "checking";
   // Why "Confirmar pedido" cannot be tapped, said right above it (QA R2-82, R2-01).
   const blockedReason = unavailableItems.length
     ? `Tire da sacola o que esgotou: ${unavailableItems.map((item) => item.name).join(", ")}.`
     : !online || quoteOffline
       ? "Sem conexão com a internet. Seu pedido ainda não foi enviado; confirme quando a conexão voltar."
-      : effectiveFulfillmentMode === "delivery" && !addressId
+      : needsFirstAddress
+        ? "Cadastre um endereço de entrega para confirmar."
+        : effectiveFulfillmentMode === "delivery" && !addressId
         ? "Escolha um endereço de entrega para confirmar."
         : quote.isError
           ? userFacingError(quote.error)
@@ -423,7 +505,18 @@ export default function CheckoutScreen() {
             <OutlineButton title="Tentar de novo" onPress={() => void quote.refetch()} />
           </>
         ) : null}
-        {quote.isError && !quoteOffline ? (
+        {needsFirstAddress ? (
+          <>
+            <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.ink, fontSize: 15, fontWeight: "800" }}>
+              Cadastre um endereço de entrega para ver a taxa e fechar o pedido.
+            </Text>
+            <PrimaryButton
+              title="Cadastrar endereço"
+              onPress={() => router.push({ pathname: "/account/addresses", params: { from: "checkout" } })}
+            />
+          </>
+        ) : null}
+        {quote.isError && !quoteOffline && !needsFirstAddress ? (
           <>
             <Text accessibilityLiveRegion="polite" style={{ color: PEDIU.danger, fontSize: 14, fontWeight: "800" }}>
               {userFacingError(quote.error)}
@@ -440,7 +533,11 @@ export default function CheckoutScreen() {
               {quote.data.items.map((item) => (
                 <View key={item.productId} style={row}>
                   <Text style={[s.muted, { flex: 1 }]}>
-                    {item.quantity} × {item.name}
+                    {cartLineLabel({
+                      quantity: item.quantity,
+                      name: item.name,
+                      saleUnit: items.find((line) => line.id === item.productId)?.saleUnit,
+                    })}
                   </Text>
                   <Text style={valueStyles.value}>{money(item.lineTotal)}</Text>
                 </View>
@@ -497,6 +594,7 @@ export default function CheckoutScreen() {
                   {money(quote.data.total)}
                 </Text>
               </View>
+              {items.some(cartLineByMeasure) ? <Text style={s.muted}>{CART_WEIGHT_NOTE}</Text> : null}
             </View>
           </>
         ) : (
@@ -506,7 +604,7 @@ export default function CheckoutScreen() {
               {items.map((item) => (
                 <View key={cartLineKey(item)} style={row}>
                   <Text style={[s.muted, valueStyles.label]}>
-                    {item.quantity} × {item.name}
+                    {cartLineLabel(item)}
                   </Text>
                   <Text style={valueStyles.value}>
                     {money(Number(item.price) * item.quantity)}
@@ -534,7 +632,7 @@ export default function CheckoutScreen() {
           {unavailableItems.map((item) => (
             <View key={cartLineKey(item)} style={{ gap: 6 }}>
               <Text style={{ color: PEDIU.danger, fontWeight: "900" }}>
-                {item.quantity} × {item.name} · esgotado
+                {cartLineLabel(item)} · esgotado
               </Text>
               <OutlineButton
                 title={`Tirar ${item.name} da sacola`}
@@ -581,7 +679,12 @@ export default function CheckoutScreen() {
               {appliedCouponCode}: {couponError.replace(/\.?$/, ".")}
             </Text>
             <Text style={s.muted}>
-              Confira o código e toque em Aplicar, ou siga sem cupom. O pedido não tem desconto enquanto isso.
+              {/* The hint matches the reason: the code is right when the bag is short (QA R3-39). */}
+              {quote.data?.couponErrorKind === "minimum"
+                ? "Ponha mais itens na sacola e o cupom entra sozinho, ou siga sem cupom. O pedido não tem desconto enquanto isso."
+                : quote.data?.couponErrorKind === "usage"
+                  ? "Use outro cupom ou siga sem cupom. O pedido não tem desconto enquanto isso."
+                  : "Confira o código e toque em Aplicar, ou siga sem cupom. O pedido não tem desconto enquanto isso."}
             </Text>
             <Pressable onPress={removeCoupon} style={checkoutStyles.textButton}>
               <Text style={{ color: PEDIU.coral, fontWeight: "900" }}>Seguir sem cupom</Text>
@@ -874,12 +977,12 @@ export default function CheckoutScreen() {
           {addresses.data?.length ? (
             <OutlineButton
               title="Adicionar ou corrigir endereço"
-              onPress={() => router.push("/account/addresses")}
+              onPress={() => router.push({ pathname: "/account/addresses", params: { from: "checkout" } })}
             />
           ) : (
             <PrimaryButton
               title="Cadastrar endereço"
-              onPress={() => router.push("/account/addresses")}
+              onPress={() => router.push({ pathname: "/account/addresses", params: { from: "checkout" } })}
             />
           )}
           <Text style={s.muted}>
@@ -1002,7 +1105,9 @@ export default function CheckoutScreen() {
         ) : null}
         <PrimaryButton
           title={
-            createOrder.isPending
+            checkingPlacedOrder
+              ? "Conferindo pedido..."
+              : createOrder.isPending
               ? "Criando pedido..."
               : createPix.isPending
                 ? "Gerando PIX..."
@@ -1010,6 +1115,7 @@ export default function CheckoutScreen() {
           }
           onPress={submit}
           disabled={
+            checkingPlacedOrder ||
             createOrder.isPending ||
             createPix.isPending ||
             quote.isFetching ||

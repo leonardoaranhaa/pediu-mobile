@@ -51,6 +51,26 @@ export function orderStatusCopy(status: string) {
   };
 }
 
+/** The payment method by name: card on delivery is not cash (QA R3-60). */
+export function paymentMethodName(method: string | null | undefined): string {
+  switch (method) {
+    case "pix":
+      return "PIX";
+    case "cash":
+      return "Dinheiro";
+    case "card_credit":
+      return "Cartão de crédito na entrega";
+    case "card_debit":
+      return "Cartão de débito na entrega";
+    case "card":
+      return "Cartão";
+    case "fiado":
+      return "Fiado";
+    default:
+      return "A confirmar";
+  }
+}
+
 export function paymentStatusLabel(status: string) {
   switch (status) {
     case "paid":
@@ -202,6 +222,27 @@ export function orderDiscountLine(order: {
   if (!(discount > 0)) return null;
   const code = order.couponCode?.trim();
   return `${code ? `Cupom ${code}` : "Desconto"}: − ${brl(discount)}`;
+}
+
+/**
+ * The lines between the items and the total of an order card: delivery fee,
+ * tip and coupon, so the store sees how the total adds up (QA R3-59, R2-65).
+ */
+export function orderMoneyLines(order: {
+  fulfillmentMode?: string | null;
+  deliveryFeeSnapshot?: string | number | null;
+  tipAmount?: string | number | null;
+  couponCode?: string | null;
+  discount?: string | number | null;
+}): string[] {
+  const lines: string[] = [];
+  const fee = Number(order.deliveryFeeSnapshot ?? 0);
+  if (order.fulfillmentMode !== "pickup" && fee > 0) lines.push(`Entrega: ${brl(fee)}`);
+  const tip = Number(order.tipAmount ?? 0);
+  if (tip > 0) lines.push(`Gorjeta: ${brl(tip)}`);
+  const discount = orderDiscountLine(order);
+  if (discount) lines.push(discount);
+  return lines;
 }
 
 export function trackingFreshnessLabel(freshness: string) {

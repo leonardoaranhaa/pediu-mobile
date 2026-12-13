@@ -4689,7 +4689,7 @@ export async function markCourierPickup(orderId: number, courierUserId: number) 
     const outcome = courierPickupOutcome(assignment.status);
     if ("refusal" in outcome) throw new Error(outcome.refusal);
     // A retry after the pickup went through (answer lost on a bad connection).
-    if (outcome.action === "keep") return { status: "A caminho" as const };
+    if (outcome.action === "keep") return { status: "A caminho" as const, dispatched: false };
     await tx
       .update(deliveryAssignments)
       .set({ status: "in_transit", updatedAt: new Date() })
@@ -4698,10 +4698,12 @@ export async function markCourierPickup(orderId: number, courierUserId: number) 
       .update(orders)
       .set({ status: "A caminho", updatedAt: new Date() })
       .where(and(eq(orders.id, orderId), eq(orders.status, "Pronto")));
-    if (getAffectedRows(updated) === 1) {
+    // True only for the tap that moved the order: the customer is told once (QA R3-61).
+    const dispatched = getAffectedRows(updated) === 1;
+    if (dispatched) {
       await tx.insert(deliveryEvents).values({ orderId, eventType: "A caminho" });
     }
-    return { status: "A caminho" as const };
+    return { status: "A caminho" as const, dispatched };
   });
 }
 
@@ -5331,6 +5333,9 @@ export async function listPendingDeliveryOffers(courierUserId: number) {
       isFlash: orders.isFlash,
       deliveryFee: orders.deliveryFeeSnapshot,
       tipAmount: orders.tipAmount,
+      // What the courier charges at the door in cash or card (QA R3-58).
+      orderTotal: orders.total,
+      changeFor: orders.changeFor,
       paymentMethod: sql<string | null>`(
         SELECT ${payments.method} FROM ${payments}
         WHERE ${payments.orderId} = ${orders.id}
@@ -6750,7 +6755,12 @@ export async function createLedgerEntry(
  * total is what the customer paid, and those two go to delivery, not to the
  * store, so the sales list shows them apart (QA R3-08). Null on counter sales.
  */
-export type StoreSale = Sale & { deliveryFee: string | null; tipAmount: string | null };
+export type StoreSale = Sale & {
+  deliveryFee: string | null;
+  tipAmount: string | null;
+  couponCode: string | null;
+  discount: string | null;
+};
 
 export async function listSalesForStore(storeId: number): Promise<StoreSale[]> {
   const db = await getDb();
@@ -6767,6 +6777,10 @@ export async function listSalesForStore(storeId: number): Promise<StoreSale[]> {
       createdAt: sales.createdAt,
       deliveryFee: orders.deliveryFeeSnapshot,
       tipAmount: orders.tipAmount,
+      // Coupons are not paid back to the store: the discount is out of the
+      // store's part, and Vendas says so (QA R3-59).
+      couponCode: orders.couponCode,
+      discount: orders.discount,
     })
     .from(sales)
     .leftJoin(orders, eq(orders.id, sales.orderId))
@@ -7195,6 +7209,9 @@ export async function listOwnedCoupons(userId: number, limit = 20) {
       code: coupons.code,
       type: coupons.type,
       value: coupons.value,
+      // "Seus cupons" says the minimum and the cap, like Vantagens (QA R3-39).
+      minSubtotal: coupons.minSubtotal,
+      maxDiscount: coupons.maxDiscount,
       expiresAt: coupons.expiresAt,
     })
     .from(coupons)

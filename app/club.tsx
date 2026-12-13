@@ -23,10 +23,21 @@ function money(value: string | number) {
   return `R$ ${Number(value).toFixed(2).replace(".", ",")}`;
 }
 
-function discountText(type: string, value: string) {
+function discountText(type: string, value: string, maxDiscount?: string | null) {
   return type === "percentage"
-    ? `${Number(value)}% de desconto`
+    ? `${Number(value)}% de desconto${maxDiscount ? ` até ${money(maxDiscount)}` : ""}`
     : `${money(value)} de desconto`;
+}
+
+/** "Em pedidos a partir de R$ 60,00. Vale até 10/12." (QA R3-39) */
+function couponTerms(coupon: { minSubtotal?: string | null; expiresAt?: Date | string | null }) {
+  const minimum = Number(coupon.minSubtotal ?? 0);
+  return [
+    minimum > 0 ? `Em pedidos a partir de ${money(minimum)} em produtos.` : "",
+    validUntil(coupon.expiresAt),
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function validUntil(expiresAt: Date | string | null | undefined) {
@@ -200,9 +211,9 @@ export default function ClubScreen() {
               {savedCoupons.map((coupon) => (
                 <ClubCoupon
                   key={coupon.code}
-                  heading={discountText(coupon.type, coupon.value)}
+                  heading={discountText(coupon.type, coupon.value, coupon.maxDiscount)}
                   code={coupon.code}
-                  detail={validUntil(coupon.expiresAt) || "Vale no seu próximo pedido."}
+                  detail={couponTerms(coupon) || "Vale no seu próximo pedido."}
                   cartHasItems={items.length > 0}
                 />
               ))}

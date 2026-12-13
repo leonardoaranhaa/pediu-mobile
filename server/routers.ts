@@ -627,6 +627,8 @@ export const appRouter = router({
               imageData: product.imageData,
               available: product.available,
               category: product.category,
+              saleUnit: product.saleUnit,
+              packSize: product.packSize,
             })),
           };
         }),
@@ -898,6 +900,9 @@ export const appRouter = router({
           // on screen (without the discount) and the reason goes next to the
           // coupon field (QA R2-20). orders.create still refuses it.
           let couponError: string | undefined;
+          // What the customer can do about it: fix the code, add to the bag,
+          // or use another coupon (QA R3-39).
+          let couponErrorKind: "code" | "minimum" | "usage" | undefined;
           if (input.couponCode) {
             const coupon = await db.getCouponByCode(input.couponCode);
             const calculation = calculateCouponDiscount(coupon, subtotal);
@@ -909,10 +914,13 @@ export const appRouter = router({
                     await db.countCouponUsesForUser(coupon.id, ctx.user.id),
                   )
                 : null;
-            if (!calculation.valid)
+            if (!calculation.valid) {
               couponError = calculation.reason ?? "Cupom inválido";
-            else if (usageRejection) couponError = usageRejection;
-            else {
+              couponErrorKind = calculation.refusal ?? "code";
+            } else if (usageRejection) {
+              couponError = usageRejection;
+              couponErrorKind = "usage";
+            } else {
               couponCode = calculation.code;
               discount = calculation.discount;
             }
@@ -937,6 +945,7 @@ export const appRouter = router({
             cardDebit: ops.cardDebitEnabled,
             couponCode,
             couponError,
+            couponErrorKind,
             discount,
             total: (
               subtotal +
@@ -1750,6 +1759,25 @@ export const appRouter = router({
             input?.limit ?? 50,
             input?.offset ?? 0,
           );
+        }),
+      // When the answer to "Confirmar pedido" is lost, the checkout asks with
+      // its saved key whether the order was created before sending it again
+      // (QA R3-47). Only the customer's own orders.
+      byCheckoutKey: protectedProcedure
+        .input(z.object({ idempotencyKey: z.string().trim().min(8).max(160) }))
+        .query(async ({ ctx, input }) => {
+          const order = await db.getOrderByIdempotencyKey(
+            ctx.user.id,
+            normalizeIdempotencyKey(input.idempotencyKey),
+          );
+          if (!order) return null;
+          const payment = await db.getPaymentForOrder(order.id, ctx.user.id);
+          return {
+            orderId: order.id,
+            paymentId: payment?.id ?? null,
+            status: order.status,
+            total: String(order.total),
+          };
         }),
       get: protectedProcedure
         .input(z.object({ orderId: z.number().int().positive() }))
