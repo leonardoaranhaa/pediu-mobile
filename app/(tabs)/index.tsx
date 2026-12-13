@@ -37,6 +37,7 @@ import { PinMap } from "@/components/pin-map";
 import { ProductExtrasFields, type ProductExtras } from "@/components/product-extras-fields";
 import { askToJoin } from "@/components/auth-prompt";
 import { rememberProductDraft } from "@/lib/product-draft";
+import { addOrOfferBagSwap } from "@/lib/cart-swap";
 import { AssistantChat } from "@/components/assistant-chat";
 import { ProfileHome } from "@/components/profile-home";
 import { StoreSignupForm } from "@/components/store-signup-form";
@@ -966,7 +967,7 @@ export default function HomeScreen() {
     askToJoin({ action, role, returnTo: "/(tabs)" });
   };
 
-  const addToCart = (
+  const addToCart = async (
     product: Product,
     options: CartOption[] = [],
     unitPrice?: string,
@@ -993,7 +994,7 @@ export default function HomeScreen() {
       return;
     }
     const optionLabel = options.map((option) => option.name).join(", ");
-    const result = addGlobalItem({
+    const cartProduct = {
       id: product.id,
       storeId: product.storeId ?? 0,
       name: optionLabel ? `${product.name} (${optionLabel})` : product.name,
@@ -1005,8 +1006,17 @@ export default function HomeScreen() {
       storeKind: product.storeKind,
       flashEnabled: Boolean(product.flashEnabled),
       options,
-    });
+    };
+    // Another store's items in the bag: offer to swap it, as the product page does (R2-23).
+    // The question is a system dialog, so it shows over the product sheet (QA R4-01).
+    const result = await addOrOfferBagSwap(
+      (swap) => addGlobalItem(cartProduct, 1, swap),
+      product.name,
+    );
+    if (result.cancelled) return;
     if (!result.ok) {
+      // The notice sits under the sheet: close it first so the reason can be read (QA R4-01).
+      setSelectedProduct(null);
       notify(result.error ?? "Não foi possível adicionar o produto", "info");
       return;
     }
