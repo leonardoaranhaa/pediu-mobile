@@ -693,11 +693,11 @@ async function repeatLastOrder(ctx: AssistantContext): Promise<ToolEffect> {
   const where = fulfillmentMode === "pickup" ? "retirada na loja" : `entrega em ${addressLine}`;
   const details = `Pagamento no ${paymentLabel(paymentMethod)}, ${where}, total de agora ${money(total)}.`;
   return empty(
-    `${cancelled ? "O último pedido foi cancelado. " : ""}Vou fazer um pedido novo igual ao ${latest.id} de ${latest.storeName}. ${details} Toque em Confirmar para enviar.`,
+    `${cancelled ? "O último pedido foi cancelado. " : ""}Vou fazer um pedido novo igual ao pedido #${latest.id}, de ${latest.storeName}. ${details} Toque em Confirmar para enviar.`,
     {
       pending: {
         tool: "repeat_last_order",
-        summary: `Pedido novo igual ao ${latest.id} de ${latest.storeName}. ${details}`,
+        summary: `Pedido novo igual ao pedido #${latest.id}, de ${latest.storeName}. ${details}`,
         payload: {
           orderId: latest.id,
           storeId: latest.storeId,
@@ -729,7 +729,7 @@ async function cancelOrder(orderId: number | undefined, ctx: AssistantContext): 
   return empty("Toque em Confirmar para cancelar o pedido.", {
     pending: {
       tool: "cancel_order",
-      summary: `Cancelar o pedido ${order.id}.`,
+      summary: `Cancelar o pedido #${order.id}.`,
       payload: { orderId: order.id },
     },
   });
@@ -821,7 +821,7 @@ async function moveStoreOrder(
   if (!order || order.storeId !== owned.store.id) return empty("Não encontrei esse pedido na sua loja.");
   const caller = await callerFor(ctx);
   await caller.pediu.orders.status({ orderId: order.id, status });
-  return empty(`O pedido ${order.id} agora está ${status}.`);
+  return empty(`O pedido #${order.id} agora está ${status}.`);
 }
 
 async function refuseOrder(orderId: number | undefined, ctx: AssistantContext): Promise<ToolEffect> {
@@ -836,7 +836,7 @@ async function refuseOrder(orderId: number | undefined, ctx: AssistantContext): 
   return empty("Toque em Confirmar para recusar o pedido.", {
     pending: {
       tool: "refuse_order",
-      summary: `Recusar o pedido ${order.id}.`,
+      summary: `Recusar o pedido #${order.id}.`,
       payload: { orderId: order.id },
     },
   });
@@ -849,13 +849,13 @@ async function markReady(orderId: number | undefined, ctx: AssistantContext): Pr
   const order = await db.getOrderForUser(orderId, ctx.user.id);
   if (!order || order.storeId !== owned.store.id) return empty("Não encontrei esse pedido na sua loja.");
   if (order.status === "Pendente") return empty("Aceite o pedido antes de marcar como pronto.");
-  if (order.status === "Pronto") return empty(`O pedido ${order.id} já está pronto.`);
+  if (order.status === "Pronto") return empty(`O pedido #${order.id} já está pronto.`);
   const caller = await callerFor(ctx);
   if (order.status === "Aceito") {
     await caller.pediu.orders.status({ orderId: order.id, status: "Preparando" });
   }
   await caller.pediu.orders.status({ orderId: order.id, status: "Pronto" });
-  return empty(`O pedido ${order.id} está pronto.`);
+  return empty(`O pedido #${order.id} está pronto.`);
 }
 
 async function registerSale(args: Record<string, unknown>, ctx: AssistantContext): Promise<ToolEffect> {
@@ -1093,7 +1093,7 @@ async function commitCancel(body: Record<string, unknown>, ctx: AssistantContext
   if (!canCustomerCancelOrder(order.status)) return empty("Esse pedido já não pode ser cancelado.");
   const caller = await callerFor(ctx);
   await caller.pediu.orders.status({ orderId, status: "Cancelado" });
-  return empty(`O pedido ${orderId} foi cancelado.`);
+  return empty(`O pedido #${orderId} foi cancelado.`);
 }
 
 async function commitRefuse(body: Record<string, unknown>, ctx: AssistantContext): Promise<ToolEffect> {
@@ -1105,7 +1105,7 @@ async function commitRefuse(body: Record<string, unknown>, ctx: AssistantContext
   if (!order || order.storeId !== owned.store.id) return empty("Não encontrei esse pedido na sua loja.");
   const caller = await callerFor(ctx);
   await caller.pediu.orders.status({ orderId, status: "Cancelado" });
-  return empty(`O pedido ${orderId} foi recusado.`);
+  return empty(`O pedido #${orderId} foi recusado.`);
 }
 
 async function commitSale(body: Record<string, unknown>, ctx: AssistantContext): Promise<ToolEffect> {
