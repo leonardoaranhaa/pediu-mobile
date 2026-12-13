@@ -1,3 +1,4 @@
+import { MaterialIcons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { Image, Linking, Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
@@ -124,9 +125,14 @@ export default function OrderSuccessPage() {
             marginBottom: 12,
           }}
         >
-          <Text style={{ color: PEDIU.coral, fontSize: 30, fontWeight: "900" }}>
-            ✓
-          </Text>
+          {/* A clock while the PIX is unpaid: a check read as "paid" (QA R3-45). */}
+          {pixPending ? (
+            <MaterialIcons name="schedule" size={32} color={PEDIU.coral} accessibilityLabel="Aguardando" />
+          ) : pixFailed ? (
+            <MaterialIcons name="error-outline" size={32} color={PEDIU.coral} />
+          ) : (
+            <Text style={{ color: PEDIU.coral, fontSize: 30, fontWeight: "900" }}>✓</Text>
+          )}
         </View>
         <Text style={s.sectionTitle}>
           {pixPending
