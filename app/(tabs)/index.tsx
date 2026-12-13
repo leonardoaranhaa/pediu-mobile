@@ -379,7 +379,20 @@ export default function HomeScreen() {
   };
   // Web: the browser's back on Pedidos or Perfil returns to Início instead of
   // closing the app, as Android's back button already does (QA R1-50).
-  useWebBackToHome(role === "customer" && customerTab !== "discover", () => changeCustomerTab("discover"));
+  const screenFocused = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      screenFocused.current = true;
+      return () => {
+        screenFocused.current = false;
+      };
+    }, []),
+  );
+  useWebBackToHome(
+    role === "customer" && customerTab !== "discover",
+    () => changeCustomerTab("discover"),
+    () => screenFocused.current,
+  );
   const changeSellerTab = (
     nextTab: "home" | "orders" | "catalog" | "clients" | "settings",
   ) => {

@@ -41,9 +41,20 @@ export function keepHistoryMark(history: HistoryLike, key: string, mark: string)
  * Back from a screen opened from the tab (Endereços, Aparência...) lands on
  * that entry again, so it returns to the tab, not to Início (QA R1-14).
  */
-export function useWebBackToHome(active: boolean, goHome: () => void) {
+export function useWebBackToHome(
+  active: boolean,
+  goHome: () => void,
+  /**
+   * False while another screen (Ajuda...) is on top of the tab: a back that
+   * closes a sheet there (the assistant) is not a back on the tab, and used
+   * to send the hidden tab to Início (QA R3-53).
+   */
+  isFocused?: () => boolean,
+) {
   const home = useRef(goHome);
   home.current = goHome;
+  const focused = useRef(isFocused);
+  focused.current = isFocused;
 
   useEffect(() => {
     if (Platform.OS !== "web" || !active) return;
@@ -57,6 +68,8 @@ export function useWebBackToHome(active: boolean, goHome: () => void) {
     const onPop = () => {
       // Still on (or back to) our entry: another screen was closed, not the tab.
       if (isOurs()) return;
+      // A screen above the tab handled this back (it closed its own sheet).
+      if (focused.current && !focused.current()) return;
       leftByBack = true;
       home.current();
     };
