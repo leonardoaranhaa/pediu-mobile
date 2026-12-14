@@ -78,3 +78,14 @@ describe("data export for people (R2-36)", () => {
     expect(JSON.parse(dataExportFileText(EXPORT)).profile.phone).toBe("(11) 98765-4321");
   });
 });
+
+describe("courier phone in the export summary (QA R4-14)", () => {
+  it("uses the phone given in the courier sign-up when the account has none", () => {
+    const lines = dataExportSummary({
+      ...EXPORT,
+      profile: { ...EXPORT.profile, phone: null },
+      courierProfile: { phone: "11987654321", vehicleType: "moto" },
+    });
+    expect(lines.find((line) => line.label === "Telefone")?.value).toBe("11987654321");
+  });
+});

@@ -24,6 +24,7 @@ type Exported = {
 };
 
 type ExportedCourier = {
+  phone?: string | null;
   vehicleType?: string | null;
   vehiclePlate?: string | null;
   documentNumber?: string | null;
@@ -95,7 +96,8 @@ export function dataExportSummary(data: Exported): ExportLine[] {
   return [
     { label: "Nome", value: data.profile.name?.trim() || "—" },
     { label: "E-mail", value: data.profile.email || "—" },
-    { label: "Telefone", value: data.profile.phone || "Não informado" },
+    // A courier gives the phone in the courier sign-up, not in the account (QA R4-14).
+    { label: "Telefone", value: data.profile.phone || data.courierProfile?.phone || "Não informado" },
     { label: "Conta criada em", value: when(data.profile.createdAt) },
     { label: "Endereços", value: count(data.addresses, "endereço", "endereços") },
     { label: "Pedidos", value: count(data.orders, "pedido", "pedidos") },
