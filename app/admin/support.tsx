@@ -1,4 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
@@ -6,6 +7,7 @@ import { AdminChip, AdminGate, AdminListState } from "@/components/admin/admin-u
 import { Card, Field, Page, PrimaryButton, PEDIU, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
+import { parseSupportReplyDraft, serializeSupportReplyDraft, supportReplyDraftKey } from "@/lib/support-reply-draft";
 
 const labels: Record<string, string> = { open: "Aberto", in_progress: "Em atendimento", resolved: "Resolvido", closed: "Encerrado" };
 const statuses = ["open", "in_progress", "resolved", "closed"] as const;
@@ -26,6 +28,38 @@ export default function AdminSupportPage() {
   useEffect(() => {
     if (selectedTicketId === null && tickets.data?.[0]) setSelectedTicketId(tickets.data[0].id);
   }, [selectedTicketId, tickets.data]);
+
+  // The unsent reply survives going to the background and reopening (QA R2-102).
+  const draftKey = user?.id ? supportReplyDraftKey(user.id) : null;
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  useEffect(() => {
+    if (!draftKey) return;
+    let active = true;
+    AsyncStorage.getItem(draftKey)
+      .then((raw) => {
+        const draft = parseSupportReplyDraft(raw);
+        if (!active || !draft) return;
+        setSelectedTicketId(draft.ticketId);
+        setBody((current) => current || draft.body);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setDraftLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [draftKey]);
+  useEffect(() => {
+    if (!draftKey || !draftLoaded) return;
+    const timer = setTimeout(() => {
+      const write = selectedTicketId && body.trim()
+        ? AsyncStorage.setItem(draftKey, serializeSupportReplyDraft({ ticketId: selectedTicketId, body }))
+        : AsyncStorage.removeItem(draftKey);
+      void write.catch(() => undefined);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [draftKey, draftLoaded, selectedTicketId, body]);
 
   if (loading || !allowed) return <AdminGate title="Suporte" loading={loading} allowed={allowed}>{null}</AdminGate>;
 
