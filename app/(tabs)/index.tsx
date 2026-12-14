@@ -371,6 +371,12 @@ export default function HomeScreen() {
     );
   };
   const customerScrollRef = useRef<ScrollView>(null);
+  // The store's tabs share one scroll view: each opens at its top, so Início shows
+  // the "Loja fechada" card instead of the scroll left by Ajustes (QA R4-11).
+  const sellerScrollRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    sellerScrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [sellerTab]);
   const changeCustomerTab = (nextTab: "discover" | "orders" | "profile") => {
     setCustomerTab(nextTab);
     // Each tab opens at its top, not at the scroll of the previous tab (R2-75).
@@ -1462,6 +1468,7 @@ export default function HomeScreen() {
         ) : (
           <>
             <ScrollView
+              ref={sellerScrollRef}
               keyboardShouldPersistTaps="handled"
               automaticallyAdjustKeyboardInsets
               contentContainerStyle={[
@@ -4574,7 +4581,8 @@ const styles = themedStyleSheet(() => ({
     elevation: 12,
   },
   sheetScroll: { flexShrink: 1 },
-  sheetContent: { paddingBottom: 8 },
+  // Spacing like the non-scrolling sheet: without it field titles touched their boxes (QA R4-13).
+  sheetContent: { paddingBottom: 8, gap: 8 },
   sheetTall: { maxHeight: "92%", width: "100%", overflow: "hidden" },
   /** Tablets and computers: the sheet becomes a centered window. */
   modalBackdropDialog: {
