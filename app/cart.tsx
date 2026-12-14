@@ -106,7 +106,7 @@ export default function CartPage() {
           </Text>
           <Text style={s.muted}>
             {replacedBag.itemCount === 1 ? "1 item" : `${replacedBag.itemCount} itens`} de{" "}
-            {replacedBag.storeName} saíram da sacola.
+            {replacedBag.storeName} {replacedBag.itemCount === 1 ? "saiu" : "saíram"} da sacola.
           </Text>
           <OutlineButton
             title={`Desfazer e voltar para ${replacedBag.storeName}`}
