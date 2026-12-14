@@ -7,7 +7,7 @@ import type {
   AssistantClientAction,
   AssistantNavigation,
 } from "../shared/assistant";
-import { priceSelectedOptions } from "./domain/order-options";
+import { optionsFromItemNote, priceSelectedOptions } from "./domain/order-options";
 import * as db from "./db";
 import { canCustomerCancelOrder } from "./order-state";
 import { findAssistantTool } from "./assistant-tools";
@@ -670,12 +670,17 @@ async function repeatLastOrder(ctx: AssistantContext): Promise<ToolEffect> {
     previous?.method === "card_debit"
       ? previous.method
       : "pix";
-  const orderItems = items.map((item) => ({
-    productId: item.productId,
-    quantity: item.quantity,
-    optionIds: [] as number[],
-    note: item.note ?? undefined,
-  }));
+  // The choices ("Ponto da carne: Bem passado") come back from the line's note;
+  // without them a product with a required option could not be repeated.
+  const orderItems = await Promise.all(
+    items.map(async (item) => {
+      const { optionIds, customerNote } = optionsFromItemNote(
+        item.note,
+        await db.listProductOptions(item.productId),
+      );
+      return { productId: item.productId, quantity: item.quantity, optionIds, note: customerNote };
+    }),
+  );
   let total: string;
   try {
     const caller = await callerFor(ctx);

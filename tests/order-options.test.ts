@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   composeItemNote,
+  optionsFromItemNote,
   paymentMethodLabel,
   priceSelectedOptions,
   type PricedOptionGroup,
@@ -72,5 +73,25 @@ describe("order option pricing", () => {
     expect(paymentMethodLabel("cash")).toBe("Dinheiro");
     expect(paymentMethodLabel("pix")).toBe("PIX");
     expect(paymentMethodLabel(null)).toBe("Pagamento a confirmar");
+  });
+});
+
+describe("choices read back from a past order line (repeat last order)", () => {
+  const groups = [
+    { name: "Ponto da carne", choices: [{ id: 1, name: "Mal passado" }, { id: 2, name: "Bem passado" }] },
+    { name: "Adicionais", choices: [{ id: 3, name: "Bacon" }, { id: 4, name: "Bacon extra" }, { id: 5, name: "Ovo" }] },
+  ].map((group) => ({ ...group, choices: group.choices.map((choice) => ({ ...choice, priceDelta: 0 })) }));
+
+  it("finds each choice and keeps the person's own note", () => {
+    const note = composeItemNote("Ponto da carne: Bem passado · Adicionais: Bacon extra, Ovo", "sem cebola");
+    expect(optionsFromItemNote(note, groups)).toEqual({ optionIds: [2, 4, 5], customerNote: "sem cebola" });
+  });
+  it("works with only the label, or only a note", () => {
+    expect(optionsFromItemNote("Ponto da carne: Mal passado", groups)).toEqual({ optionIds: [1], customerNote: undefined });
+    expect(optionsFromItemNote("sem cebola", groups)).toEqual({ optionIds: [], customerNote: "sem cebola" });
+    expect(optionsFromItemNote(null, groups)).toEqual({ optionIds: [], customerNote: undefined });
+  });
+  it("skips a choice the store removed, so checkout asks for it again", () => {
+    expect(optionsFromItemNote("Ponto da carne: Ao ponto", groups).optionIds).toEqual([]);
   });
 });
