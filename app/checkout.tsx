@@ -988,14 +988,19 @@ export default function CheckoutScreen() {
               })}
             </View>
           ) : null}
-          <Field
-            label="ENDEREÇO ESCOLHIDO"
-            value={address}
-            onChangeText={() => undefined}
-            placeholder="Escolha um endereço salvo com ponto no mapa"
-            multiline
-            editable={false}
-          />
+          {/* Plain text, not a read-only field: it is not a stop for the keyboard, and when the
+              list above is there the checked option already says it, so it is read once (QA R3-71). */}
+          <View
+            style={{ gap: 7 }}
+            aria-hidden={addresses.data?.length ? true : undefined}
+            accessibilityElementsHidden={Boolean(addresses.data?.length)}
+            importantForAccessibility={addresses.data?.length ? "no-hide-descendants" : "auto"}
+          >
+            <Text style={s.label}>ENDEREÇO ESCOLHIDO</Text>
+            <Text style={address ? { color: PEDIU.ink, fontSize: 15, lineHeight: 21 } : s.muted}>
+              {address || "Escolha um endereço salvo com ponto no mapa"}
+            </Text>
+          </View>
           {/* Secondary once there is an address: "Confirmar pedido" stays the main action. */}
           {addresses.data?.length ? (
             <OutlineButton

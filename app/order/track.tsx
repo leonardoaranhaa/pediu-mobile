@@ -161,7 +161,11 @@ export default function TrackOrderPage() {
         <Text style={{ color: PEDIU.muted, fontWeight: "800", letterSpacing: 0.6 }}>
           {offline ? "ÚLTIMA ATUALIZAÇÃO" : "AGORA"}
         </Text>
-        <Text style={{ fontSize: 32, fontWeight: "900", color: PEDIU.ink, marginTop: 4 }}>
+        {/* Polite live region: a screen reader says the new status when it changes (QA R3-71). */}
+        <Text
+          accessibilityLiveRegion="polite"
+          style={{ fontSize: 32, fontWeight: "900", color: PEDIU.ink, marginTop: 4 }}
+        >
           {query.data.status === "Cancelado"
             ? "Pedido cancelado"
             : customerOrderStatusLabel(query.data.status, pixPending)}
