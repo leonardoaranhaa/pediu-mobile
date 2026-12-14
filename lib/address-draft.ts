@@ -27,6 +27,29 @@ export const EMPTY_ADDRESS_FORM: AddressForm = {
   postalCode: "",
 };
 
+export type CepFields = Pick<AddressForm, "street" | "neighborhood" | "city" | "state">;
+const CEP_FIELDS: (keyof CepFields)[] = ["street", "neighborhood", "city", "state"];
+
+/**
+ * The form after a CEP lookup. A field the person typed stays; a field that is
+ * empty or still holds what the previous CEP filled takes the new CEP's value,
+ * so changing a Rio CEP to a São Paulo one does not keep "Rio de Janeiro"
+ * (QA R4-17). `previous` is what the last lookup (or the saved address) filled.
+ */
+export function applyCepPlace(
+  current: AddressForm,
+  place: Partial<CepFields>,
+  previous?: Partial<CepFields> | null,
+): AddressForm {
+  const next = { ...current };
+  for (const key of CEP_FIELDS) {
+    const fromPreviousCep = Boolean(previous?.[key]) && current[key] === previous?.[key];
+    if (fromPreviousCep) next[key] = place[key] || "";
+    else if (!current[key]) next[key] = place[key] || "";
+  }
+  return next;
+}
+
 const FIELDS = Object.keys(EMPTY_ADDRESS_FORM) as (keyof AddressForm)[];
 
 export type AddressDraft = {

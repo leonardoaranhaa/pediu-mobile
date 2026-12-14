@@ -16,6 +16,8 @@ import { userFacingError } from "@/lib/user-message";
 import {
   addressDraftKey,
   addressFormChanged,
+  applyCepPlace,
+  type CepFields,
   EMPTY_ADDRESS_FORM as EMPTY_FORM,
   parseAddressDraft,
   type AddressForm,
@@ -121,11 +123,14 @@ export default function AddressesPage() {
     setPinCep(cep.replace(/\D/g, ""));
     setPinKey((value) => value + 1);
   };
-  const resetForm = () => { setForm(EMPTY_FORM); setTouched({}); setTriedSave(false); clearPin(); setMapMessage(null); };
+  const resetForm = () => { cepFilled.current = null; setForm(EMPTY_FORM); setTouched({}); setTriedSave(false); clearPin(); setMapMessage(null); };
   const pinReady = pin != null && pinCep === form.postalCode.replace(/\D/g, "");
 
   const setField = (field: keyof AddressForm, value: string) => setForm((current) => ({ ...current, [field]: value }));
   // A full CEP fills street, neighborhood, city and UF that are still empty.
+  // What the last CEP lookup (or the address being edited) filled, so a new CEP
+  // replaces it instead of keeping the old city (QA R4-17).
+  const cepFilled = useRef<Partial<CepFields> | null>(null);
   const changeCep = (value: string) => {
     const cep = value.replace(/\D/g, "").slice(0, 8);
     setField("postalCode", cep);
@@ -134,17 +139,9 @@ export default function AddressesPage() {
     void lookupCep(cep)
       .then((place) => {
         if (!place) return;
-        setForm((current) =>
-          current.postalCode !== cep
-            ? current
-            : {
-                ...current,
-                street: current.street || place.street,
-                neighborhood: current.neighborhood || place.neighborhood,
-                city: current.city || place.city,
-                state: current.state || place.state,
-              },
-        );
+        const previous = cepFilled.current;
+        cepFilled.current = { street: place.street, neighborhood: place.neighborhood, city: place.city, state: place.state };
+        setForm((current) => (current.postalCode !== cep ? current : applyCepPlace(current, place, previous)));
       })
       .catch(() => undefined);
   };
@@ -162,6 +159,7 @@ export default function AddressesPage() {
       state: address.state,
       postalCode: address.postalCode,
     });
+    cepFilled.current = { street: address.street, neighborhood: address.neighborhood, city: address.city, state: address.state };
     const latitude = address.latitude == null ? Number.NaN : Number(address.latitude);
     const longitude = address.longitude == null ? Number.NaN : Number(address.longitude);
     if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
