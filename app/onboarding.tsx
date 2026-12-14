@@ -148,7 +148,8 @@ export default function OnboardingScreen() {
   // A quick second tap on "Pular" used to land on the bell that takes its place on the
   // home (QA R3-49): later taps are ignored and the next screen opens once a double tap is over.
   const leaving = useRef(false);
-  const finish = useCallback(async (target: string = routeAfterWelcome()) => {
+  // `then` opens one more screen on top, so going back returns to `target` (QA R4-15).
+  const finish = useCallback(async (target: string = routeAfterWelcome(), then?: string) => {
     if (leaving.current) return;
     leaving.current = true;
     rememberOnboardingComplete();
@@ -158,6 +159,8 @@ export default function OnboardingScreen() {
       new Promise((resolve) => setTimeout(resolve, 300)),
     ]);
     router.replace(target as never);
+    // After the replace settles; pushed at once it landed on top of the intro instead.
+    if (then) setTimeout(() => router.push(then as never), 100);
   }, []);
 
   const goNext = useCallback(() => {
@@ -170,12 +173,13 @@ export default function OnboardingScreen() {
 
   const startSelling = useCallback(() => {
     setAuthIntent({ action: "seller", role: "merchant", returnTo: "/seller" });
-    void finish("/register");
+    // The form opens on the chosen role; back still shows the role list.
+    void finish("/register", "/register?role=merchant");
   }, [finish]);
 
   const startDelivering = useCallback(() => {
     setAuthIntent({ action: "courier", role: "courier", returnTo: "/courier" });
-    void finish("/register");
+    void finish("/register", "/register?role=courier");
   }, [finish]);
 
   const askForLocation = useCallback(async () => {
