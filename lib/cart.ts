@@ -201,6 +201,16 @@ export function cartUnitPriceLabel(item: {
 /** Said under the total when a line is sold by weight (QA R3-35). */
 export const CART_WEIGHT_NOTE = "Itens por peso: o peso final pode variar um pouco na separação.";
 
+/**
+ * Under the quantity of an item sold by weight or volume: "Vendido por kg, de
+ * 1 em 1 kg. ..." so "2" is never read as two pieces (QA R4-24, R3-35).
+ */
+export function weightStepNote(saleUnit?: string | null): string | null {
+  if (!cartLineByMeasure({ saleUnit })) return null;
+  const label = SALE_UNIT_LABELS[normalizeSaleUnit(saleUnit)];
+  return `Vendido por ${label}, de 1 em 1 ${label}. ${CART_WEIGHT_NOTE}`;
+}
+
 export function cartStoreKind(items: CartItem[]): StoreKind | null {
   return items.length ? normalizeStoreKind(items[0].storeKind) : null;
 }

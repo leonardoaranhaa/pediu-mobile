@@ -19,6 +19,7 @@ import { formatCatalogPrice, unitSubtitle } from "@/shared/market-units";
 import { formatMoney } from "@/shared/pilot-ops";
 import { announceCartAdded, cartAddedMessage } from "@/lib/cart-feedback";
 import { addOrOfferBagSwap } from "@/lib/cart-swap";
+import { cartQuantityLabel, weightStepNote } from "@/lib/cart";
 import { rememberProductDraft, takeProductDraft } from "@/lib/product-draft";
 import { productEmoji, productIconName } from "@/lib/catalog-copy";
 
@@ -263,7 +264,13 @@ export default function ProductDetailPage() {
           >
             <Text style={{ color: PEDIU.ink, fontSize: 22, fontWeight: "900" }}>−</Text>
           </Pressable>
-          <Text style={{ color: PEDIU.ink, fontSize: 22, fontWeight: "900" }}>{quantity}</Text>
+          {/* "2 kg", not a bare "2", for an item sold by weight (QA R4-24, R3-35). */}
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{ color: PEDIU.ink, fontSize: 22, fontWeight: "900" }}
+          >
+            {cartQuantityLabel({ quantity, saleUnit: product.saleUnit })}
+          </Text>
           {/* Sold out or closed: nothing to add, so the quantity stays put (R2-71). */}
           <Pressable
             accessibilityRole="button"
@@ -276,6 +283,7 @@ export default function ProductDetailPage() {
             <Text style={{ color: PEDIU.ink, fontSize: 22, fontWeight: "900" }}>+</Text>
           </Pressable>
         </View>
+        {weightStepNote(product.saleUnit) ? <Text style={s.muted}>{weightStepNote(product.saleUnit)}</Text> : null}
       </Card>
     </Page>
   );
