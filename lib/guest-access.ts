@@ -61,8 +61,13 @@ export function clearAuthIntent() {
   intent = null;
 }
 
-export function takeAuthReturn(): string {
-  const href = intent?.returnTo || "/(tabs)";
+/**
+ * Where to go after signing in: what the person was doing, else the team panel
+ * for an admin (they landed on the customer Início, QA R2-102), else Início.
+ */
+export function takeAuthReturn(user?: { role?: string | null; roles?: readonly string[] | null } | null): string {
+  const isAdmin = user?.role === "admin" || Boolean(user?.roles?.includes("admin"));
+  const href = intent?.returnTo || (isAdmin ? "/admin" : "/(tabs)");
   intent = null;
   return href;
 }

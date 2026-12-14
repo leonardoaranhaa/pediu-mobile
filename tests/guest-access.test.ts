@@ -72,6 +72,11 @@ describe("guest browsing and role signup", () => {
     setAuthIntent({ action: "cart", returnTo: "/product/9" });
     expect(takeAuthReturn()).toBe("/product/9");
     expect(takeAuthReturn()).toBe("/(tabs)");
+    // An admin signing in without a pending action opens the team panel (QA R2-102).
+    expect(takeAuthReturn({ role: "admin" })).toBe("/admin");
+    expect(takeAuthReturn({ role: "user", roles: ["customer", "admin"] })).toBe("/admin");
+    setAuthIntent({ action: "cart", returnTo: "/product/9" });
+    expect(takeAuthReturn({ role: "admin" })).toBe("/product/9");
     const prompt = readFileSync("components/auth-prompt.tsx", "utf8");
     expect(prompt).toContain("Criar conta");
     expect(prompt).toContain("Já tenho conta");

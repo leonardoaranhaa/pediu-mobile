@@ -20,7 +20,7 @@ export default function LoginScreen() {
       await Auth.clearUserInfo();
       await Auth.setSessionToken(result.token);
       await refresh();
-      router.replace(takeAuthReturn() as never);
+      router.replace(takeAuthReturn(await Auth.getUserInfo()) as never);
     },
   });
   const canSubmit = !login.isPending && email.trim().length >= 3 && password.length >= 1;
