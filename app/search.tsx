@@ -30,6 +30,12 @@ const VERTICALS = [
   { id: "service", label: "Serviços" },
 ] as const;
 const QUICK = SEARCH_QUICK_CATEGORIES;
+type VerticalId = (typeof VERTICALS)[number]["id"];
+
+function verticalFromParam(value?: string | string[]): VerticalId {
+  const id = Array.isArray(value) ? value[0] : value;
+  return VERTICALS.find((item) => item.id === id)?.id ?? "all";
+}
 
 
 function parsePrice(value: string) {
@@ -50,11 +56,14 @@ function priceBandError(min: string, max: string) {
 export default function SearchScreen() {
   const PEDIU_TOKENS = useThemedTokens();
   const styles = useMemo(() => makeStyles(PEDIU_TOKENS), [PEDIU_TOKENS]);
-  const params = useLocalSearchParams<{ q?: string }>();
+  const params = useLocalSearchParams<{ q?: string; vertical?: string }>();
   const initialQuery = typeof params.q === "string" ? params.q : "";
+  // The vertical lives in the URL too, so going back to the Busca keeps
+  // "Mercado" instead of falling back to "Tudo" (QA R4-25).
+  const initialVertical = verticalFromParam(params.vertical);
   const [query, setQuery] = useState(initialQuery);
   const [vertical, setVertical] =
-    useState<(typeof VERTICALS)[number]["id"]>("all");
+    useState<VerticalId>(initialVertical);
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [showPrice, setShowPrice] = useState(false);
@@ -64,7 +73,7 @@ export default function SearchScreen() {
   // The home sends the typed term as ?q=, so the first search must already use it.
   const [filters, setFilters] = useState({
     query: initialQuery.trim(),
-    vertical: "all" as (typeof VERTICALS)[number]["id"],
+    vertical: initialVertical,
     minPrice: undefined as number | undefined,
     maxPrice: undefined as number | undefined,
   });
@@ -131,6 +140,7 @@ export default function SearchScreen() {
   const clearSearch = () => {
     setQuery("");
     setVertical("all");
+    router.setParams({ vertical: undefined });
     setMinPrice("");
     setMaxPrice("");
     setPriceError(null);
@@ -225,6 +235,7 @@ export default function SearchScreen() {
               key={item.id}
               onPress={() => {
                 setVertical(item.id);
+                router.setParams({ vertical: item.id === "all" ? undefined : item.id });
                 applyFilters(query, item.id);
               }}
               accessibilityState={{ selected: on }}
