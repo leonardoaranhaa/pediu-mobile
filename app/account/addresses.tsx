@@ -40,19 +40,30 @@ export default function AddressesPage() {
   // Opened from the checkout: once the address is saved, go back to the
   // order instead of staying here (QA R3-38).
   const { from } = useLocalSearchParams<{ from?: string }>();
+  // Saving a new address or a correction both go back to the order (QA R4-26).
+  const backToCheckout = () => {
+    if (from !== "checkout") return false;
+    if (router.canGoBack()) router.back();
+    else router.replace("/checkout");
+    return true;
+  };
   const create = trpc.pediu.addresses.create.useMutation({
     onSuccess: () => {
       resetForm();
       void addresses.refetch();
-      if (from === "checkout") {
-        if (router.canGoBack()) router.back();
-        else router.replace("/checkout");
-        return;
-      }
+      if (backToCheckout()) return;
       setSavedNotice("Endereço salvo. Ele já aparece em Endereços salvos.");
     },
   });
-  const update = trpc.pediu.addresses.update.useMutation({ onSuccess: () => { setEditingId(null); resetForm(); setSavedNotice("Endereço atualizado."); void addresses.refetch(); } });
+  const update = trpc.pediu.addresses.update.useMutation({
+    onSuccess: () => {
+      setEditingId(null);
+      resetForm();
+      void addresses.refetch();
+      if (backToCheckout()) return;
+      setSavedNotice("Endereço atualizado.");
+    },
+  });
   const remove = trpc.pediu.addresses.delete.useMutation({ onSuccess: () => void addresses.refetch() });
   const setDefault = trpc.pediu.addresses.setDefault.useMutation({ onSuccess: () => void addresses.refetch() });
   const [form, setForm] = useState<AddressForm>(EMPTY_FORM);
