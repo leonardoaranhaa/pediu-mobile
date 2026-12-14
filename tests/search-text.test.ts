@@ -10,6 +10,7 @@ import {
   looseSearchText,
   matchesSearch,
   searchLikePattern,
+  typoSearchLikePatterns,
 } from "../shared/search-text";
 
 describe("accent-insensitive search (R2-22)", () => {
@@ -75,5 +76,16 @@ describe("sound-alike search (QA R3-37)", () => {
       "gu([ei])",
       "g\\1",
     ]);
+  });
+});
+
+describe("one wrong letter in a longer word (QA R4-23)", () => {
+  it("finds tomate from tomatr, and keeps short words and phrases exact", () => {
+    expect(typoSearchLikePatterns("tomatr")).toContain("%tomat_%");
+    expect(matchesSearch("Tomate italiano (kg)", "tomatr")).toBe(true);
+    expect(matchesSearch("Arroz branco", "arros")).toBe(true);
+    expect(typoSearchLikePatterns("piza")).toEqual([]);
+    expect(typoSearchLikePatterns("pao de queijo")).toEqual([]);
+    expect(matchesSearch("Banana prata", "tomatr")).toBe(false);
   });
 });

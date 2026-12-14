@@ -13,6 +13,7 @@ export {
   looseSearchLikePattern,
   looseSearchText,
   searchLikePattern,
+  typoSearchLikePatterns,
 } from "../../shared/search-text";
 
 /** The column lower-cased and without accents, to compare with searchLikePattern(). */

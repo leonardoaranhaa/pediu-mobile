@@ -23,7 +23,8 @@ export function foldSearchText(value: string): string {
 export function matchesSearch(text: string | null | undefined, term: string): boolean {
   const folded = foldSearchText(term);
   if (!folded || foldSearchText(text ?? "").includes(folded)) return true;
-  return looseSearchText(text ?? "").includes(looseSearchText(term));
+  if (looseSearchText(text ?? "").includes(looseSearchText(term))) return true;
+  return matchesWithTypo(text ?? "", term);
 }
 
 /** A LIKE pattern that finds the folded term anywhere, with \, % and _ taken literally. */
@@ -61,4 +62,32 @@ export function looseSearchText(value: string): string {
 /** searchLikePattern() for the sound-alike folding. */
 export function looseSearchLikePattern(term: string): string {
   return `%${looseSearchText(term).replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
+
+/** Shortest word that is also searched with one letter wrong. */
+export const TYPO_MIN_LENGTH = 5;
+
+/**
+ * LIKE patterns for one wrong letter in a single word of 5 to 20 letters, on the
+ * sound-alike folding: "tomatr" finds "Tomate" through "%tomat_%" (QA R4-23).
+ * Shorter words and phrases are left alone, so short terms stay precise.
+ */
+export function typoSearchLikePatterns(term: string): string[] {
+  const loose = looseSearchText(term);
+  if (loose.includes(" ") || loose.length < TYPO_MIN_LENGTH || loose.length > 20) return [];
+  if (!/^[a-z0-9]+$/.test(loose)) return [];
+  const patterns = new Set<string>();
+  for (let at = 0; at < loose.length; at += 1) {
+    patterns.add(`%${loose.slice(0, at)}_${loose.slice(at + 1)}%`);
+  }
+  return [...patterns];
+}
+
+/** typoSearchLikePatterns() as a check on plain text, for lists filtered on the phone. */
+function matchesWithTypo(text: string, term: string): boolean {
+  const haystack = looseSearchText(text);
+  // Patterns hold only [a-z0-9] and "_", so "_" becomes "." with nothing else to escape.
+  return typoSearchLikePatterns(term).some((pattern) =>
+    new RegExp(pattern.slice(1, -1).replace(/_/g, ".")).test(haystack),
+  );
 }
