@@ -1,4 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
+import { LARGE_TEXT_MAX_WIDTH } from "@/lib/large-text";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -497,7 +498,9 @@ export default function CourierHomePage() {
   // the first screen, so Ofertas and Conta started under the tab bar (R3-03).
   // The header shrinks to one line and the metrics (also in the section count
   // and in Ganhos) step aside.
-  const largeText = viewport.fontScale > 1.3;
+  // Display Zoom keeps fontScale at 1 and shrinks the width instead (QA R4-12).
+  const largeText =
+    viewport.fontScale > 1.3 || (viewport.width > 0 && viewport.width < LARGE_TEXT_MAX_WIDTH);
   const slimHeader = compact || largeText;
   const watcher = useRef<Location.LocationSubscription | null>(null);
   const lastLocationAt = useRef(0);
