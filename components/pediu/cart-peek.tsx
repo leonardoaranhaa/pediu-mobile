@@ -2,6 +2,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { Platform, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { bottomSafeInset, TAB_BAR_HEIGHT } from "@/lib/screen-space";
+import { useLargeText } from "@/lib/large-text";
 import {
   PediuPressable,
   PediuPulse,
@@ -19,6 +20,9 @@ type Props = {
 
 export function CartPeek({ itemCount, subtitle, totalLabel, onPress }: Props) {
   const insets = useSafeAreaInsets();
+  // Large text: the total moves under the store name and the arrow steps aside,
+  // so the name gets the bar's width instead of "Loja Simulad…" (QA R3-67).
+  const largeText = useLargeText();
   if (itemCount <= 0) return null;
   return (
     <PediuReveal
@@ -39,20 +43,23 @@ export function CartPeek({ itemCount, subtitle, totalLabel, onPress }: Props) {
             <View style={styles.copy}>
               <Text style={styles.title}>Ver sacola</Text>
               {subtitle ? (
-                <Text style={styles.sub} numberOfLines={2}>
+                <Text style={styles.sub} numberOfLines={largeText ? 3 : 2}>
                   {subtitle}
                 </Text>
               ) : null}
+              {largeText ? <Text style={styles.total}>{totalLabel}</Text> : null}
             </View>
           </View>
-          <View style={styles.right}>
-            <Text style={styles.total}>{totalLabel}</Text>
-            <MaterialIcons
-              name="arrow-forward"
-              size={18}
-              color={THEMED_TOKENS.primaryFg}
-            />
-          </View>
+          {largeText ? null : (
+            <View style={styles.right}>
+              <Text style={styles.total}>{totalLabel}</Text>
+              <MaterialIcons
+                name="arrow-forward"
+                size={18}
+                color={THEMED_TOKENS.primaryFg}
+              />
+            </View>
+          )}
         </PediuPressable>
       </View>
     </PediuReveal>
