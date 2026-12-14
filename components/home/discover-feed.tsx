@@ -17,6 +17,7 @@ import { HomeStoreCards } from "@/components/home/store-cards";
 import { PediuPressable, PediuReveal } from "@/components/pediu-motion";
 import { HomeSkeleton } from "@/components/ui/skeleton";
 import { useCoachTarget } from "@/lib/coach-marks";
+import { normalizeSaleUnit, SALE_UNIT_LABELS } from "@/shared/market-units";
 import { groupHomeStores, prepEstimateLabel, priceValue, type HomeStoreCard } from "@/lib/home-stores";
 import { cardElevation, FOOD_THUMBS, PEDIU_TOKENS as BASE_TOKENS } from "@/lib/pediu-tokens";
 import { useThemedTokens } from "@/lib/themed-tokens";
@@ -55,6 +56,7 @@ type Product = {
   prepMinutes?: number | null;
   logoData?: string | null;
   price?: string | null;
+  saleUnit?: string | null;
   available?: boolean;
 };
 
@@ -72,6 +74,12 @@ type Banner = {
 
 function money(value?: string | number | null) {
   return `R$ ${priceValue(value == null ? null : String(value)).toFixed(2).replace(".", ",")}`;
+}
+
+/** "R$ 6,90 / kg" for a dish sold by weight, as on the product page (QA R3-35). */
+function dishPrice(dish: { price?: string | null; saleUnit?: string | null }) {
+  const unit = normalizeSaleUnit(dish.saleUnit);
+  return unit === "unit" ? money(dish.price) : `${money(dish.price)} / ${SALE_UNIT_LABELS[unit]}`;
 }
 
 /** "R$ 20" for whole amounts, "R$ 7,50" otherwise: fits a banner title. */
@@ -309,7 +317,7 @@ function DishCarousel({
           <PediuPressable
             key={dish.id}
             accessibilityRole="button"
-            accessibilityLabel={[dish.name, dish.store, prepEstimateLabel(dish.prepMinutes), money(dish.price)].filter(Boolean).join(", ")}
+            accessibilityLabel={[dish.name, dish.store, prepEstimateLabel(dish.prepMinutes), dishPrice(dish)].filter(Boolean).join(", ")}
             onPressIn={(event) => startDrag(event.nativeEvent.pageX)}
             onPressOut={(event) => endDrag(event.nativeEvent.pageX)}
             onPress={(event) => {
@@ -346,7 +354,7 @@ function DishCarousel({
                 {[dish.store, prepEstimateLabel(dish.prepMinutes)].filter(Boolean).join(" · ")}
               </Text>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2 }}>
-                <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 16, color: PEDIU_TOKENS.text }}>{money(dish.price)}</Text>
+                <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 16, color: PEDIU_TOKENS.text }}>{dishPrice(dish)}</Text>
                 <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: PEDIU_TOKENS.primary, alignItems: "center", justifyContent: "center" }}>
                   <MaterialIcons name="add" size={20} color={PEDIU_TOKENS.primaryFg} />
                 </View>

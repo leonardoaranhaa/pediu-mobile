@@ -141,6 +141,7 @@ type Product = {
   name: string;
   store: string;
   price: string;
+  saleUnit?: string | null;
   distance: string;
   category: string;
   description?: string | null;
@@ -930,6 +931,7 @@ export default function HomeScreen() {
         name: product.name,
         store: product.storeName,
         price: `R$ ${Number(product.price).toFixed(2).replace(".", ",")}`,
+        saleUnit: product.saleUnit,
         distance: "",
         category: product.category,
         description: product.description,
