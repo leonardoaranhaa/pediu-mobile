@@ -10,6 +10,7 @@ import { useAppPreferences } from "@/lib/app-preferences";
 import {
   courierDisplayName,
   courierIsAssigned,
+  orderLinePrice,
   orderMoneyLines,
   STORE_SEARCHING_HINT,
   storeCourierLine,
@@ -250,7 +251,7 @@ export default function SellerOrdersPage() {
                           lines={[
                             ...(order.lines ?? []).map(
                               (line) =>
-                                `${line.quantity}× ${line.name}${line.note ? ` · ${line.note}` : ""} · ${money(line.unitPrice)}${line.available ? "" : " · esgotado"}`,
+                                `${line.quantity}× ${line.name}${line.note ? ` · ${line.note}` : ""} · ${orderLinePrice(line.quantity, line.unitPrice)}${line.available ? "" : " · esgotado"}`,
                             ),
                             // Delivery, tip and coupon: the total adds up (QA R2-65, R3-59).
                             ...orderMoneyLines(order),

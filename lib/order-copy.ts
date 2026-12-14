@@ -232,6 +232,18 @@ export function orderDiscountLine(order: {
 }
 
 /**
+ * Price of an order line on the store's card: the line total, plus the unit price
+ * when there is more than one, so "2× Batata frita" never leaves "each or total?"
+ * open (QA R4-16).
+ */
+export function orderLinePrice(quantity: number | string | null | undefined, unitPrice: string | number | null | undefined): string {
+  const qty = Math.max(1, Math.round(Number(quantity ?? 1)) || 1);
+  const unit = Number(unitPrice ?? 0);
+  if (qty === 1) return brl(unit);
+  return `${brl(Math.round(unit * qty * 100) / 100)} (${brl(unit)} cada)`;
+}
+
+/**
  * The lines between the items and the total of an order card: delivery fee,
  * tip and coupon, so the store sees how the total adds up (QA R3-59, R2-65).
  */

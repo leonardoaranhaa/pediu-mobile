@@ -10,6 +10,7 @@ import {
   CANCEL_ORDER_CONFIRMATION,
   customerOrderStatusLabel,
   orderDiscountLine,
+  orderLinePrice,
   orderMoneyLines,
   paymentMethodName,
   STORE_ORDER_OFFLINE,
@@ -145,5 +146,13 @@ describe("payment method on the tracking screen (QA R3-60)", () => {
     expect(paymentMethodName("card_credit")).toBe("Cartão de crédito na entrega");
     expect(paymentMethodName("cash")).toBe("Dinheiro");
     expect(paymentMethodName("pix")).toBe("PIX");
+  });
+});
+
+describe("store order line price (QA R4-16)", () => {
+  it("says the line total and the unit price when there is more than one", () => {
+    expect(orderLinePrice(2, "8.50")).toBe("R$ 17,00 (R$ 8,50 cada)");
+    expect(orderLinePrice(1, "16.00")).toBe("R$ 16,00");
+    expect(orderLinePrice(3, 0.1)).toBe("R$ 0,30 (R$ 0,10 cada)");
   });
 });

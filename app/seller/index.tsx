@@ -12,7 +12,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useStoreOrderStatus } from "@/hooks/use-store-order-status";
 import { trpc } from "@/lib/trpc";
 import { useAppPreferences } from "@/lib/app-preferences";
-import { courierIsAssigned, orderMoneyLines, STORE_SEARCHING_HINT, storeCourierLine } from "@/lib/order-copy";
+import { courierIsAssigned, orderLinePrice, orderMoneyLines, STORE_SEARCHING_HINT, storeCourierLine } from "@/lib/order-copy";
 import { sellerStoreStatus } from "@/lib/store-status";
 import {
   Card,
@@ -169,7 +169,7 @@ function SellerOrderCard({
         lines={[
           ...(order.lines ?? []).map(
             (line) =>
-              `${line.quantity}× ${line.name}${line.note ? ` · ${line.note}` : ""} · ${money(line.unitPrice)}`,
+              `${line.quantity}× ${line.name}${line.note ? ` · ${line.note}` : ""} · ${orderLinePrice(line.quantity, line.unitPrice)}`,
           ),
           // Delivery, tip and coupon: the total adds up (QA R2-65, R3-59).
           ...orderMoneyLines(order),
