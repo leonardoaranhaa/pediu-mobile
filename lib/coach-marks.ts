@@ -74,6 +74,23 @@ export type TooltipPlacement = {
  * Puts the tooltip on the side of the target with more room and points the arrow
  * at the target's centre, kept away from the tooltip's rounded corners.
  */
+/**
+ * Where the speech card goes across the screen: centered on the highlighted
+ * element and kept inside the window. On a computer the home column sits in
+ * the middle, so a card pinned to the left edge pointed at the wrong element
+ * (QA R4-28).
+ */
+export function tooltipBox(
+  target: CoachRect,
+  screen: { width: number },
+  { maxWidth = 420, side = 16 }: { maxWidth?: number; side?: number } = {},
+) {
+  const width = Math.min(screen.width - side * 2, maxWidth);
+  const centered = target.x + target.width / 2 - width / 2;
+  const left = Math.min(Math.max(centered, side), screen.width - side - width);
+  return { left, width };
+}
+
 export function placeTooltip(
   target: CoachRect,
   screen: { width: number; height: number },

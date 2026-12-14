@@ -20,6 +20,7 @@ import {
   placeTooltip,
   spotlightPath,
   spotlightRect,
+  tooltipBox,
   type CoachRect,
   type TourOutcome,
 } from "@/lib/coach-marks";
@@ -148,7 +149,7 @@ export function CoachMarkTour({
   const step = available[index];
   const radius = step.radius ?? 16;
   const hole = spotlightRect(rect, { width, height }, step.padding ?? 8);
-  const tooltip = { left: SIDE, width: Math.min(width - SIDE * 2, 420) };
+  const tooltip = tooltipBox(hole, { width }, { side: SIDE });
   const dim = overlaySize({ width, height }, Platform.OS === "android" ? Dimensions.get("screen") : undefined);
   const place = placeTooltip(hole, { width, height }, tooltip);
   const total = available.length;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { overlaySize, placeTooltip, spotlightPath, spotlightRect, tourWasSeen } from "../lib/coach-marks";
+import { overlaySize, placeTooltip, tooltipBox, spotlightPath, spotlightRect, tourWasSeen } from "../lib/coach-marks";
 
 const screen = { width: 390, height: 844 };
 const tooltip = { left: 16, width: 358 };
@@ -45,5 +45,21 @@ describe("guided tour geometry", () => {
   it("dims under the navigation bar when the screen is taller than the window", () => {
     expect(overlaySize({ width: 412, height: 870 }, { width: 412, height: 915 })).toEqual({ width: 412, height: 915 });
     expect(overlaySize({ width: 390, height: 844 })).toEqual({ width: 390, height: 844 });
+  });
+});
+
+describe("tooltipBox (QA R4-28)", () => {
+  it("keeps the phone layout: full width minus the margins", () => {
+    expect(tooltipBox({ x: 300, y: 10, width: 60, height: 40 }, { width: 390 })).toEqual({ left: 16, width: 358 });
+  });
+  it("centers the card on a target in the middle of a wide window", () => {
+    const box = tooltipBox({ x: 600, y: 10, width: 80, height: 40 }, { width: 1280 });
+    expect(box).toEqual({ left: 430, width: 420 });
+    const place = placeTooltip({ x: 600, y: 10, width: 80, height: 40 }, { width: 1280, height: 800 }, box);
+    expect(box.left + place.arrowX).toBe(640);
+  });
+  it("stays inside the window near the right edge", () => {
+    const box = tooltipBox({ x: 1200, y: 10, width: 60, height: 40 }, { width: 1280 });
+    expect(box.left + box.width).toBe(1264);
   });
 });
