@@ -87,6 +87,11 @@ function validUntilNote(expiresAt: Date | string | null | undefined) {
   return expiresAt ? `Válido até ${new Date(expiresAt).toLocaleDateString("pt-BR")}` : "";
 }
 
+function minSubtotalNote(minSubtotal: string | number | null | undefined) {
+  const min = Number(minSubtotal ?? 0);
+  return min > 0 ? `Válido em pedidos a partir de R$ ${min.toFixed(2).replace(".", ",")}` : "";
+}
+
 export default function CouponsPage() {
   const { theme } = useAppPreferences();
   const { isAuthenticated } = useAuth();
@@ -134,9 +139,13 @@ export default function CouponsPage() {
           {owned.map((coupon) => (
             <CouponCard
               key={coupon.code}
-              title={offerText(coupon.type, coupon.value, null)}
+              // Same rules as the public coupons: cap in the title, minimum in the notes (QA R4-19).
+              title={offerText(coupon.type, coupon.value, coupon.maxDiscount)}
               code={coupon.code}
-              notes={[validUntilNote(coupon.expiresAt) || "Vale no seu próximo pedido."]}
+              notes={[
+                minSubtotalNote(coupon.minSubtotal),
+                validUntilNote(coupon.expiresAt) || "Vale no seu próximo pedido.",
+              ].filter(Boolean)}
             />
           ))}
         </View>
@@ -163,12 +172,7 @@ export default function CouponsPage() {
               key={coupon.id}
               title={offerText(coupon.type, coupon.value, coupon.maxDiscount)}
               code={coupon.code}
-              notes={[
-                Number(coupon.minSubtotal) > 0
-                  ? `Válido em pedidos a partir de R$ ${Number(coupon.minSubtotal).toFixed(2).replace(".", ",")}`
-                  : "",
-                validUntilNote(coupon.expiresAt),
-              ].filter(Boolean)}
+              notes={[minSubtotalNote(coupon.minSubtotal), validUntilNote(coupon.expiresAt)].filter(Boolean)}
             />
           ))}
         </View>
