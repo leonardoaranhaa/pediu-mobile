@@ -180,7 +180,8 @@ export default function SearchScreen() {
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={() => applyFilters()}
-            placeholder="Prato, produto ou loja"
+            // Large text: a shorter example that fits instead of "Prato, produto o…" (QA R4-22).
+            placeholder={largeText ? "Prato ou loja" : "Prato, produto ou loja"}
             numberOfLines={1}
             returnKeyType="search"
             autoFocus
