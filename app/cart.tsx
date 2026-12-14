@@ -25,6 +25,8 @@ import {
 import { useCart } from "@/providers/cart-provider";
 import { useCartAvailability } from "@/hooks/use-cart-availability";
 import { brl } from "@/lib/order-copy";
+import { trpc } from "@/lib/trpc";
+import { savedCouponNote } from "@/lib/checkout-copy";
 
 const money = (value: number) => brl(value);
 
@@ -49,6 +51,14 @@ export default function CartPage() {
   // The coupon chosen at checkout stays saved for this store: the bag says so,
   // so the estimate without it does not look like the coupon was lost (QA R3-41).
   const savedCoupon = useCheckoutDraft(user?.id, items[0]?.storeId).draft?.couponCode;
+  // The coupon's minimum, so the bag does not promise a discount that will not apply (QA R4-20).
+  const publicCoupons = trpc.pediu.coupons.available.useQuery(undefined, { enabled: Boolean(savedCoupon), staleTime: 5 * 60_000 });
+  const ownedCoupons = trpc.pediu.loyalty.coupons.useQuery(undefined, { enabled: Boolean(savedCoupon) && isAuthenticated });
+  const savedCouponRules = savedCoupon
+    ? [...(ownedCoupons.data ?? []), ...(publicCoupons.data ?? [])].find(
+        (coupon) => coupon.code.toUpperCase() === savedCoupon.toUpperCase(),
+      )
+    : undefined;
   const { width, fontScale } = useWindowDimensions();
   // Large text or a narrow screen: the line total goes under the name, so the
   // name keeps the width and is not broken in two ("X- / Burguer") (R2-75).
@@ -275,7 +285,7 @@ export default function CartPage() {
           </Text>
           {savedCoupon ? (
             <Text style={{ color: PEDIU.ink, fontWeight: "800" }}>
-              Cupom {savedCoupon} salvo: o desconto entra no fechamento do pedido.
+              {savedCouponNote(savedCoupon, subtotal, savedCouponRules)}
             </Text>
           ) : null}
           {items.some(cartLineByMeasure) ? <Text style={s.muted}>{CART_WEIGHT_NOTE}</Text> : null}

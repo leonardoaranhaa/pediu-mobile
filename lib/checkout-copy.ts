@@ -52,3 +52,25 @@ export const cancellationPolicyCopy = [
     detail: "Se o pagamento ainda não foi concluído, o cancelamento do pedido também cancela essa cobrança.",
   },
 ] as const;
+
+function brlText(value: number) {
+  return `R$ ${value.toFixed(2).replace(".", ",")}`;
+}
+
+/**
+ * What the bag says about the coupon saved at checkout. Below the coupon's
+ * minimum it says how much is missing instead of promising the discount
+ * (QA R4-20); without the coupon's rules at hand it does not promise either.
+ */
+export function savedCouponNote(
+  code: string,
+  subtotal: number,
+  rules?: { minSubtotal?: string | number | null } | null,
+): string {
+  const min = Number(rules?.minSubtotal ?? 0);
+  if (rules && min > 0 && subtotal < min) {
+    return `Cupom ${code} salvo: o desconto entra quando os produtos passarem de ${brlText(min)}. Faltam ${brlText(Math.round((min - subtotal) * 100) / 100)}.`;
+  }
+  if (rules) return `Cupom ${code} salvo: o desconto entra no fechamento do pedido.`;
+  return `Cupom ${code} salvo: o desconto entra no fechamento, se o pedido cumprir as regras do cupom.`;
+}
