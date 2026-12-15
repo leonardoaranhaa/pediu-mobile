@@ -73,7 +73,9 @@ import {
   cancelOrderConfirmation,
   courierIsAssigned,
   customerOrderStatusLabel,
+  orderLinePrice,
   orderMoneyLines,
+  STORE_SEARCHING_HINT,
   storeCourierLine,
 } from "@/lib/order-copy";
 import { onlineManager } from "@tanstack/react-query";
@@ -2311,7 +2313,8 @@ function ProductModal({
                 accent: COLORS.coral,
                 accentSoft: COLORS.coralSoft,
                 line: COLORS.line,
-                surface: COLORS.white,
+                // Theme card, not the fixed white: light cards with light text in dark mode (QA R5-05).
+                surface: COLORS.card,
                 ink: COLORS.ink,
                 muted: COLORS.muted,
               }}
@@ -3093,9 +3096,8 @@ function SellerOrders({
               </Text>
               {(order.lines ?? []).map((line) => (
                 <Text key={`${order.id}-${line.productId}-${line.note ?? ""}`} style={styles.muted}>
-                  {line.quantity}× {line.name}
-                  {line.note ? ` · ${line.note}` : ""} · R${" "}
-                  {Number(line.unitPrice).toFixed(2).replace(".", ",")}
+                  {/* "R$ 18,00 (R$ 9,00 cada)": the line total, as in the other store screens (QA R4-16). */}
+                  {`${line.quantity}× ${line.name}${line.note ? ` · ${line.note}` : ""} · ${orderLinePrice(line.quantity, line.unitPrice)}`}
                 </Text>
               ))}
               {/* Delivery, tip and coupon: the total adds up (QA R3-59). */}
@@ -3147,17 +3149,22 @@ function SellerOrders({
                   {storeCourierLine(order.courierStage) ? (
                     <Text style={styles.muted}>{storeCourierLine(order.courierStage)}</Text>
                   ) : null}
-                  <View style={styles.orderActions}>
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.primaryButtonSmall,
-                        pressed && styles.pressed,
-                      ]}
-                      onPress={() => onCallCourier(order.id)}
-                    >
-                      <Text style={styles.primaryButtonText}>Chamar motoboy</Text>
-                    </Pressable>
-                  </View>
+                  {/* An offer is out: say so instead of a button next to "Procurando motoboy…" (QA R4-03). */}
+                  {order.courierStage === "searching" ? (
+                    <Text style={styles.muted}>{STORE_SEARCHING_HINT}</Text>
+                  ) : (
+                    <View style={styles.orderActions}>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.primaryButtonSmall,
+                          pressed && styles.pressed,
+                        ]}
+                        onPress={() => onCallCourier(order.id)}
+                      >
+                        <Text style={styles.primaryButtonText}>Chamar motoboy</Text>
+                      </Pressable>
+                    </View>
+                  )}
                 </>
               ) : order.status === "A caminho" ? (
                 <CourierProgressLine
