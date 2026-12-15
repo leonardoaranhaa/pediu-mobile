@@ -63,6 +63,8 @@ export function ProfileHome() {
         </View>
         <PrimaryButton title="Entrar" onPress={() => router.push("/login")} />
         <OutlineButton title="Criar conta" onPress={() => router.push("/register")} />
+        {/* Colors and dark mode work without an account too (QA R2-60). */}
+        <Row icon="palette" title="Aparência" subtitle="Cores e modo escuro" onPress={() => router.push("/account/settings")} />
         <Row icon="help-outline" title="Ajuda" subtitle="Dúvidas, suporte e o assistente" onPress={() => router.push("/help")} />
         <Row icon="description" title="Termos" subtitle="Uso do Pediu e privacidade" onPress={() => router.push("/account/privacy")} />
       </View>
@@ -127,7 +129,7 @@ export function ProfileHome() {
         <Row icon="person" title="Dados pessoais" subtitle="Nome e contato" onPress={() => router.push("/account/personal")} />
         <Row icon="lock-outline" title="Trocar senha" subtitle="Use uma senha que só você sabe" onPress={() => router.push("/account/password")} />
         <Row icon="notifications" title="Notificações" subtitle="Avisos de pedido e entrega" onPress={() => router.push("/account/notifications")} />
-        <Row icon="palette" title="Aparência" subtitle="Cores do aplicativo" onPress={() => router.push("/account/settings")} />
+        <Row icon="palette" title="Aparência" subtitle="Cores e modo escuro" onPress={() => router.push("/account/settings")} />
       </Section>
 
       <Section title="AJUDA E PRIVACIDADE">

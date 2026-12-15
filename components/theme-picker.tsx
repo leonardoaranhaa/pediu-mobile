@@ -452,9 +452,12 @@ function PreferenceToggle({
 export function ThemePicker({
   title = "Personalize sua experiência",
   description = "Escolha cores, movimento e o jeitinho do mascote Pediu.",
+  inline = false,
 }: {
   title?: string;
   description?: string;
+  /** Show light/dark and the palette on the page; the button then opens the rest (mascot, motion). */
+  inline?: boolean;
 }) {
   const { user, isAuthenticated } = useAuth();
   const {
@@ -533,6 +536,46 @@ export function ThemePicker({
     }).start(() => setVisible(false));
   };
 
+  // Light/dark and the palette: in the Studio and, on the Aparência screen,
+  // right on the page instead of behind "Personalizar" (QA R2-60).
+  const colorChoices = (
+    <>
+    <View style={{ width: "100%", gap: 9 }}>
+      <Text style={[s.sectionTitle, { color: theme.ink }]}>Modo de aparência</Text>
+      <Text style={[s.muted, { color: theme.muted }]}>Siga o claro/escuro do celular ou fixe um dos dois.</Text>
+      <View style={{ width: "100%", flexDirection: "row", gap: 8 }}>
+        {APPEARANCE_MODES.map((mode) => (
+          <AppearanceOption
+            key={mode}
+            mode={mode}
+            theme={theme}
+            motionEnabled={customization.motionEnabled}
+            selected={appearanceMode === mode}
+            onPress={() => {
+              setRestored(false);
+              setAppearanceMode(mode);
+            }}
+          />
+        ))}
+      </View>
+    </View>
+    <View style={{ width: "100%", gap: 9 }}>
+      <Text style={[s.sectionTitle, { color: theme.ink }]}>Paleta do aplicativo</Text>
+      {APP_THEMES.map((item) => (
+        <ThemeOption
+          key={item.id}
+          // Each palette as it looks in the current mode: the light
+          // versions glared in dark mode (R2-59).
+          theme={themeForMode(item, colorScheme)}
+          selected={item.id === themeId}
+          motionEnabled={customization.motionEnabled}
+          onPress={() => chooseTheme(item.id)}
+        />
+      ))}
+    </View>
+    </>
+  );
+
   return (
     <View style={styles.root}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 11 }}>
@@ -561,6 +604,7 @@ export function ThemePicker({
           }}
         />
       </View>
+      {inline ? colorChoices : null}
       {/* The whole preview opens the Studio: only the small "Abrir" chip did (R2-60). */}
       <Pressable
         accessibilityRole="button"
@@ -605,7 +649,7 @@ export function ThemePicker({
           }}
         >
           <Text style={{ color: theme.onPrimary, fontSize: 12, fontWeight: "900" }}>
-            Personalizar
+            {inline ? "Mais opções" : "Personalizar"}
           </Text>
         </View>
       </Pressable>
@@ -776,39 +820,7 @@ export function ThemePicker({
                   </Text>
                 </View>
               </View>
-              <View style={{ width: "100%", gap: 9 }}>
-                <Text style={[s.sectionTitle, { color: theme.ink }]}>Modo de aparência</Text>
-                <Text style={[s.muted, { color: theme.muted }]}>Siga o claro/escuro do celular ou fixe um dos dois.</Text>
-                <View style={{ width: "100%", flexDirection: "row", gap: 8 }}>
-                  {APPEARANCE_MODES.map((mode) => (
-                    <AppearanceOption
-                      key={mode}
-                      mode={mode}
-                      theme={theme}
-                      motionEnabled={customization.motionEnabled}
-                      selected={appearanceMode === mode}
-                      onPress={() => {
-                        setRestored(false);
-                        setAppearanceMode(mode);
-                      }}
-                    />
-                  ))}
-                </View>
-              </View>
-              <View style={{ width: "100%", gap: 9 }}>
-                <Text style={[s.sectionTitle, { color: theme.ink }]}>Paleta do aplicativo</Text>
-                {APP_THEMES.map((item) => (
-                  <ThemeOption
-                    key={item.id}
-                    // Each palette as it looks in the current mode: the light
-                    // versions glared in dark mode (R2-59).
-                    theme={themeForMode(item, colorScheme)}
-                    selected={item.id === themeId}
-                    motionEnabled={customization.motionEnabled}
-                    onPress={() => chooseTheme(item.id)}
-                  />
-                ))}
-              </View>
+              {colorChoices}
               <View style={{ width: "100%", gap: 9 }}>
                 <Text style={[s.sectionTitle, { color: theme.ink }]}>Personalidade do mascote</Text>
                 <View

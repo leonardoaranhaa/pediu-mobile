@@ -11,10 +11,12 @@ import { useAppPreferences } from "@/lib/app-preferences";
 export default function SettingsPage() {
   const { theme, customization } = useAppPreferences();
   const { user } = useAuth();
-  const sections = accountPreferenceSectionsFor(user);
+  // A visitor only gets the colors: the other links need an account.
+  const sections = user ? accountPreferenceSectionsFor(user) : [];
 
   return (
-    <Page title="Configurações" eyebrow="PREFERÊNCIAS">
+    // Opened from Perfil > "Aparência": same name, with the colors on the page (QA R2-60).
+    <Page title="Aparência" eyebrow="PREFERÊNCIAS">
       <View
         style={{
           backgroundColor: theme.deep,
@@ -78,7 +80,11 @@ export default function SettingsPage() {
       </View>
 
       <Card>
-        <ThemePicker />
+        <ThemePicker
+          inline
+          title="Cores e modo escuro"
+          description="Escolha a paleta e o claro ou escuro. Em Mais opções: mascote e movimento."
+        />
       </Card>
 
       <Card>
