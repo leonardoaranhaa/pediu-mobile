@@ -916,7 +916,8 @@ export default function CheckoutScreen() {
                 accessibilityLabel={value ? `Gorjeta de ${money(value)}` : "Sem gorjeta"}
                 style={{
                   flexGrow: 1,
-                  flexBasis: 76,
+                  // Two by two on a phone (no lone chip on the second line), one row when wide.
+                  flexBasis: 120,
                   minWidth: 76,
                   minHeight: 48,
                   alignItems: "center",
@@ -929,14 +930,16 @@ export default function CheckoutScreen() {
                   paddingHorizontal: 6,
                 }}
               >
+                {/* "Sem gorjeta" reads clearer than "R$ 0" next to "R$ 2,00" (QA R3-79). */}
                 <Text
-                  numberOfLines={1}
+                  numberOfLines={2}
                   style={{
                     color: tipAmount === value ? PEDIU.coral : PEDIU.muted,
                     fontWeight: "900",
+                    textAlign: "center",
                   }}
                 >
-                  {value ? money(value) : "R$ 0"}
+                  {value ? money(value) : "Sem gorjeta"}
                 </Text>
               </Pressable>
             ))}
