@@ -124,7 +124,11 @@ async function open(name, options = {}) {
     const box = await el.boundingBox();
     if (!box) throw new Error("element not on screen");
     const jitter = (size) => (Math.random() - 0.5) * Math.min(8, size / 3);
-    await page.touchscreen.tap(box.x + box.width / 2 + jitter(box.width), box.y + box.height / 2 + jitter(box.height));
+    const x = box.x + box.width / 2 + jitter(box.width);
+    const y = box.y + box.height / 2 + jitter(box.height);
+    // A computer has no touchscreen: tap with the mouse there (QA round 5, 1280×800).
+    if (base.hasTouch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
   }
 
   const me = {
