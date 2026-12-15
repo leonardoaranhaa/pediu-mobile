@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from "react";
 import { Image, ScrollView, Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useLocalSearchParams, router } from "expo-router";
+import { useLocalSearchParams, router, useNavigation } from "expo-router";
+import { CommonActions } from "@react-navigation/native";
 import { askToJoin } from "@/components/auth-prompt";
 import { Page, Card, PrimaryButton, PEDIU, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
@@ -25,6 +26,7 @@ import { productEmoji, productIconName } from "@/lib/catalog-copy";
 
 export default function ProductDetailPage() {
   const { id } = useLocalSearchParams<{ id?: string }>();
+  const navigation = useNavigation();
   const productId = Number(id);
   const query = trpc.pediu.marketplace.detail.useQuery(
     { productId },
@@ -143,8 +145,16 @@ export default function ProductDetailPage() {
     }
     announceCartAdded(cartAddedMessage(quantity, product.name));
     // Opened from a link there is nothing to go back to: show the store instead of
-    // landing on the home with "?id=" left in the address (QA R3-79).
-    if (router.canGoBack()) router.back();
+    // landing on the home with "?id=" left in the address (QA R3-79). A link
+    // puts the home under the product with the same "id", so clear it there too.
+    const state = navigation.getState();
+    const below = state ? state.routes[state.index - 1] : undefined;
+    const openedByLink =
+      below?.name === "(tabs)" && (below.params as { id?: string } | undefined)?.id === String(id);
+    if (openedByLink && below) {
+      navigation.dispatch({ ...CommonActions.setParams({ id: undefined }), source: below.key });
+      router.replace({ pathname: "/store/[id]", params: { id: String(product.storeId) } });
+    } else if (router.canGoBack()) router.back();
     else router.replace({ pathname: "/store/[id]", params: { id: String(product.storeId) } });
   };
 
