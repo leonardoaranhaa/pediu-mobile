@@ -17,24 +17,47 @@ export const ROUTE_MAP_UNAVAILABLE_MESSAGE =
 type Point = { latitude: number; longitude: number };
 type Marker = Point & { label: string; color: string };
 
-export function mapHtml(markers: Marker[], draggable: boolean) {
+/**
+ * The delivery map screen has no written address: point to the delivery
+ * status under the map instead (QA R4-29).
+ */
+export const TRACKING_MAP_UNAVAILABLE_MESSAGE =
+  "Não conseguimos carregar o mapa agora. Confira a internet. A situação da entrega continua logo abaixo.";
+
+export function mapHtml(markers: Marker[], draggable: boolean, offlineMessage?: string) {
   const payload = JSON.stringify(markers);
   return `<!doctype html>
 <html><head><meta name="viewport" content="width=device-width, initial-scale=1" />
 <style>${LEAFLET_CSS}</style>
 <style>html,body,#map{margin:0;height:100%;background:#e7efe4}
 #pediu-map-off{display:none;position:absolute;left:12px;right:12px;bottom:12px;z-index:1000;padding:10px 12px;border-radius:12px;background:#fff;color:#1d1d1b;font:600 14px/1.35 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)}</style>
-</head><body><div id="map"></div><div id="pediu-map-off" role="status">${draggable ? MAP_UNAVAILABLE_MESSAGE : ROUTE_MAP_UNAVAILABLE_MESSAGE}</div>
+</head><body><div id="map"></div><div id="pediu-map-off" role="status">${offlineMessage ?? (draggable ? MAP_UNAVAILABLE_MESSAGE : ROUTE_MAP_UNAVAILABLE_MESSAGE)}</div>
 <script>${LEAFLET_JS}</script>
 <script>
 // Leaflet ships inside the app (no unpkg, QA R3-33); only the tiles need the internet.
-function showMapOff() { document.getElementById('pediu-map-off').style.display = 'block'; }
+// Set once the map is drawn: frames the points above the notice, so it does
+// not cover a point and its name (QA R4-29). Works whichever comes first.
+let makeRoom = null;
+function roomBelow() {
+  const off = document.getElementById('pediu-map-off');
+  return off.style.display === 'block' ? off.offsetHeight + 24 : 16;
+}
+function showMapOff() {
+  const off = document.getElementById('pediu-map-off');
+  if (off.style.display === 'block') return;
+  off.style.display = 'block';
+  if (makeRoom) makeRoom();
+}
 if (typeof L === 'undefined') { showMapOff(); throw new Error('map unavailable'); }
 L.Icon.Default.imagePath = '';
 L.Icon.Default.mergeOptions(${JSON.stringify(LEAFLET_ICONS)});
 const markers = ${payload};
 const first = markers[0] || { latitude: -23.55, longitude: -46.63 };
 const map = L.map('map', { zoomControl: true }).setView([first.latitude, first.longitude], 16);
+// One point: shift it up once when the notice appears (the pin may have been moved).
+makeRoom = () => {
+  if (roomBelow() > 16) map.panBy([0, roomBelow() / 2], { animate: false });
+};
 let tilesLoaded = 0;
 let tilesFailed = 0;
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' })
@@ -75,10 +98,14 @@ markers.forEach((marker, index) => {
 if (markers.length > 1) {
   // Room for the names above the points: with 24 px, "Loja Simulada 4" was cut
   // at the left edge and "Seu endereço" touched the right one (QA R3-76).
-  map.fitBounds(markers.map((marker) => [marker.latitude, marker.longitude]), {
+  makeRoom = () => map.fitBounds(markers.map((marker) => [marker.latitude, marker.longitude]), {
     paddingTopLeft: [Math.min(96, map.getSize().x / 4), 48],
-    paddingBottomRight: [Math.min(96, map.getSize().x / 4), 16],
+    paddingBottomRight: [Math.min(96, map.getSize().x / 4), roomBelow()],
+    animate: false,
   });
+}
+if (markers.length) {
+  makeRoom();
 }
 </script></body></html>`;
 }
@@ -127,15 +154,18 @@ export function RouteMap({
   markers,
   interactive = true,
   height = 240,
+  offlineMessage,
 }: {
   markers: Marker[];
   interactive?: boolean;
   height?: number;
+  /** Notice shown when the tiles cannot load; defaults to ROUTE_MAP_UNAVAILABLE_MESSAGE. */
+  offlineMessage?: string;
 }) {
   // Rebuilt only when the points change, so a parent re-render does not reload the map.
   const key = JSON.stringify(markers);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const html = useMemo(() => mapHtml(markers, false), [key]);
+  const html = useMemo(() => mapHtml(markers, false, offlineMessage), [key, offlineMessage]);
   if (!markers.length) {
     return (
       <View style={{ height: Math.min(height, 220), borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "#F4F1EC" }}>

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Text: () => null, View: () => null }));
 vi.mock("react-native-webview", () => ({ WebView: () => null }));
 
-import { MAP_UNAVAILABLE_MESSAGE, ROUTE_MAP_UNAVAILABLE_MESSAGE, mapHtml } from "../components/pin-map";
+import { MAP_UNAVAILABLE_MESSAGE, ROUTE_MAP_UNAVAILABLE_MESSAGE, TRACKING_MAP_UNAVAILABLE_MESSAGE, mapHtml } from "../components/pin-map";
 
 describe("map works without unpkg (QA R3-33)", () => {
   const html = mapHtml([{ latitude: -23.55, longitude: -46.63, label: "Entrega", color: "#E20D2A" }], true);
@@ -46,5 +46,20 @@ describe("point names fit on the route map (QA R3-76)", () => {
     );
     expect(route).toContain("paddingTopLeft");
     expect(route).not.toContain("padding: [24, 24]");
+  });
+});
+
+describe("tracking map without tiles (QA R4-29)", () => {
+  const points = [
+    { latitude: -23.55, longitude: -46.63, label: "Loja Simulada 4", color: "#E20D2A" },
+    { latitude: -23.56, longitude: -46.64, label: "Seu endereço", color: "#0A0" },
+  ];
+  it("uses the screen's own notice instead of promising written addresses", () => {
+    const html = mapHtml(points, false, TRACKING_MAP_UNAVAILABLE_MESSAGE);
+    expect(html).toContain(TRACKING_MAP_UNAVAILABLE_MESSAGE);
+    expect(html).not.toContain(ROUTE_MAP_UNAVAILABLE_MESSAGE);
+  });
+  it("refits the points above the notice when it shows", () => {
+    expect(mapHtml(points, false)).toContain("roomBelow()");
   });
 });

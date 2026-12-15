@@ -2,7 +2,7 @@ import { Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { trpc } from "@/lib/trpc";
 import { Page, Card, OutlineButton, PEDIU, s } from "@/components/pediu-page";
-import { RouteMap } from "@/components/pin-map";
+import { RouteMap, TRACKING_MAP_UNAVAILABLE_MESSAGE } from "@/components/pin-map";
 import { trackingEventLabel, trackingFreshnessLabel } from "@/lib/order-copy";
 
 function formatDate(value: Date | string) {
@@ -41,6 +41,7 @@ export default function TrackingMapPage() {
     ) : null}
     <Card>
       <RouteMap
+        offlineMessage={TRACKING_MAP_UNAVAILABLE_MESSAGE}
         markers={[
           ...(current.data?.storePoint
             ? [{ latitude: current.data.storePoint.latitude, longitude: current.data.storePoint.longitude, label: current.data.storePoint.name, color: PEDIU.coral }]
