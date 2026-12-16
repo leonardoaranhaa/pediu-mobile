@@ -1,4 +1,10 @@
 /** The data export (LGPD access request), as a person reads it and as a file. */
+import { maskPhoneTyping } from "./br-fields";
+
+function displayPhone(phone?: string | null) {
+  const value = phone?.trim();
+  return value ? maskPhoneTyping(value) : "Não informado";
+}
 
 type Exported = {
   exportedAt: string;
@@ -97,7 +103,8 @@ export function dataExportSummary(data: Exported): ExportLine[] {
     { label: "Nome", value: data.profile.name?.trim() || "—" },
     { label: "E-mail", value: data.profile.email || "—" },
     // A courier gives the phone in the courier sign-up, not in the account (QA R4-14).
-    { label: "Telefone", value: data.profile.phone || data.courierProfile?.phone || "Não informado" },
+    // "(11) 98765-4321" as typed in the sign-up, not the stored digits (QA R5-06).
+    { label: "Telefone", value: displayPhone(data.profile.phone || data.courierProfile?.phone) },
     { label: "Conta criada em", value: when(data.profile.createdAt) },
     { label: "Endereços", value: count(data.addresses, "endereço", "endereços") },
     { label: "Pedidos", value: count(data.orders, "pedido", "pedidos") },

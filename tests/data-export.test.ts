@@ -86,6 +86,7 @@ describe("courier phone in the export summary (QA R4-14)", () => {
       profile: { ...EXPORT.profile, phone: null },
       courierProfile: { phone: "11987654321", vehicleType: "moto" },
     });
-    expect(lines.find((line) => line.label === "Telefone")?.value).toBe("11987654321");
+    // Shown as in the sign-up form (QA R5-06).
+    expect(lines.find((line) => line.label === "Telefone")?.value).toBe("(11) 98765-4321");
   });
 });
