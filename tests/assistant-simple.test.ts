@@ -127,7 +127,7 @@ describe("assistant suggestions without the AI model (simple mode)", () => {
     vi.spyOn(db, "listAccountRoles").mockResolvedValue(["customer"]);
     vi.spyOn(db, "searchAvailableProducts").mockResolvedValue(catalog as never);
     const hours = await ask("que horas o Forno abre?", customer);
-    expect(hours.reply).toBe("Forno está aberta agora. Toque na loja para ver os horários.");
+    expect(hours.reply).toBe("Forno está aberta agora. A loja ainda não informou os horários no Pediu.");
     expect(hours.cards).toHaveLength(1);
   });
 

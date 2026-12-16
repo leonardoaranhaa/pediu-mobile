@@ -206,7 +206,8 @@ async function storeHours(query: string, number: string | undefined, ctx: Assist
     const parts = [`${store.title} está ${open ? "aberta" : "fechada"} agora.`];
     if (today) parts.push(`Funciona ${today}.`);
     if (!open && availability?.nextOpenLabel) parts.push(`${availability.nextOpenLabel}.`);
-    if (!today && !availability?.nextOpenLabel) parts.push("Toque na loja para ver os horários.");
+    // No hours saved: the store page has none to show either (QA R5-02).
+    if (!today && !availability?.nextOpenLabel) parts.push("A loja ainda não informou os horários no Pediu.");
     return turn(parts.join(" "), { cards: named });
   }
   if (named.length > 1) return turn("Encontrei mais de uma loja. Qual delas?", { cards: named });
