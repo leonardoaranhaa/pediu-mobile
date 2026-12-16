@@ -404,11 +404,16 @@ export default function HomeScreen() {
       // A link in the chat opened another screen: back from it opens the chat
       // again, with the conversation (QA R3-57). Only after a quick look (a
       // product, the order), not hours later.
+      // A beat later: on the web the tap on the screen's own back arrow is
+      // followed by a click that landed on the chat's backdrop and closed it
+      // again, while the phone's back button worked (QA R5-01).
+      let reopen: ReturnType<typeof setTimeout> | undefined;
       if (assistantLeftAt && Date.now() - assistantLeftAt < 10 * 60_000) {
-        setShowVoice(true);
+        reopen = setTimeout(() => setShowVoice(true), 400);
       }
       assistantLeftAt = 0;
       return () => {
+        if (reopen) clearTimeout(reopen);
         screenFocused.current = false;
       };
     }, []),
