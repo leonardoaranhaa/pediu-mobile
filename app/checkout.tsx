@@ -220,10 +220,21 @@ export default function CheckoutScreen() {
     if (recovery?.state !== "checking" || !idempotencyKey) return;
     let active = true;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    let slow: ReturnType<typeof setTimeout> | undefined;
+    const markOffline = () =>
+      setRecovery((current) =>
+        current && current.state === "checking" && !current.offline
+          ? { ...current, offline: true }
+          : current,
+      );
     const check = () => {
+      // On the web the check waits, paused, while offline instead of failing:
+      // after a few seconds without an answer, say so anyway (QA R4-02, round 5).
+      slow = setTimeout(markOffline, 6000);
       utils.pediu.orders.byCheckoutKey
         .fetch({ idempotencyKey }, { staleTime: 0 })
         .then((placed) => {
+          if (slow) clearTimeout(slow);
           if (!active) return;
           if (placed) {
             void finishOrder(placed);
@@ -235,12 +246,9 @@ export default function CheckoutScreen() {
         })
         .catch(() => {
           // Still no connection: say so and ask again in a moment.
+          if (slow) clearTimeout(slow);
           if (!active) return;
-          setRecovery((current) =>
-            current && current.state === "checking" && !current.offline
-              ? { ...current, offline: true }
-              : current,
-          );
+          markOffline();
           retry = setTimeout(check, 5000);
         });
     };
@@ -248,10 +256,17 @@ export default function CheckoutScreen() {
     return () => {
       active = false;
       if (retry) clearTimeout(retry);
+      if (slow) clearTimeout(slow);
     };
     // finishOrder reads the latest screen state; the check runs once per attempt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idempotencyKey, recovery?.state, recovery?.reason]);
+
+  // The browser already knows it is offline: no need to wait for the check.
+  useEffect(() => {
+    if (online || recovery?.state !== "checking" || recovery.offline) return;
+    setRecovery((current) => (current && current.state === "checking" ? { ...current, offline: true } : current));
+  }, [online, recovery?.state, recovery?.offline]);
 
   // Choices saved on this device (payment, tip, coupon...) come back after a
   // reload or a trip to the bag (QA R2-19, R2-34). A coupon in the link wins.
