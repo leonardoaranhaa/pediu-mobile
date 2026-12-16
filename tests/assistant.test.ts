@@ -556,7 +556,7 @@ describe("courier earnings in the assistant", () => {
     });
     expect(turn.reply).toMatch(/Hoje você ganhou R\$\s?15,00/);
     expect(turn.reply).toMatch(/aba Ganhos/);
-    expect(turn.cards.map((card) => card.title)).toEqual(["Pedido 11", "Pedido 12"]);
+    expect(turn.cards.map((card) => card.title)).toEqual(["Pedido #11", "Pedido #12"]);
   });
   it("explains how a delivery is paid, even without the AI model", async () => {
     // Found by QA (R2-49): "Quanto eu ganho por corrida? O Pediu cobra taxa?" got only today's total.

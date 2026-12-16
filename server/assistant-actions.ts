@@ -618,8 +618,8 @@ async function listMyOrders(ctx: AssistantContext): Promise<ToolEffect> {
   if (!orders.length) return empty("Você ainda não tem pedidos.");
   return empty("Estes são os seus pedidos.", {
     cards: orders.map((order) => ({
-      title: order.storeName || `Pedido ${order.id}`,
-      subtitle: `Pedido ${order.id}`,
+      title: order.storeName || `Pedido #${order.id}`,
+      subtitle: `Pedido #${order.id}`,
       amount: money(order.total),
       badge: order.status,
       orderId: order.id,
@@ -806,7 +806,7 @@ async function listStoreOrders(ctx: AssistantContext): Promise<ToolEffect> {
   if (!active.length) return empty("Não há pedidos em andamento.");
   return empty("Pedidos da loja.", {
     cards: active.slice(0, 8).map((order) => ({
-      title: `Pedido ${order.id}`,
+      title: `Pedido #${order.id}`,
       amount: money(order.total),
       badge: order.status,
     })),
@@ -980,7 +980,7 @@ async function listDeliveries(ctx: AssistantContext): Promise<ToolEffect> {
   return empty("Entregas disponíveis.", {
     cards: listed.map((offer) => ({
       title: offer.storeName,
-      subtitle: offer.deliveryAddress || `Pedido ${offer.orderId}`,
+      subtitle: offer.deliveryAddress || `Pedido #${offer.orderId}`,
       amount: offer.payoutAmount != null ? money(offer.payoutAmount) : undefined,
     })),
     refs: listed.map((offer) => ({
@@ -999,7 +999,7 @@ async function acceptDelivery(offerId: number | undefined, ctx: AssistantContext
     courierUserId: ctx.user.id,
     accept: true,
   });
-  return empty(`Entrega aceita. Pedido ${result.offer.orderId}.`, {
+  return empty(`Entrega aceita. Pedido #${result.offer.orderId}.`, {
     navigation: { screen: "courier", label: "Abrir a corrida" },
   });
 }
@@ -1012,7 +1012,7 @@ async function updateDelivery(args: Record<string, unknown>, ctx: AssistantConte
     // Through the router, so the customer is told the order left (QA R3-61).
     const caller = await callerFor(ctx);
     await caller.pediu.experience.delivery.pickup({ orderId });
-    return empty(`Pedido ${orderId} retirado. Você está a caminho.`);
+    return empty(`Pedido #${orderId} retirado. Você está a caminho.`);
   }
   if (args.step === "delivered") {
     const caller = await callerFor(ctx);
@@ -1021,7 +1021,7 @@ async function updateDelivery(args: Record<string, unknown>, ctx: AssistantConte
       code: typeof args.code === "string" ? args.code : undefined,
       cashReceived: args.cashReceived === true ? true : undefined,
     });
-    return empty(`Pedido ${orderId} entregue.`);
+    return empty(`Pedido #${orderId} entregue.`);
   }
   return empty("Diga se você retirou ou se já entregou.");
 }
@@ -1035,7 +1035,7 @@ async function earningsToday(ctx: AssistantContext): Promise<ToolEffect> {
   const total = rows.reduce((sum, row) => sum + Number(row.amount), 0);
   return empty(rows.length ? `Hoje você ganhou ${money(total)}.` : "Ainda não há ganho registrado hoje.", {
     cards: rows.slice(0, 6).map((row) => ({
-      title: `Pedido ${row.orderId}`,
+      title: `Pedido #${row.orderId}`,
       amount: money(row.amount),
     })),
   });
@@ -1239,7 +1239,7 @@ async function commitPlace(body: Record<string, unknown>, ctx: AssistantContext)
       optionIds: item.optionIds,
     })),
   });
-  return empty(`Pedido ${created.orderId} enviado. Total ${money(quote.total)}.`, {
+  return empty(`Pedido #${created.orderId} enviado. Total ${money(quote.total)}.`, {
     navigation: { screen: "track", orderId: created.orderId, label: "Acompanhar pedido" },
     clientActions: ctx.cart.map((line) => ({
       type: "remove" as const,
