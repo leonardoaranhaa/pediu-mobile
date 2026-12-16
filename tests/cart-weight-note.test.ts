@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cartQuantityLabel, weightStepNote } from "../lib/cart";
+import { cartAddedMessage } from "../lib/cart-feedback";
 
 describe("product quantity by weight (QA R4-24, R3-35)", () => {
   it("shows the unit next to the quantity", () => {
@@ -10,5 +11,13 @@ describe("product quantity by weight (QA R4-24, R3-35)", () => {
     expect(weightStepNote("kg")).toMatch(/^Vendido por kg, de 1 em 1 kg\./);
     expect(weightStepNote("unit")).toBeNull();
     expect(weightStepNote("pack")).toBeNull();
+  });
+});
+
+describe("added-to-bag notice by weight (QA R5-04)", () => {
+  it("says the kilos, not '2 ×'", () => {
+    expect(cartAddedMessage(2, "Banana prata", "kg")).toBe("2 kg de Banana prata foram para a sacola.");
+    expect(cartAddedMessage(1, "Banana prata", "kg")).toBe("1 kg de Banana prata foi para a sacola.");
+    expect(cartAddedMessage(2, "X-Burguer")).toBe("2 × X-Burguer foram para a sacola.");
   });
 });

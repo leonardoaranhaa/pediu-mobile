@@ -143,7 +143,7 @@ export default function ProductDetailPage() {
       setNotice(result.error ?? "Não foi possível adicionar o produto.");
       return;
     }
-    announceCartAdded(cartAddedMessage(quantity, product.name));
+    announceCartAdded(cartAddedMessage(quantity, product.name, product.saleUnit));
     // Opened from a link there is nothing to go back to: show the store instead of
     // landing on the home with "?id=" left in the address (QA R3-79). A link
     // puts the home under the product with the same "id", so clear it there too.
