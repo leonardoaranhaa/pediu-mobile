@@ -9,6 +9,7 @@ import {
   routeAfterWelcome,
   setAuthIntent,
   signupSteps,
+  opensOnAdminPanel,
   takeAuthReturn,
 } from "../lib/guest-access";
 
@@ -123,5 +124,17 @@ describe("guest browsing and role signup", () => {
     expect(config).toContain("versionCode: 12");
     expect(eas.cli.appVersionSource).toBe("remote");
     expect(eas.build.preview.autoIncrement).toBe(true);
+  });
+});
+
+describe("admin opening the app already signed in (QA R5-07)", () => {
+  it("starts on the panel", () => {
+    expect(opensOnAdminPanel({ role: "admin" })).toBe(true);
+    expect(opensOnAdminPanel({ role: "user", roles: ["customer", "admin"] })).toBe(true);
+  });
+  it("keeps Início for everyone else and for links to a tab", () => {
+    expect(opensOnAdminPanel({ role: "user" })).toBe(false);
+    expect(opensOnAdminPanel(null)).toBe(false);
+    expect(opensOnAdminPanel({ role: "admin" }, { tab: "orders" })).toBe(false);
   });
 });

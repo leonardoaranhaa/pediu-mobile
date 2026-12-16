@@ -10,7 +10,7 @@ import {
   useAudioRecorderState,
 } from "expo-audio";
 import * as FileSystem from "expo-file-system/legacy";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { useAuth } from "@/hooks/use-auth";
 import { useStoreOrderStatus } from "@/hooks/use-store-order-status";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -49,6 +49,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenContainer } from "@/components/screen-container";
 import { edgeModalProps } from "@/components/edge-modal";
 import type { AccountAction, SignupRole } from "@/lib/guest-access";
+import { opensOnAdminPanel } from "@/lib/guest-access";
 import { MAP_OFFLINE_MESSAGE, placeAddressOnMap } from "@/lib/address-lookup";
 import { StoreReviewBanner } from "@/components/store-review-banner";
 import {
@@ -236,8 +237,12 @@ function progressStepLabel(status: string, order: object) {
  */
 let assistantLeftAt = 0;
 
+/** Whether this app start was already checked for an admin (QA R5-07). */
+let startScreenChecked = false;
+
 export default function HomeScreen() {
-  const { user, nameConfirmed, isAuthenticated, refresh: refreshAuth } = useAuth();
+  const { user, nameConfirmed, isAuthenticated, refresh: refreshAuth, loading: authLoading } = useAuth();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   // Phones keep the phone column; tablets and computers get the shared one (QA R2-79).
   const customerColumn = contentMaxWidth(useWindowDimensions(), PHONE_COLUMN_WIDTH);
@@ -249,6 +254,15 @@ export default function HomeScreen() {
     updateCustomization,
   } = useAppPreferences();
   const params = useLocalSearchParams<{ assistant?: string; tab?: string; sellerTab?: string }>();
+  // Opening the app already signed in as admin: the panel, as after signing in
+  // (QA R5-07). Only for the first screen of this start, so "Início" from the
+  // panel still shows Início.
+  useEffect(() => {
+    if (startScreenChecked || authLoading) return;
+    startScreenChecked = true;
+    const firstScreen = (navigation.getParent()?.getState()?.routes.length ?? 1) <= 1;
+    if (firstScreen && navigation.isFocused() && opensOnAdminPanel(user, params)) router.replace("/admin");
+  }, [authLoading, user]); // eslint-disable-line react-hooks/exhaustive-deps
   const {
     items: globalCartItems,
     itemCount: globalCartCount,
