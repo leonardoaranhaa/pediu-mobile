@@ -10,6 +10,7 @@ import type {
 import { optionsFromItemNote, priceSelectedOptions } from "./domain/order-options";
 import * as db from "./db";
 import { canCustomerCancelOrder } from "./order-state";
+import { customerOrderStatusLabel } from "../lib/order-copy";
 import { findAssistantTool } from "./assistant-tools";
 
 export type AssistantActor = {
@@ -621,7 +622,8 @@ async function listMyOrders(ctx: AssistantContext): Promise<ToolEffect> {
       title: order.storeName || `Pedido #${order.id}`,
       subtitle: `Pedido #${order.id}`,
       amount: money(order.total),
-      badge: order.status,
+      // The customer's name for the status, as on the tracking screen (QA R6-02).
+      badge: customerOrderStatusLabel(order.status, order.pixPending),
       orderId: order.id,
     })),
     navigation: { screen: "orders", label: "Abrir pedidos" },

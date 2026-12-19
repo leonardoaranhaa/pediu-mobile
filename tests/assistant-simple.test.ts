@@ -102,9 +102,13 @@ describe("assistant suggestions without the AI model (simple mode)", () => {
     vi.spyOn(db, "listAccountRoles").mockResolvedValue(["customer"]);
     vi.spyOn(db, "listOrdersForCustomer").mockResolvedValue([
       { id: 41, customerId: 7, storeName: "Forno", total: "42.50", status: "Entregue" },
+      { id: 42, customerId: 7, storeName: "Forno", total: "10.00", status: "Pendente" },
+      { id: 43, customerId: 7, storeName: "Forno", total: "10.00", status: "Pendente", pixPending: true },
     ] as never);
     const turn = await ask("Ver meus pedidos", customer);
-    expect(turn.cards[0]).toMatchObject({ title: "Forno", amount: "R$ 42,50", badge: "Entregue" });
+    expect(turn.cards[0]).toMatchObject({ title: "Forno", amount: "R$ 42,50", badge: "Pedido entregue" });
+    // Same names as the tracking screen, not the raw "Pendente" (QA R6-02).
+    expect(turn.cards.map((card) => card.badge)).toEqual(["Pedido entregue", "Pedido recebido", "Aguardando PIX"]);
     expect(turn.navigation).toMatchObject({ screen: "orders" });
     expect(turn.simple).toBe(true);
   });
