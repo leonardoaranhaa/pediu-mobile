@@ -5,7 +5,7 @@ Atualizado a cada correção juntada ao branch. Os agentes reverificam os itens 
 
 Situação: **Corrigido** (no branch, com commit) · **Parcial** · **Voltou (R2)** / **Voltou (R3)** / **Voltou (R4)** / **Voltou (R5)** (estava corrigido e a rodada seguinte viu o problema de novo) · **Em andamento (onda 2)** (agente trabalhando) · **Pendente**.
 
-Rodada 6: 0 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 2 pendentes, de 2. Rodada 5: 7 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 7. Rodada 4: 29 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 29. Rodada 3: 78 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 1 pendentes, de 79. Rodada 2: 103 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
+Rodada 6: 1 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 1 pendentes, de 2. Rodada 5: 7 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 7. Rodada 4: 29 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 29. Rodada 3: 78 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 1 pendentes, de 79. Rodada 2: 103 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 103. Rodada 1: 52 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 52. Piloto: 13 corrigidos, 0 parciais, 0 voltaram, 0 em andamento, 0 pendentes, de 13.
 
 ## Rodada 6 (reconferência das correções da rodada 5)
 
@@ -13,7 +13,7 @@ Relatórios em `qa/reports/rodada-6/`, rodados pela sessão do painel; este rast
 
 | ID | Sev. | Achado | Visto por | Situação | Correção | Observação |
 |---|---|---|---|---|---|---|
-| R6-01 | P3 (incerto) | Na sacola, adicionar de novo um item por kg que já está nela soma sem avisar (2 kg de banana + 1 kg viraram 3 kg); não diz que a banana já estava na sacola. Pode ser de propósito (sacola) | 05 | Pendente | | Aguarda decisão: somar é o comportamento atual; falta, no máximo, avisar a soma. |
+| R6-01 | P3 (incerto) | Na sacola, adicionar de novo um item por kg que já está nela soma sem avisar (2 kg de banana + 1 kg viraram 3 kg); não diz que a banana já estava na sacola. Pode ser de propósito (sacola) | 05 | Corrigido | ba7af01 | Decisão do usuário: continua somando e avisa o novo total. Correção: ao somar, o aviso diz o novo total ("Banana prata: agora 2 kg na sacola."). Teste novo; conferido no navegador. |
 | R6-02 | P3 | Assistente > "Ver meus pedidos": os cartões dos pedidos #7 e #8 dizem "Pendente", enquanto o acompanhamento do mesmo pedido diz "Pedido recebido" (o R4-10 já alinhou esse nome em Meus pedidos) (assistente) | 03 | Pendente | | 2 de 2 pedidos. Rodada só de reconferência: registrado sem correção. |
 
 ### Reverificação (rodada 6)
