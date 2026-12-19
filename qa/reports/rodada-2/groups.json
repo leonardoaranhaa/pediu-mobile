@@ -1,0 +1,1131 @@
+[
+ {
+  "severity": "P1",
+  "title": "Sacola não avisa item esgotado; fechamento bloqueia sem dizer qual item",
+  "area": "fluxo",
+  "screens": [
+   "sacola / finalizar pedido"
+  ],
+  "personas": [
+   "05-cliente-mercado-busca"
+  ]
+ },
+ {
+  "severity": "P1",
+  "title": "Categoria Mercado no Início vazia, mas a Busca mostra um mercado",
+  "area": "dados",
+  "screens": [
+   "início"
+  ],
+  "personas": [
+   "05-cliente-mercado-busca"
+  ]
+ },
+ {
+  "severity": "P1",
+  "title": "Endereço sem destinatário mostra 'Confira a senha e tente de novo'",
+  "area": "texto",
+  "screens": [
+   "Meus endereços"
+  ],
+  "personas": [
+   "09-cliente-conta-privacidade"
+  ]
+ },
+ {
+  "severity": "P1",
+  "title": "Esqueci a senha sem saída: suporte sem link e exige login",
+  "area": "fluxo",
+  "screens": [
+   "Esqueci a senha / Suporte"
+  ],
+  "personas": [
+   "09-cliente-conta-privacidade"
+  ]
+ },
+ {
+  "severity": "P1",
+  "title": "Recusar cancela o pedido na hora, sem confirmação nem desfazer",
+  "area": "fluxo",
+  "screens": [
+   "pedidos"
+  ],
+  "personas": [
+   "11-lojista-operacao"
+  ]
+ },
+ {
+  "severity": "P1",
+  "title": "Loja aberta/fechada só vale após Salvar configurações no fim da página",
+  "area": "fluxo",
+  "screens": [
+   "ajustes"
+  ],
+  "personas": [
+   "11-lojista-operacao"
+  ]
+ },
+ {
+  "severity": "P1",
+  "title": "Cadastro em análise prende o motoboy: Voltar ao perfil e seta não fazem nada",
+  "area": "fluxo",
+  "screens": [
+   "central-em-analise"
+  ],
+  "personas": [
+   "12-motoboy-novo"
+  ]
+ },
+ {
+  "severity": "P1",
+  "title": "Após aprovado não dá para editar veículo, área, horários nem PIX",
+  "area": "fluxo",
+  "screens": [
+   "conta-motoboy"
+  ],
+  "personas": [
+   "12-motoboy-novo"
+  ]
+ },
+ {
+  "severity": "P1",
+  "title": "Fechar o app apaga o cadastro de motoboy em andamento",
+  "area": "dados",
+  "screens": [
+   "cadastro-motoboy"
+  ],
+  "personas": [
+   "12-motoboy-novo"
+  ]
+ },
+ {
+  "severity": "P1",
+  "title": "Recusar loja e suspender motoboy sem confirmação nem motivo",
+  "area": "fluxo",
+  "screens": [
+   "/admin/stores, /admin/couriers"
+  ],
+  "personas": [
+   "14-admin"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Botões da tela do PIX encostados nas bordas",
+  "area": "layout",
+  "screens": [
+   "pagamento PIX",
+   "order/success"
+  ],
+  "personas": [
+   "02-cliente-noturno-temas",
+   "07-cliente-tablet-desktop"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Busca sem internet não avisa",
+  "area": "erro",
+  "screens": [
+   "busca",
+   "central-motoboy"
+  ],
+  "personas": [
+   "05-cliente-mercado-busca",
+   "12-motoboy-novo"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Ilustrações do onboarding ilegíveis no escuro e com cores do Clássico",
+  "area": "tema",
+  "screens": [
+   "onboarding"
+  ],
+  "personas": [
+   "02-cliente-noturno-temas"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Com fonte grande, Termos de uso vira uma letra por linha",
+  "area": "layout",
+  "screens": [
+   "segurança e privacidade"
+  ],
+  "personas": [
+   "02-cliente-noturno-temas"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Botões rosa com texto branco abaixo do contraste no escuro",
+  "area": "acessibilidade",
+  "screens": [
+   "tour/busca/ajuda"
+  ],
+  "personas": [
+   "02-cliente-noturno-temas"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Sugestões do assistente não fazem nada sem IA, nem o que o app já sabe",
+  "area": "fluxo",
+  "screens": [
+   "assistente"
+  ],
+  "personas": [
+   "03-cliente-assistente"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Sem internet o chat fica mudo, perde a 2ª mensagem e culpa o assistente",
+  "area": "erro",
+  "screens": [
+   "assistente"
+  ],
+  "personas": [
+   "03-cliente-assistente"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Texto 'Ele reage quando…' com contraste 2,11 no Estúdio (claro)",
+  "area": "acessibilidade",
+  "screens": [
+   "aparência/estúdio"
+  ],
+  "personas": [
+   "03-cliente-assistente"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Cupom aplicado some sem aviso ao sair do checkout ou recarregar",
+  "area": "fluxo",
+  "screens": [
+   "checkout"
+  ],
+  "personas": [
+   "04-cliente-cupons"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Cupom inválido some com a conferência e mostra 'Atualizar cotação'; botão vira Remover",
+  "area": "texto",
+  "screens": [
+   "checkout"
+  ],
+  "personas": [
+   "04-cliente-cupons"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Campo 'Até (R$)' do filtro de preço fica fora da tela",
+  "area": "layout",
+  "screens": [
+   "busca/preço"
+  ],
+  "personas": [
+   "05-cliente-mercado-busca"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Busca não acha palavra sem acento",
+  "area": "fluxo",
+  "screens": [
+   "busca"
+  ],
+  "personas": [
+   "05-cliente-mercado-busca"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Item de outra loja: bloqueia sem oferecer trocar a sacola",
+  "area": "fluxo",
+  "screens": [
+   "produto"
+  ],
+  "personas": [
+   "05-cliente-mercado-busca"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Opções escolhidas não são anunciadas como selecionadas",
+  "area": "acessibilidade",
+  "screens": [
+   "produto/checkout/cadastro"
+  ],
+  "personas": [
+   "06-cliente-acessibilidade"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Apresentação com fonte grande esconde o texto de cada página",
+  "area": "layout",
+  "screens": [
+   "onboarding"
+  ],
+  "personas": [
+   "06-cliente-acessibilidade"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Entregar em no topo da home não faz nada no web",
+  "area": "fluxo",
+  "screens": [
+   "home"
+  ],
+  "personas": [
+   "06-cliente-acessibilidade"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Adicionar endereço fica apagado sem dizer o que falta",
+  "area": "fluxo",
+  "screens": [
+   "endereços"
+  ],
+  "personas": [
+   "06-cliente-acessibilidade"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Textos cortados ou quebrados no meio com fonte grande",
+  "area": "layout",
+  "screens": [
+   "home/pagamentos/endereços"
+  ],
+  "personas": [
+   "06-cliente-acessibilidade"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Botões de gorjeta estreitos",
+  "area": "acessibilidade",
+  "screens": [
+   "checkout"
+  ],
+  "personas": [
+   "06-cliente-acessibilidade"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Dica da home: Pular sobre as bolinhas e Próximo com contraste baixo",
+  "area": "acessibilidade",
+  "screens": [
+   "home"
+  ],
+  "personas": [
+   "06-cliente-acessibilidade"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Folha do prato translúcida e com largura total em tablet/desktop",
+  "area": "layout",
+  "screens": [
+   "início/folha do prato"
+  ],
+  "personas": [
+   "07-cliente-tablet-desktop"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Desktop não permite trocar endereço pelo topo (só aviso de GPS com ícone de sucesso)",
+  "area": "fluxo",
+  "screens": [
+   "início"
+  ],
+  "personas": [
+   "07-cliente-tablet-desktop"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Offline no checkout fica em 'Criando pedido...' sem aviso de conexão (R1-16 voltou)",
+  "area": "erro",
+  "screens": [
+   "checkout"
+  ],
+  "personas": [
+   "08-cliente-impaciente"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Recarregar o checkout volta para PIX e zera a gorjeta sem avisar",
+  "area": "fluxo",
+  "screens": [
+   "checkout"
+  ],
+  "personas": [
+   "08-cliente-impaciente"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Confirmação de cancelar não diz qual pedido; lista muda de ordem",
+  "area": "fluxo",
+  "screens": [
+   "meus pedidos"
+  ],
+  "personas": [
+   "08-cliente-impaciente"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Exportação de dados em JSON cru e sem o telefone",
+  "area": "play-policy",
+  "screens": [
+   "Termos e privacidade"
+  ],
+  "personas": [
+   "09-cliente-conta-privacidade"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Telefone não pode ser visto nem editado em Dados pessoais",
+  "area": "dados",
+  "screens": [
+   "Dados pessoais"
+  ],
+  "personas": [
+   "09-cliente-conta-privacidade"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Salvar nome e trocar e-mail sem retorno (e-mail não enviado em silêncio)",
+  "area": "fluxo",
+  "screens": [
+   "Dados pessoais"
+  ],
+  "personas": [
+   "09-cliente-conta-privacidade"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Switches e checkbox sem estado para o TalkBack",
+  "area": "acessibilidade",
+  "screens": [
+   "Pagamentos/Notificações/Criar conta"
+  ],
+  "personas": [
+   "09-cliente-conta-privacidade"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Folhas Novo produto e Registrar venda claras e ilegíveis no modo escuro",
+  "area": "tema",
+  "screens": [
+   "cardápio / registrar venda"
+  ],
+  "personas": [
+   "11-lojista-operacao"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Estúdio de anúncios com cartões brancos e nome ilegível no escuro",
+  "area": "tema",
+  "screens": [
+   "anúncios"
+  ],
+  "personas": [
+   "11-lojista-operacao"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Total do fiado ilegível em Meus clientes",
+  "area": "tema",
+  "screens": [
+   "clientes"
+  ],
+  "personas": [
+   "11-lojista-operacao"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Aba Cardápio não edita preço; edição escondida em Minha conta",
+  "area": "fluxo",
+  "screens": [
+   "cardápio"
+  ],
+  "personas": [
+   "11-lojista-operacao"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Voltar com Novo produto aberto perde o rascunho e sai do Cardápio",
+  "area": "fluxo",
+  "screens": [
+   "cardápio"
+  ],
+  "personas": [
+   "11-lojista-operacao"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Pedidos sem aviso de sem internet",
+  "area": "erro",
+  "screens": [
+   "pedidos"
+  ],
+  "personas": [
+   "11-lojista-operacao"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Painel não indica loja fechada",
+  "area": "fluxo",
+  "screens": [
+   "painel"
+  ],
+  "personas": [
+   "11-lojista-operacao"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Cancelamento automático sem motivo para o lojista; PIX não pago aparece como cancelado",
+  "area": "texto",
+  "screens": [
+   "pedidos"
+  ],
+  "personas": [
+   "11-lojista-operacao"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Rótulo da aba ativa com contraste 1,8",
+  "area": "acessibilidade",
+  "screens": [
+   "menu inferior"
+  ],
+  "personas": [
+   "11-lojista-operacao"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Nenhuma explicação de ganho por corrida ou taxas",
+  "area": "texto",
+  "screens": [
+   "cadastro/assistente"
+  ],
+  "personas": [
+   "12-motoboy-novo"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Salvar configurações de IA falha calado (400) com valor inválido ou vírgula",
+  "area": "erro",
+  "screens": [
+   "/admin/intelligence"
+  ],
+  "personas": [
+   "14-admin"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Auditoria não mostra a decisão nem quem fez; códigos em inglês",
+  "area": "texto",
+  "screens": [
+   "/admin/audit"
+  ],
+  "personas": [
+   "14-admin"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Pedidos sem detalhe; pagamentos sem valor e com CASH/CARD_DEBIT",
+  "area": "dados",
+  "screens": [
+   "/admin/orders, /admin/payments"
+  ],
+  "personas": [
+   "14-admin"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Lojista reprovado vê o tour 'Sua loja já está no mapa'",
+  "area": "texto",
+  "screens": [
+   "lojista/início"
+  ],
+  "personas": [
+   "14-admin"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Motoboys aprovados sem documentos enviados",
+  "area": "dados",
+  "screens": [
+   "/admin/couriers"
+  ],
+  "personas": [
+   "14-admin"
+  ]
+ },
+ {
+  "severity": "P2",
+  "title": "Chips de ação/filtro do admin com 30-34 px",
+  "area": "acessibilidade",
+  "screens": [
+   "/admin/stores, orders, tips, support"
+  ],
+  "personas": [
+   "14-admin"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Status Pedido recebido x Aguardando PIX",
+  "area": "texto",
+  "screens": [
+   "acompanhar pedido"
+  ],
+  "personas": [
+   "02-cliente-noturno-temas",
+   "07-cliente-tablet-desktop"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Alvos de 44 a 45 dp",
+  "area": "acessibilidade",
+  "screens": [
+   "várias",
+   "varias"
+  ],
+  "personas": [
+   "06-cliente-acessibilidade",
+   "12-motoboy-novo"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Estilo do mascote só muda o cachecol",
+  "area": "tema",
+  "screens": [
+   "estúdio"
+  ],
+  "personas": [
+   "02-cliente-noturno-temas"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Cartões claros no modo escuro (Estúdio e aviso da sacola)",
+  "area": "tema",
+  "screens": [
+   "estúdio/loja"
+  ],
+  "personas": [
+   "02-cliente-noturno-temas"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Textos e pequenos polimentos (mercado no checkout, Pizza sem resultado, ofertas ligadas, alvos pequenos)",
+  "area": "texto",
+  "screens": [
+   "vários"
+  ],
+  "personas": [
+   "02-cliente-noturno-temas"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Alvos <48dp no assistente (X 44, chips e campo 40) e na dica do Início",
+  "area": "acessibilidade",
+  "screens": [
+   "assistente"
+  ],
+  "personas": [
+   "03-cliente-assistente"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Microfone do assistente sem retorno nem explicação",
+  "area": "fluxo",
+  "screens": [
+   "assistente"
+  ],
+  "personas": [
+   "03-cliente-assistente"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Conversa se apaga ao fechar; assistente só no Início",
+  "area": "fluxo",
+  "screens": [
+   "assistente"
+  ],
+  "personas": [
+   "03-cliente-assistente"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Topo vermelho no onboarding com Oceano; cartões de paleta claros no escuro; termos Pendente",
+  "area": "tema",
+  "screens": [
+   "apresentação/estúdio/privacidade"
+  ],
+  "personas": [
+   "03-cliente-assistente"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Desconto não aparece no acompanhamento nem no painel do lojista",
+  "area": "dados",
+  "screens": [
+   "acompanhar pedido"
+  ],
+  "personas": [
+   "04-cliente-cupons"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Resgatar desabilitado sem dizer quantos pontos faltam",
+  "area": "texto",
+  "screens": [
+   "clube"
+  ],
+  "personas": [
+   "04-cliente-cupons"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Sem entrada para cupons/Clube no Perfil",
+  "area": "fluxo",
+  "screens": [
+   "perfil"
+  ],
+  "personas": [
+   "04-cliente-cupons"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Com letra grande, valores do checkout quebram em duas linhas",
+  "area": "layout",
+  "screens": [
+   "checkout"
+  ],
+  "personas": [
+   "04-cliente-cupons"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Botões −/+ do produto e Pular/Próximo do tour com 44 dp",
+  "area": "acessibilidade",
+  "screens": [
+   "produto"
+  ],
+  "personas": [
+   "04-cliente-cupons"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Copiar código falhou (incerto, navegador de teste)",
+  "area": "erro",
+  "screens": [
+   "clube"
+  ],
+  "personas": [
+   "04-cliente-cupons"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Pequenos problemas de texto e polimento na busca e no produto",
+  "area": "texto",
+  "screens": [
+   "busca/produto"
+  ],
+  "personas": [
+   "05-cliente-mercado-busca"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Áreas de toque de 44 a 46 dp; X da busca com 18 dp",
+  "area": "acessibilidade",
+  "screens": [
+   "várias"
+  ],
+  "personas": [
+   "05-cliente-mercado-busca"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Dados de exemplo da loja mercado sem itens de mercado",
+  "area": "dados",
+  "screens": [
+   "loja mercado"
+  ],
+  "personas": [
+   "05-cliente-mercado-busca"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Texto de mercado num pedido de lanche",
+  "area": "texto",
+  "screens": [
+   "checkout"
+  ],
+  "personas": [
+   "06-cliente-acessibilidade"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Polimento de layout com fonte grande",
+  "area": "layout",
+  "screens": [
+   "várias"
+  ],
+  "personas": [
+   "06-cliente-acessibilidade"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Itens do Perfil com nome falado sem pausa",
+  "area": "acessibilidade",
+  "screens": [
+   "perfil"
+  ],
+  "personas": [
+   "06-cliente-acessibilidade"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Prazo diferente entre home e loja",
+  "area": "texto",
+  "screens": [
+   "loja"
+  ],
+  "personas": [
+   "06-cliente-acessibilidade"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Reabrir o app no meio da apresentação volta para a página 1",
+  "area": "fluxo",
+  "screens": [
+   "onboarding"
+  ],
+  "personas": [
+   "06-cliente-acessibilidade"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Larguras inconsistentes: abas em coluna estreita, outras telas esticadas; −/+ e pagamentos desalinhados",
+  "area": "layout",
+  "screens": [
+   "login/loja/produto/checkout"
+  ],
+  "personas": [
+   "07-cliente-tablet-desktop"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Enter não envia login no computador",
+  "area": "fluxo",
+  "screens": [
+   "login"
+  ],
+  "personas": [
+   "07-cliente-tablet-desktop"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Carrossel de pratos não rola com mouse e arraste vira clique",
+  "area": "layout",
+  "screens": [
+   "início"
+  ],
+  "personas": [
+   "07-cliente-tablet-desktop"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Cupom inválido desabilita Confirmar sem explicar perto; 'Atualizar cotação' é jargão",
+  "area": "texto",
+  "screens": [
+   "checkout"
+  ],
+  "personas": [
+   "07-cliente-tablet-desktop"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Polimento: vazio na apresentação, aviso cobre voltar, alvos 40-46px, contraste VENDA 4,02, sem pergunta de troco",
+  "area": "acessibilidade",
+  "screens": [
+   "vários"
+  ],
+  "personas": [
+   "07-cliente-tablet-desktop"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Cancelar offline sem retorno e executado depois sozinho",
+  "area": "erro",
+  "screens": [
+   "meus pedidos"
+  ],
+  "personas": [
+   "08-cliente-impaciente"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Acompanhar offline sem indicação de desatualizado",
+  "area": "erro",
+  "screens": [
+   "acompanhar pedido"
+  ],
+  "personas": [
+   "08-cliente-impaciente"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Opção do produto se perde após login",
+  "area": "fluxo",
+  "screens": [
+   "produto"
+  ],
+  "personas": [
+   "08-cliente-impaciente"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Botões de Meus pedidos com 40 dp e do tour/aviso com 44 dp",
+  "area": "acessibilidade",
+  "screens": [
+   "meus pedidos"
+  ],
+  "personas": [
+   "08-cliente-impaciente"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Checkout longo; sem tela de sucesso após toque triplo (incerto)",
+  "area": "layout",
+  "screens": [
+   "checkout"
+  ],
+  "personas": [
+   "08-cliente-impaciente"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Validações caladas (telefone, CEP, botão sem motivo, código de 7 dígitos)",
+  "area": "texto",
+  "screens": [
+   "Cadastro/Endereços/Esqueci a senha"
+  ],
+  "personas": [
+   "09-cliente-conta-privacidade"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Trocar senha aceita a mesma senha e não confirma a troca",
+  "area": "fluxo",
+  "screens": [
+   "Trocar senha"
+  ],
+  "personas": [
+   "09-cliente-conta-privacidade"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Ofertas e novidades ligado por padrão",
+  "area": "play-policy",
+  "screens": [
+   "Notificações"
+  ],
+  "personas": [
+   "09-cliente-conta-privacidade"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Dois caminhos de exclusão e nenhuma confirmação final",
+  "area": "fluxo",
+  "screens": [
+   "Perfil/Privacidade"
+  ],
+  "personas": [
+   "09-cliente-conta-privacidade"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Permite desligar todos os métodos de pagamento sem aviso",
+  "area": "fluxo",
+  "screens": [
+   "Pagamentos"
+  ],
+  "personas": [
+   "09-cliente-conta-privacidade"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Alvos de toque de 44-45 dp (tour, links de termos, Excluir minha conta)",
+  "area": "acessibilidade",
+  "screens": [
+   "Tour/Cadastro/Perfil"
+  ],
+  "personas": [
+   "09-cliente-conta-privacidade"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Vendas do painel demoram a incluir pedido entregue e não abrem relatório",
+  "area": "dados",
+  "screens": [
+   "painel"
+  ],
+  "personas": [
+   "11-lojista-operacao"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Tablet em coluna estreita, alvos <48dp e sem filtro de pedidos ativos",
+  "area": "layout",
+  "screens": [
+   "pedidos / cardápio"
+  ],
+  "personas": [
+   "11-lojista-operacao"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "CNH 'somente números' aceita letras; placa minúscula",
+  "area": "dados",
+  "screens": [
+   "cadastro-motoboy"
+  ],
+  "personas": [
+   "12-motoboy-novo"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Arquivo não imagem gera erro JS sem mensagem (web)",
+  "area": "erro",
+  "screens": [
+   "cadastro-motoboy"
+  ],
+  "personas": [
+   "12-motoboy-novo"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "'Falta as fotos' e 'Fique online' quando já online",
+  "area": "texto",
+  "screens": [
+   "cadastro/central"
+  ],
+  "personas": [
+   "12-motoboy-novo"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Minha conta escondido sob o dock até rolar",
+  "area": "layout",
+  "screens": [
+   "conta-motoboy"
+  ],
+  "personas": [
+   "12-motoboy-novo"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Jargão e inglês em Gorjetas, Crédito e Acesso restrito",
+  "area": "texto",
+  "screens": [
+   "/admin/tips, /admin/credit"
+  ],
+  "personas": [
+   "14-admin"
+  ]
+ },
+ {
+  "severity": "P3",
+  "title": "Navegação do admin: painel escondido no Perfil, sem busca de usuários, Aprovar novamente em vermelho, sem uso de IA por loja",
+  "area": "layout",
+  "screens": [
+   "/admin"
+  ],
+  "personas": [
+   "14-admin"
+  ]
+ }
+]

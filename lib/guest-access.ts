@@ -61,8 +61,25 @@ export function clearAuthIntent() {
   intent = null;
 }
 
-export function takeAuthReturn(): string {
-  const href = intent?.returnTo || "/(tabs)";
+/**
+ * Where to go after signing in: what the person was doing, else the team panel
+ * for an admin (they landed on the customer Início, QA R2-102), else Início.
+ */
+/**
+ * Opening the app already signed in: an admin starts on the team panel, as
+ * after signing in, unless a link asked for a tab of Início (QA R5-07, R2-102).
+ */
+export function opensOnAdminPanel(
+  user: { role?: string | null; roles?: readonly string[] | null } | null | undefined,
+  params: { tab?: string; sellerTab?: string; assistant?: string } = {},
+): boolean {
+  const isAdmin = user?.role === "admin" || Boolean(user?.roles?.includes("admin"));
+  return isAdmin && !params.tab && !params.sellerTab && !params.assistant;
+}
+
+export function takeAuthReturn(user?: { role?: string | null; roles?: readonly string[] | null } | null): string {
+  const isAdmin = user?.role === "admin" || Boolean(user?.roles?.includes("admin"));
+  const href = intent?.returnTo || (isAdmin ? "/admin" : "/(tabs)");
   intent = null;
   return href;
 }

@@ -20,12 +20,28 @@ import {
   removeCartItem,
   updateCartNote,
   updateCartQuantity,
+  type CartConflict,
   type CartItem,
   type CartProduct,
 } from "@/lib/cart";
 
 const LEGACY_CART_STORAGE_KEY = "pediu:cart:v1";
 const userCartStorageKey = (userId: number) => `pediu:cart:user:${userId}:v1`;
+
+export type AddItemOptions = {
+  /** Empty the bag first: the customer chose to swap another store's items for this one. */
+  replaceCart?: boolean;
+};
+
+export type AddItemResult = {
+  ok: boolean;
+  error?: string;
+  /** The bag holds another store's items (see addProductToCart). */
+  conflict?: CartConflict;
+};
+
+/** The bag emptied by the last swap, kept so it can be brought back (QA R3-36). */
+export type ReplacedBag = { items: CartItem[]; storeName: string; itemCount: number };
 
 type CartContextValue = {
   items: CartItem[];
@@ -38,11 +54,16 @@ type CartContextValue = {
   addItem: (
     product: CartProduct,
     quantity?: number,
-  ) => { ok: boolean; error?: string };
+    options?: AddItemOptions,
+  ) => AddItemResult;
   updateQuantity: (productId: number | string, quantity: number) => void;
   updateNote: (productId: number | string, note: string) => void;
   removeItem: (productId: number | string) => void;
   clear: () => void;
+  replacedBag: ReplacedBag | null;
+  /** Brings back the bag a swap emptied. */
+  undoReplace: () => void;
+  dismissReplaced: () => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -76,6 +97,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [replacedBag, setReplacedBag] = useState<ReplacedBag | null>(null);
   const [sessionUserId, setSessionUserId] = useState<number | null | undefined>(
     undefined,
   );
@@ -106,6 +128,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     let active = true;
     setHydrated(false);
     setItems([]);
+    setReplacedBag(null);
     setError(null);
 
     const load = async () => {
@@ -152,19 +175,26 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [hydrated, items, sessionUserId]);
 
   const addItem = useCallback(
-    (product: CartProduct, quantity = 1) => {
+    (product: CartProduct, quantity = 1, options?: AddItemOptions): AddItemResult => {
       if (sessionUserId === undefined)
         return { ok: false, error: "Aguarde um instante e tente de novo." };
       if (sessionUserId === null)
         return { ok: false, error: "Entre para salvar itens na sua sacola." };
       if (!hydrated)
         return { ok: false, error: "Aguarde a sacola terminar de carregar." };
-      const result = addProductToCart(items, product, quantity);
+      const result = addProductToCart(options?.replaceCart ? [] : items, product, quantity);
       if (result.error) {
         setError(result.error);
-        return { ok: false, error: result.error };
+        return { ok: false, error: result.error, conflict: result.conflict };
       }
       setError(null);
+      if (options?.replaceCart && items.length) {
+        setReplacedBag({
+          items,
+          storeName: items[0].storeName,
+          itemCount: cartItemCount(items),
+        });
+      }
       setItems(result.items);
       return { ok: true };
     },
@@ -187,9 +217,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setItems((current) => updateCartNote(current, productId, note)),
       removeItem: (productId) =>
         setItems((current) => removeCartItem(current, productId)),
-      clear: () => setItems([]),
+      clear: () => {
+        setItems([]);
+        setReplacedBag(null);
+      },
+      replacedBag,
+      undoReplace: () => {
+        if (!replacedBag) return;
+        setItems(replacedBag.items);
+        setReplacedBag(null);
+      },
+      dismissReplaced: () => setReplacedBag(null),
     }),
-    [addItem, error, hydrated, items],
+    [addItem, error, hydrated, items, replacedBag],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

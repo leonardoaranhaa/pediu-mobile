@@ -2,16 +2,16 @@ import { router } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Pressable,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { ProductCard } from "@/components/pediu/product-card";
 import { Page, PEDIU, s } from "@/components/pediu-page";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
 import { trpc } from "@/lib/trpc";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 export default function TasteScreen() {
   const [moodId, setMoodId] = useState<string | null>(null);
@@ -50,18 +50,19 @@ export default function TasteScreen() {
         {moods.map((mood, index) => {
           const active = mood.id === moodId;
           const tones = [
-            PEDIU_TOKENS.ink,
-            PEDIU_TOKENS.accent,
-            PEDIU_TOKENS.primary,
-            PEDIU_TOKENS.ink,
+            THEMED_TOKENS.ink,
+            THEMED_TOKENS.accent,
+            THEMED_TOKENS.primary,
+            THEMED_TOKENS.ink,
           ] as const;
           const bg = active
-            ? PEDIU_TOKENS.primary
+            ? THEMED_TOKENS.primary
             : tones[index % tones.length];
-          const fg =
-            !active && tones[index % tones.length] === PEDIU_TOKENS.accent
-              ? PEDIU_TOKENS.accentFg
-              : PEDIU_TOKENS.white;
+          const fg = active
+            ? THEMED_TOKENS.primaryFg
+            : tones[index % tones.length] === THEMED_TOKENS.accent
+              ? THEMED_TOKENS.accentFg
+              : THEMED_TOKENS.white;
           return (
             <Pressable
               key={mood.id}
@@ -122,7 +123,7 @@ export default function TasteScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   mood: {
     width: "48%",
@@ -138,4 +139,4 @@ const styles = StyleSheet.create({
   },
   moodTitle: { fontSize: 16, fontWeight: "800", letterSpacing: -0.2 },
   moodSub: { fontSize: 11, marginTop: 4, fontWeight: "600" },
-});
+}));

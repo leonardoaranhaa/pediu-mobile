@@ -227,7 +227,7 @@ describe("Pediu customer marketplace contract", () => {
         addressId: 900,
         items: [{ productId: 101, quantity: 1 }],
       }),
-    ).rejects.toThrow("produto inválido ou indisponível");
+    ).rejects.toThrow("não está mais à venda");
   });
 
   it("applies a valid coupon to the server quote", async () => {

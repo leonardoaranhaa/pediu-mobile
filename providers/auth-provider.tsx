@@ -1,5 +1,6 @@
 import * as Api from "@/lib/_core/api";
 import * as Auth from "@/lib/_core/auth";
+import { clearAssistantConversations } from "@/hooks/use-assistant-conversation";
 import { logoutSession } from "@/lib/logout-session";
 import { signedInUserChanged } from "@/lib/auth-refresh";
 import { useQueryClient } from "@tanstack/react-query";
@@ -85,6 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearToken: async () => {
         await Auth.removeSessionToken();
         await Auth.clearUserInfo();
+        // The assistant conversation stays on the phone only while signed in (R2-63).
+        await clearAssistantConversations();
       },
       clearCache: () => queryClient.clear(),
       goToLogin: () => router.replace("/login"),

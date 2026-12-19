@@ -1,7 +1,8 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { Image, Platform, Pressable, Share, Text, View } from "react-native";
+import { Image, Platform, Share, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import * as FileSystem from "expo-file-system/legacy";
 
 import {
@@ -202,7 +203,7 @@ export default function SellerAdsPage() {
               justifyContent: "center",
             }}
           >
-            <MaterialIcons name="auto-awesome" size={22} color={PEDIU.white} />
+            <MaterialIcons name="auto-awesome" size={22} color={theme.onPrimary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text
@@ -217,7 +218,7 @@ export default function SellerAdsPage() {
             </Text>
             <Text
               style={{
-                color: PEDIU.white,
+                color: theme.onDeep,
                 fontSize: 19,
                 fontWeight: "900",
                 marginTop: 3,
@@ -227,7 +228,7 @@ export default function SellerAdsPage() {
             </Text>
           </View>
         </View>
-        <Text style={{ color: "#BCD0D1", fontSize: 13, lineHeight: 19 }}>
+        <Text style={{ color: theme.onDeep, opacity: 0.85, fontSize: 13, lineHeight: 19 }}>
           Escolha um produto. O Pediu cria a ideia, o texto e uma imagem
           comercial para você revisar antes de publicar.
         </Text>
@@ -238,10 +239,17 @@ export default function SellerAdsPage() {
         {products.isLoading ? (
           <Text style={s.muted}>Carregando catálogo...</Text>
         ) : products.data?.some((product) => product.available) ? (
-          <View style={{ gap: 8 }}>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Produto do anúncio" style={{ gap: 8 }}>
             {products.data.filter((product) => product.available).map((product) => (
               <Pressable
                 key={product.id}
+                accessibilityRole="radio"
+                accessibilityLabel={`${product.name}, ${product.category}, R$ ${Number(product.price).toFixed(2).replace(".", ",")}`}
+                accessibilityState={{
+                  checked: productId === String(product.id),
+                  selected: productId === String(product.id),
+                }}
+                aria-checked={productId === String(product.id)}
                 onPress={() => setProductId(String(product.id))}
                 style={{
                   borderWidth: 1,
@@ -249,12 +257,14 @@ export default function SellerAdsPage() {
                     productId === String(product.id)
                       ? theme.primary
                       : theme.line,
+                  // Theme surfaces: the fixed white card left the dark-mode name at 1.02:1.
                   backgroundColor:
                     productId === String(product.id)
                       ? theme.primarySoft
-                      : PEDIU.white,
+                      : theme.card,
                   borderRadius: 15,
                   padding: 12,
+                  minHeight: 48,
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 10,
@@ -337,10 +347,14 @@ export default function SellerAdsPage() {
           maxLength={120}
         />
         <Text style={s.label}>CLIMA DO ANÚNCIO</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Clima do anúncio" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {tones.map((item) => (
             <Pressable
               key={item.id}
+              accessibilityRole="radio"
+              accessibilityLabel={item.label}
+              accessibilityState={{ checked: tone === item.id, selected: tone === item.id }}
+              aria-checked={tone === item.id}
               onPress={() => setTone(item.id)}
               style={{
                 flexDirection: "row",
@@ -349,10 +363,10 @@ export default function SellerAdsPage() {
                 borderWidth: 1,
                 borderColor: tone === item.id ? theme.primary : theme.line,
                 backgroundColor:
-                  tone === item.id ? theme.primarySoft : PEDIU.white,
+                  tone === item.id ? theme.primarySoft : theme.card,
                 borderRadius: 13,
-                paddingHorizontal: 10,
-                paddingVertical: 9,
+                paddingHorizontal: 12,
+                minHeight: 48,
               }}
             >
               <MaterialIcons
@@ -432,7 +446,7 @@ export default function SellerAdsPage() {
             {buy.data?.qrCodeBase64 ? (
               <Image source={{ uri: `data:image/png;base64,${buy.data.qrCodeBase64}` }} style={{ width: 180, height: 180 }} />
             ) : null}
-            {buy.error ? <Text style={{ color: PEDIU.coral }}>{buy.error.message}</Text> : null}
+            {buy.error ? <Text style={{ color: PEDIU.danger }}>{buy.error.message}</Text> : null}
           </>
         ) : null}
       </Card>
@@ -585,7 +599,7 @@ function CreativePreview({
         {ad.offerLabel ? (
           <View
             style={{
-              backgroundColor: "#FFF5D6",
+              backgroundColor: PEDIU.peach,
               borderRadius: 12,
               padding: 10,
               flexDirection: "row",

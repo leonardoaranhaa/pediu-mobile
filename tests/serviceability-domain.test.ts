@@ -86,6 +86,14 @@ describe("serviceability domain", () => {
     });
   });
 
+  it("asks for a first address when there is none (QA R3-34)", () => {
+    const result = calculateServiceability("delivery", store);
+    expect(result).toMatchObject({ serviceable: false, reason: "address_missing" });
+    expect(serviceabilityMessage(result)).toBe(
+      "Cadastre um endereço de entrega para ver a taxa e fechar o pedido.",
+    );
+  });
+
   it("fails closed for coordinates outside geographic bounds", () => {
     expect(
       calculateServiceability("delivery", {

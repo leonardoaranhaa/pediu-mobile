@@ -62,7 +62,7 @@ export default function SellerCouriersPage() {
           keyboardType="numeric"
         />
         {link.error ? (
-          <Text style={{ color: PEDIU.coral }}>{link.error.message}</Text>
+          <Text style={{ color: PEDIU.danger }}>{link.error.message}</Text>
         ) : null}
         <PrimaryButton
           title={link.isPending ? "Vinculando..." : "Vincular à minha loja"}

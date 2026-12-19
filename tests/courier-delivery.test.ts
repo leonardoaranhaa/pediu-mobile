@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  collectOnDeliveryCopy,
   collectsOnDelivery,
   courierRequestNotice,
   deliveryConfirmationGap,
@@ -73,5 +74,26 @@ describe("courier step feedback", () => {
       "Não foi possível concluir agora. Tente de novo em instantes.",
     );
     expect(courierRequestNotice(base)).toBeNull();
+  });
+});
+
+describe("what the courier charges at the door (QA R3-58)", () => {
+  it("says the total and the change to give back in cash", () => {
+    const copy = collectOnDeliveryCopy({ paymentMethod: "cash", total: "34.90", changeFor: "50.00" });
+    expect(copy?.offer).toBe("Dinheiro · cobrar R$\u00a034,90 · troco de R$\u00a015,10");
+    expect(copy?.door).toContain("devolva R$\u00a015,10 de troco");
+    expect(collectOnDeliveryCopy({ paymentMethod: "cash", total: "34.90" })?.offer).toContain("sem troco");
+  });
+
+  it("says the amount to pass on the card machine", () => {
+    expect(collectOnDeliveryCopy({ paymentMethod: "card_debit", total: "58.00" })?.door).toBe(
+      "2. Passe R$\u00a058,00 no débito na maquininha e marque abaixo",
+    );
+    expect(collectOnDeliveryCopy({ paymentMethod: "card_credit", total: 58 })?.offer).toContain("Crédito");
+  });
+
+  it("says nothing when the payment is not taken at the door", () => {
+    expect(collectOnDeliveryCopy({ paymentMethod: "pix", total: "10.00" })).toBeNull();
+    expect(collectOnDeliveryCopy({ paymentMethod: "cash", total: null })).toBeNull();
   });
 });

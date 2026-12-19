@@ -871,6 +871,8 @@ export const orderReviews = pgTable(
     rating: integer("rating").notNull(),
     comment: text("comment"),
     idempotencyKey: varchar("idempotencyKey", { length: 160 }),
+    /** Set when the admin removes the review after a report: it leaves every listing and average. */
+    hiddenAt: timestamp("hiddenAt"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
   },
   (table) => ({
@@ -883,6 +885,47 @@ export const orderReviews = pgTable(
       table.idempotencyKey,
     ),
     orderIdx: index("pediu_review_order_idx").on(table.orderId),
+  }),
+).enableRLS();
+
+/**
+ * A report of a review by someone who saw it (Google Play UGC policy). One per
+ * person and review; the review is hidden for the reporter at once and the
+ * admin decides whether it is removed for everyone ("removed") or stays ("kept").
+ */
+export const reviewReports = pgTable(
+  "pediu_review_reports",
+  {
+    id: serial("id").primaryKey(),
+    reviewId: integer("reviewId")
+      .notNull()
+      .references(() => orderReviews.id, { onDelete: "cascade" }),
+    reporterId: integer("reporterId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reason: varchar("reason", { length: 24 }).notNull(),
+    details: text("details"),
+    status: varchar("status", { length: 16 })
+      .$type<"open" | "removed" | "kept">()
+      .default("open")
+      .notNull(),
+    resolvedBy: integer("resolvedBy"),
+    resolvedAt: timestamp("resolvedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (table) => ({
+    reviewReporterUnique: unique("pediu_review_reports_review_reporter_unique").on(
+      table.reviewId,
+      table.reporterId,
+    ),
+    reporterCreatedIdx: index("pediu_review_reports_reporter_created_idx").on(
+      table.reporterId,
+      table.createdAt,
+    ),
+    statusCreatedIdx: index("pediu_review_reports_status_created_idx").on(
+      table.status,
+      table.createdAt,
+    ),
   }),
 ).enableRLS();
 
@@ -1648,6 +1691,8 @@ export type Coupon = typeof coupons.$inferSelect;
 export type InsertCoupon = typeof coupons.$inferInsert;
 export type OrderReview = typeof orderReviews.$inferSelect;
 export type InsertOrderReview = typeof orderReviews.$inferInsert;
+export type ReviewReport = typeof reviewReports.$inferSelect;
+export type InsertReviewReport = typeof reviewReports.$inferInsert;
 export type DeliveryEvent = typeof deliveryEvents.$inferSelect;
 export type InsertDeliveryEvent = typeof deliveryEvents.$inferInsert;
 export type ChatMessage = typeof chatMessages.$inferSelect;

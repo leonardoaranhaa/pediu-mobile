@@ -17,10 +17,13 @@ import {
   PediuReveal,
 } from "@/components/pediu-motion";
 import { Card, Page, PEDIU, PrimaryButton } from "@/components/pediu-page";
-import { assetForCategory, PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { assetForCategory } from "@/lib/pediu-tokens";
 import { trpc } from "@/lib/trpc";
 import { useCart } from "@/providers/cart-provider";
+import { addOrOfferBagSwap } from "@/lib/cart-swap";
 import { formatCatalogPrice, unitSubtitle } from "@/shared/market-units";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 function money(value: number | string) {
   return `R$ ${Number(value).toFixed(2).replace(".", ",")}`;
@@ -61,9 +64,8 @@ export default function MarketScreen() {
   );
   const cartStoreName = cartItems[0]?.storeName;
 
-  const addQuick = (item: (typeof items)[number]) => {
-    const result = addItem(
-      {
+  const addQuick = async (item: (typeof items)[number]) => {
+    const product = {
         id: item.id,
         storeId: item.storeId,
         name: item.name,
@@ -76,13 +78,17 @@ export default function MarketScreen() {
         flashEnabled: Boolean(item.flashEnabled),
         saleUnit: item.saleUnit,
         packSize: item.packSize,
-      },
-      1,
-    );
+    };
+    // Another store's items in the bag: offer to swap the bag (R2-23).
+    const result = await addOrOfferBagSwap((options) => addItem(product, 1, options), item.name);
     setNotice(
-      result.ok
-        ? `${item.name} foi para a sacola.`
-        : (result.error ?? "Não foi possível adicionar o produto."),
+      result.cancelled
+        ? "Sua sacola continua como estava."
+        : result.ok
+          ? result.swapped
+            ? `Sacola trocada: ${item.name} entrou. Para desfazer, abra a sacola.`
+            : `${item.name} foi para a sacola.`
+          : (result.error ?? "Não foi possível adicionar o produto."),
     );
   };
 
@@ -108,7 +114,7 @@ export default function MarketScreen() {
               <MaterialIcons
                 name="local-shipping"
                 size={15}
-                color={PEDIU_TOKENS.accentFg}
+                color={THEMED_TOKENS.accentFg}
               />
               <Text style={styles.badgeText}>Pediu Entregas</Text>
             </View>
@@ -144,10 +150,11 @@ export default function MarketScreen() {
         <View style={styles.searchRow}>
           <MaterialIcons name="search" size={22} color={PEDIU.muted} />
           <TextInput
+            accessibilityLabel="Buscar no mercado"
             value={query}
             onChangeText={setQuery}
             placeholder="Buscar arroz, leite, frutas..."
-            placeholderTextColor={PEDIU.muted}
+            placeholderTextColor={PEDIU.placeholder}
             style={styles.searchInput}
             returnKeyType="search"
           />
@@ -268,7 +275,7 @@ export default function MarketScreen() {
                           <MaterialIcons
                             name="bolt"
                             size={13}
-                            color={PEDIU_TOKENS.accentFg}
+                            color={THEMED_TOKENS.accentFg}
                           />
                           <Text style={styles.flashText}>Flash</Text>
                         </View>
@@ -294,10 +301,10 @@ export default function MarketScreen() {
                     </View>
                   </PediuPressable>
                   <PediuPressable
-                    onPress={() => addQuick(item)}
+                    onPress={() => void addQuick(item)}
                     style={styles.addButton}
                   >
-                    <MaterialIcons name="add" size={20} color={PEDIU.white} />
+                    <MaterialIcons name="add" size={20} color={PEDIU.onPrimary} />
                     <Text style={styles.addButtonText}>Adicionar</Text>
                   </PediuPressable>
                 </View>
@@ -357,7 +364,7 @@ export default function MarketScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   cartAction: {
     flexDirection: "row",
     alignItems: "center",
@@ -403,7 +410,7 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     color: PEDIU.white,
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 28,
     lineHeight: 32,
     fontWeight: "900",
@@ -411,7 +418,7 @@ const styles = StyleSheet.create({
   },
   heroBody: {
     color: "rgba(255,244,232,0.76)",
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 13,
     lineHeight: 20,
     maxWidth: 325,
@@ -426,10 +433,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  stepNumberText: { color: PEDIU.white, fontWeight: "900", fontSize: 12 },
+  stepNumberText: { color: PEDIU.onPrimary, fontWeight: "900", fontSize: 12 },
   stepText: {
     color: "rgba(255,244,232,0.84)",
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 10,
     fontWeight: "800",
   },
@@ -446,7 +453,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     color: PEDIU.ink,
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 14,
   },
   clearSearch: { padding: 4 },
@@ -458,7 +465,7 @@ const styles = StyleSheet.create({
   },
   deliveryNoticeText: {
     color: PEDIU.green,
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 11,
     fontWeight: "800",
     flex: 1,
@@ -468,7 +475,7 @@ const styles = StyleSheet.create({
     height: 36,
     paddingHorizontal: 14,
     borderRadius: 999,
-    backgroundColor: PEDIU.white,
+    backgroundColor: PEDIU.card,
     borderWidth: 1,
     borderColor: PEDIU.line,
     alignItems: "center",
@@ -477,11 +484,11 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: PEDIU.coral, borderColor: PEDIU.coral },
   chipText: {
     color: PEDIU.muted,
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 12,
     fontWeight: "800",
   },
-  chipTextOn: { color: PEDIU.white },
+  chipTextOn: { color: PEDIU.onPrimary },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "flex-end",
@@ -491,21 +498,21 @@ const styles = StyleSheet.create({
   },
   sectionEyebrow: {
     color: PEDIU.coral,
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 1.3,
   },
   sectionTitle: {
     color: PEDIU.ink,
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 23,
     fontWeight: "900",
     marginTop: 2,
   },
   storeCount: {
     color: PEDIU.muted,
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 11,
     fontWeight: "800",
     paddingBottom: 3,
@@ -514,7 +521,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: PEDIU.white,
+    backgroundColor: PEDIU.card,
     borderWidth: 1,
     borderColor: PEDIU.line,
     borderRadius: 15,
@@ -522,14 +529,14 @@ const styles = StyleSheet.create({
   },
   noticeText: {
     flex: 1,
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 12,
     fontWeight: "800",
   },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   cellWrap: { width: "48%" },
   cell: {
-    backgroundColor: PEDIU.white,
+    backgroundColor: PEDIU.card,
     borderRadius: 22,
     overflow: "hidden",
     borderWidth: 1,
@@ -561,33 +568,33 @@ const styles = StyleSheet.create({
   },
   flashText: {
     color: PEDIU.ink,
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 10,
     fontWeight: "900",
   },
   cellBody: { padding: 11, gap: 3 },
   storeName: {
     color: PEDIU.coral,
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 10,
     fontWeight: "900",
   },
   cellName: {
     color: PEDIU.ink,
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 15,
     fontWeight: "900",
     lineHeight: 18,
   },
   cellUnit: {
     color: PEDIU.muted,
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 10,
     fontWeight: "700",
   },
   cellPrice: {
     color: PEDIU.ink,
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 16,
     fontWeight: "900",
     marginTop: 3,
@@ -604,8 +611,8 @@ const styles = StyleSheet.create({
     borderRadius: 13,
   },
   addButtonText: {
-    color: PEDIU.white,
-    fontFamily: PEDIU_TOKENS.fontBody,
+    color: PEDIU.onPrimary,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 11,
     fontWeight: "900",
   },
@@ -628,13 +635,13 @@ const styles = StyleSheet.create({
   },
   handoffTitle: {
     color: PEDIU.white,
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 16,
     fontWeight: "900",
   },
   handoffBody: {
     color: "rgba(255,244,232,0.72)",
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 11,
     lineHeight: 16,
   },
@@ -642,7 +649,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: PEDIU.white,
+    backgroundColor: PEDIU.card,
     borderWidth: 1,
     borderColor: PEDIU.line,
     borderRadius: 22,
@@ -656,21 +663,21 @@ const styles = StyleSheet.create({
   },
   stickyLabel: {
     color: PEDIU.muted,
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 10,
     fontWeight: "800",
   },
   stickyTotal: {
     color: PEDIU.ink,
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 18,
     fontWeight: "900",
   },
   stickyHint: {
     color: PEDIU.muted,
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 10,
     fontWeight: "700",
   },
-  stickyButton: { minHeight: 44, borderRadius: 15, paddingHorizontal: 13 },
-});
+  stickyButton: { minHeight: 48, borderRadius: 15, paddingHorizontal: 13 },
+}));

@@ -77,3 +77,33 @@ export function priceValue(value?: string | null) {
   const amount = text.includes(",") ? Number(text.replace(/[^\d,]/g, "").replace(",", ".")) : Number(text.replace(/[^\d.]/g, ""));
   return Number.isFinite(amount) ? amount : 0;
 }
+
+/** The home category that lists market stores (a store kind, not a product category). */
+export const MARKET_HOME_CATEGORY = "Mercado";
+
+/**
+ * Search filters for a home category. "Mercado" asks for market stores: their
+ * products sit under Hortifruti, Bebidas and so on, so filtering by a
+ * "Mercado" product category found nothing while Search showed the market (R2-02).
+ */
+export function homeCategorySearch(category: string): {
+  category?: string;
+  vertical?: "market";
+  flash?: true;
+} {
+  if (!category) return {};
+  if (category === "__flash__") return { flash: true };
+  if (category === MARKET_HOME_CATEGORY) return { vertical: "market" };
+  return { category };
+}
+
+/** Whether a home product belongs to the chosen home category (same rules as homeCategorySearch). */
+export function matchesHomeCategory(
+  product: { category?: string | null; flash?: boolean; storeKind?: string | null },
+  category: string,
+): boolean {
+  if (!category) return true;
+  if (category === "__flash__") return Boolean(product.flash);
+  if (category === MARKET_HOME_CATEGORY) return product.storeKind === "market";
+  return product.category === category;
+}

@@ -1,8 +1,8 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Image,
-  Pressable,
+  Platform,
   ScrollView,
   Text,
   TextInput,
@@ -11,14 +11,18 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
+import { isLargeText } from "@/lib/large-text";
+import { Pressable } from "@/components/pressable";
 import { HomeStoreCards } from "@/components/home/store-cards";
 import { PediuPressable, PediuReveal } from "@/components/pediu-motion";
 import { HomeSkeleton } from "@/components/ui/skeleton";
 import { useCoachTarget } from "@/lib/coach-marks";
+import { normalizeSaleUnit, SALE_UNIT_LABELS } from "@/shared/market-units";
 import { groupHomeStores, prepEstimateLabel, priceValue, type HomeStoreCard } from "@/lib/home-stores";
 import { cardElevation, FOOD_THUMBS, PEDIU_TOKENS as BASE_TOKENS } from "@/lib/pediu-tokens";
 import { useThemedTokens } from "@/lib/themed-tokens";
 import { trpc } from "@/lib/trpc";
+import { contentMaxWidth, isWideWindow, PHONE_COLUMN_WIDTH } from "@/lib/content-width";
 
 type Category = {
   label: string;
@@ -52,6 +56,7 @@ type Product = {
   prepMinutes?: number | null;
   logoData?: string | null;
   price?: string | null;
+  saleUnit?: string | null;
   available?: boolean;
 };
 
@@ -69,6 +74,12 @@ type Banner = {
 
 function money(value?: string | number | null) {
   return `R$ ${priceValue(value == null ? null : String(value)).toFixed(2).replace(".", ",")}`;
+}
+
+/** "R$ 6,90 / kg" for a dish sold by weight, as on the product page (QA R3-35). */
+function dishPrice(dish: { price?: string | null; saleUnit?: string | null }) {
+  const unit = normalizeSaleUnit(dish.saleUnit);
+  return unit === "unit" ? money(dish.price) : `${money(dish.price)} / ${SALE_UNIT_LABELS[unit]}`;
 }
 
 /** "R$ 20" for whole amounts, "R$ 7,50" otherwise: fits a banner title. */
@@ -93,8 +104,13 @@ function SectionTitle({ children, aside }: { children: string; aside?: string })
 
 function PromoCarousel({ banners, width }: { banners: Banner[]; width: number }) {
   const PEDIU_TOKENS = useThemedTokens();
+  const { fontScale } = useWindowDimensions();
   const [page, setPage] = useState(0);
   const gap = 12;
+  // Narrow screens and large text: a smaller photo, and the copy may wrap
+  // instead of being cut or drawn under the photo.
+  const compact = width < 320 || fontScale > 1.15;
+  const photo = compact ? 92 : 150;
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = Math.round(event.nativeEvent.contentOffset.x / (width + gap));
     if (next !== page) setPage(next);
@@ -121,7 +137,7 @@ function PromoCarousel({ banners, width }: { banners: Banner[]; width: number })
             style={[
               {
                 width,
-                height: 148,
+                minHeight: 148,
                 borderRadius: 22,
                 backgroundColor: banner.background,
                 overflow: "hidden",
@@ -133,11 +149,11 @@ function PromoCarousel({ banners, width }: { banners: Banner[]; width: number })
             <View
               style={{
                 position: "absolute",
-                right: -26,
-                bottom: -30,
-                width: 150,
-                height: 150,
-                borderRadius: 75,
+                right: compact ? -18 : -26,
+                bottom: compact ? -20 : -30,
+                width: photo,
+                height: photo,
+                borderRadius: photo / 2,
                 overflow: "hidden",
                 borderWidth: 5,
                 borderColor: "rgba(255,255,255,0.85)",
@@ -145,18 +161,18 @@ function PromoCarousel({ banners, width }: { banners: Banner[]; width: number })
             >
               <Image source={banner.photo} style={{ width: "100%", height: "100%" }} />
             </View>
-            <View style={{ gap: 4, maxWidth: width * 0.6 }}>
+            <View style={{ gap: 4, maxWidth: compact ? width - photo - 8 : width * 0.6 }}>
               <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 11, letterSpacing: 1.3, color: banner.ink, opacity: 0.85 }}>
                 {banner.kicker}
               </Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: PEDIU_TOKENS.fontDisplay, fontWeight: "600", fontSize: 23, color: banner.ink }}>
+              <Text numberOfLines={compact ? 2 : 1} adjustsFontSizeToFit={!compact} minimumFontScale={0.8} style={{ fontFamily: PEDIU_TOKENS.fontDisplay, fontWeight: "600", fontSize: compact ? 20 : 23, color: banner.ink }}>
                 {banner.title}
               </Text>
-              <Text numberOfLines={2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, lineHeight: 18, color: banner.ink, opacity: 0.9 }}>
+              <Text numberOfLines={compact ? 4 : 2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, lineHeight: 18, color: banner.ink, opacity: 0.9 }}>
                 {banner.body}
               </Text>
             </View>
-            <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: banner.ink, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
+            <View style={{ alignSelf: "flex-start", marginTop: compact ? 10 : 0, maxWidth: compact ? width - photo - 8 : undefined, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: banner.ink, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
               <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 12, color: banner.background }}>{banner.cta}</Text>
               <MaterialIcons name="arrow-forward" size={14} color={banner.background} />
             </View>
@@ -173,6 +189,180 @@ function PromoCarousel({ banners, width }: { banners: Banner[]; width: number })
           ))}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+type DishCard = Product;
+
+/** Pixels a press may travel before it counts as a drag instead of a tap. */
+const DRAG_SLOP = 8;
+
+/**
+ * "Pratos perto de você". On a computer the row has no touch drag: arrows move
+ * it a card at a time, and a mouse drag over a card no longer opens it (QA R2-81).
+ */
+function DishCarousel({
+  title,
+  dishes,
+  dishWidth,
+  stacked = false,
+  onOpen,
+}: {
+  title: string;
+  dishes: DishCard[];
+  dishWidth: number;
+  /** Large text or a narrow card: photo above the text (R2-28). */
+  stacked?: boolean;
+  onOpen: (productId: number) => void;
+}) {
+  const PEDIU_TOKENS = useThemedTokens();
+  const windowSize = useWindowDimensions();
+  const scrollRef = useRef<ScrollView>(null);
+  const offset = useRef(0);
+  const viewport = useRef(0);
+  const content = useRef(0);
+  const [edges, setEdges] = useState({ start: true, end: false });
+  const dragStart = useRef<number | null>(null);
+  const dragMoved = useRef(false);
+  const web = Platform.OS === "web";
+  const arrows = web && isWideWindow(windowSize) && dishes.length > 1;
+  const step = dishWidth + 12;
+
+  const updateEdges = () => {
+    const start = offset.current <= 4;
+    const end = offset.current + viewport.current >= content.current - 4;
+    setEdges((current) => (current.start === start && current.end === end ? current : { start, end }));
+  };
+  const scrollBy = (delta: number) => {
+    const max = Math.max(0, content.current - viewport.current);
+    const next = Math.min(max, Math.max(0, offset.current + delta));
+    scrollRef.current?.scrollTo({ x: next, animated: true });
+  };
+  const startDrag = (pageX: number | undefined) => {
+    if (!web) return;
+    dragStart.current = typeof pageX === "number" ? pageX : null;
+    dragMoved.current = false;
+  };
+  /** True when the pointer moved between press and release: a drag, not a tap. */
+  const endDrag = (pageX: number | undefined) => {
+    if (!web) return false;
+    const start = dragStart.current;
+    if (start != null && typeof pageX === "number") {
+      dragStart.current = null;
+      dragMoved.current = Math.abs(pageX - start) > DRAG_SLOP;
+    }
+    return dragMoved.current;
+  };
+
+  const arrow = (direction: -1 | 1) => {
+    const disabled = direction < 0 ? edges.start : edges.end;
+    return (
+      <PediuPressable
+        accessibilityRole="button"
+        accessibilityLabel={direction < 0 ? "Ver pratos anteriores" : "Ver mais pratos"}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={() => scrollBy(direction * step)}
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: 24,
+          borderWidth: 1,
+          borderColor: PEDIU_TOKENS.line,
+          backgroundColor: PEDIU_TOKENS.surfaceElevated,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: disabled ? 0.4 : 1,
+        }}
+      >
+        <MaterialIcons name={direction < 0 ? "chevron-left" : "chevron-right"} size={26} color={PEDIU_TOKENS.text} />
+      </PediuPressable>
+    );
+  };
+
+  return (
+    <View style={{ gap: 12 }}>
+      {arrows ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <SectionTitle>{title}</SectionTitle>
+          </View>
+          {arrow(-1)}
+          {arrow(1)}
+        </View>
+      ) : (
+        <SectionTitle>{title}</SectionTitle>
+      )}
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 12, paddingBottom: 6 }}
+        scrollEventThrottle={32}
+        onScroll={(event) => {
+          offset.current = event.nativeEvent.contentOffset.x;
+          if (arrows) updateEdges();
+        }}
+        onLayout={(event) => {
+          viewport.current = event.nativeEvent.layout.width;
+          if (arrows) updateEdges();
+        }}
+        onContentSizeChange={(width) => {
+          content.current = width;
+          if (arrows) updateEdges();
+        }}
+      >
+        {dishes.map((dish) => (
+          <PediuPressable
+            key={dish.id}
+            accessibilityRole="button"
+            accessibilityLabel={[dish.name, dish.store, prepEstimateLabel(dish.prepMinutes), dishPrice(dish)].filter(Boolean).join(", ")}
+            onPressIn={(event) => startDrag(event.nativeEvent.pageX)}
+            onPressOut={(event) => endDrag(event.nativeEvent.pageX)}
+            onPress={(event) => {
+              // A mouse drag over a card is not a click (QA R2-81).
+              if (endDrag(event.nativeEvent.pageX)) return;
+              onOpen(dish.id);
+            }}
+            style={[
+              {
+                width: dishWidth,
+                flexDirection: stacked ? "column" : "row",
+                gap: stacked ? 8 : 12,
+                padding: 12,
+                borderRadius: PEDIU_TOKENS.radius.lg,
+                borderWidth: 1,
+                borderColor: PEDIU_TOKENS.line,
+                backgroundColor: PEDIU_TOKENS.surfaceElevated,
+              },
+              cardElevation("rest"),
+            ]}
+          >
+            <View style={{ width: stacked ? "100%" : 84, height: 84, borderRadius: 14, overflow: "hidden", backgroundColor: PEDIU_TOKENS.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
+              {dish.imageUrl ? (
+                <Image source={{ uri: dish.imageUrl }} style={{ width: "100%", height: 84 }} resizeMode="cover" />
+              ) : (
+                <MaterialIcons name="restaurant" size={30} color="#C8AE95" />
+              )}
+            </View>
+            <View style={{ flex: stacked ? undefined : 1, minWidth: 0, justifyContent: "center", gap: 3 }}>
+              <Text numberOfLines={2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 16, color: PEDIU_TOKENS.text }}>
+                {dish.name}
+              </Text>
+              <Text numberOfLines={2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, color: PEDIU_TOKENS.muted }}>
+                {[dish.store, prepEstimateLabel(dish.prepMinutes)].filter(Boolean).join(" · ")}
+              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2 }}>
+                <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 16, color: PEDIU_TOKENS.text }}>{dishPrice(dish)}</Text>
+                <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: PEDIU_TOKENS.primary, alignItems: "center", justifyContent: "center" }}>
+                  <MaterialIcons name="add" size={20} color={PEDIU_TOKENS.primaryFg} />
+                </View>
+              </View>
+            </View>
+          </PediuPressable>
+        ))}
+      </ScrollView>
     </View>
   );
 }
@@ -223,11 +413,17 @@ export function DiscoverFeed({
   hasFast?: boolean;
 }) {
   const stores = groupHomeStores(products);
-  const { width } = useWindowDimensions();
+  const windowSize = useWindowDimensions();
+  const { fontScale } = windowSize;
   const PEDIU_TOKENS = useThemedTokens();
-  const rowWidth = Math.min(width, 430) - 32;
+  // The home column: the phone width on phones, the shared column on tablets and computers.
+  const rowWidth = Math.min(windowSize.width, contentMaxWidth(windowSize, PHONE_COLUMN_WIDTH) ?? PHONE_COLUMN_WIDTH) - 32;
   const dishes = products.filter((item) => item.available !== false && item.storeOpen !== false && priceValue(item.price) > 0).slice(0, 8);
   const dishWidth = dishes.length > 1 ? Math.round(rowWidth * 0.82) : rowWidth;
+  // Large text or a narrow screen: the photo goes above the text, so the dish
+  // and store names get the card's whole width instead of "X-Bur…" (R2-28).
+  const largeText = isLargeText(windowSize.width, fontScale);
+  const stackDish = largeText || dishWidth - 24 - 84 - 12 < 150;
   const addressRef = useCoachTarget("home.address");
   const searchRef = useCoachTarget("home.search");
   const categoriesRef = useCoachTarget("home.categories");
@@ -299,7 +495,8 @@ export function DiscoverFeed({
             </View>
             <View style={{ flexShrink: 1, minWidth: 0 }}>
               <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "700", color: PEDIU_TOKENS.muted, fontSize: 12 }}>Entregar em</Text>
-              <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", color: PEDIU_TOKENS.text, fontSize: 15 }}>
+              {/* Large text: up to three lines, so the house number still shows (QA R3-46). */}
+              <Text numberOfLines={largeText ? 3 : 1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", color: PEDIU_TOKENS.text, fontSize: 15 }}>
                 {locationTitle || "Informe seu endereço"}
               </Text>
             </View>
@@ -311,9 +508,9 @@ export function DiscoverFeed({
           accessibilityLabel="Notificações"
           onPress={onNotifications}
           style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
+            width: 48,
+            height: 48,
+            borderRadius: 24,
             backgroundColor: PEDIU_TOKENS.surfaceElevated,
             borderWidth: 1,
             borderColor: PEDIU_TOKENS.line,
@@ -332,7 +529,7 @@ export function DiscoverFeed({
               {greeting}
             </Text>
             {subtitle ? (
-              <Text numberOfLines={2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 15, lineHeight: 21, color: PEDIU_TOKENS.muted }}>
+              <Text numberOfLines={largeText ? undefined : 2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 15, lineHeight: 21, color: PEDIU_TOKENS.muted }}>
                 {subtitle}
               </Text>
             ) : null}
@@ -365,9 +562,10 @@ export function DiscoverFeed({
         <TextInput
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder="Buscar comida, loja ou mercado"
-          placeholderTextColor={PEDIU_TOKENS.subtle}
-          style={{ flex: 1, minWidth: 0, marginLeft: 10, color: PEDIU_TOKENS.text, fontSize: 15, fontFamily: PEDIU_TOKENS.fontBody }}
+          // Large text: a placeholder that fits instead of "Buscar comida, loja ou m" (QA R3-70).
+          placeholder={largeText ? "Buscar no Pediu" : "Buscar comida, loja ou mercado"}
+          placeholderTextColor={PEDIU_TOKENS.placeholder}
+          style={{ flex: 1, minWidth: 0, alignSelf: "stretch", minHeight: 48, marginLeft: 10, color: PEDIU_TOKENS.text, fontSize: 15, fontFamily: PEDIU_TOKENS.fontBody }}
           returnKeyType="search"
           onSubmitEditing={onSearch}
           accessibilityLabel="Buscar comida, loja ou mercado"
@@ -425,54 +623,13 @@ export function DiscoverFeed({
       ) : null}
 
       {!loading && !error && dishes.length ? (
-        <View style={{ gap: 12 }}>
-          <SectionTitle>{active ? `${active.label} perto de você` : "Pratos perto de você"}</SectionTitle>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingBottom: 6 }}>
-            {dishes.map((dish) => (
-              <PediuPressable
-                key={dish.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${dish.name}, ${dish.store}, ${money(dish.price)}`}
-                onPress={() => onOpenProduct?.(dish.id)}
-                style={[
-                  {
-                    width: dishWidth,
-                    flexDirection: "row",
-                    gap: 12,
-                    padding: 12,
-                    borderRadius: PEDIU_TOKENS.radius.lg,
-                    borderWidth: 1,
-                    borderColor: PEDIU_TOKENS.line,
-                    backgroundColor: PEDIU_TOKENS.surfaceElevated,
-                  },
-                  cardElevation("rest"),
-                ]}
-              >
-                <View style={{ width: 84, height: 84, borderRadius: 14, overflow: "hidden", backgroundColor: PEDIU_TOKENS.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
-                  {dish.imageUrl ? (
-                    <Image source={{ uri: dish.imageUrl }} style={{ width: 84, height: 84 }} />
-                  ) : (
-                    <MaterialIcons name="restaurant" size={30} color="#C8AE95" />
-                  )}
-                </View>
-                <View style={{ flex: 1, minWidth: 0, justifyContent: "center", gap: 3 }}>
-                  <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 16, color: PEDIU_TOKENS.text }}>
-                    {dish.name}
-                  </Text>
-                  <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, color: PEDIU_TOKENS.muted }}>
-                    {[dish.store, prepEstimateLabel(dish.prepMinutes)].filter(Boolean).join(" · ")}
-                  </Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2 }}>
-                    <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", fontSize: 16, color: PEDIU_TOKENS.text }}>{money(dish.price)}</Text>
-                    <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: PEDIU_TOKENS.primary, alignItems: "center", justifyContent: "center" }}>
-                      <MaterialIcons name="add" size={20} color="#FFFFFF" />
-                    </View>
-                  </View>
-                </View>
-              </PediuPressable>
-            ))}
-          </ScrollView>
-        </View>
+        <DishCarousel
+          title={active ? `${active.label} perto de você` : "Pratos perto de você"}
+          dishes={dishes}
+          dishWidth={dishWidth}
+          stacked={stackDish}
+          onOpen={(id) => onOpenProduct?.(id)}
+        />
       ) : null}
 
       {loading ? <HomeSkeleton /> : null}
@@ -495,7 +652,7 @@ export function DiscoverFeed({
               <PediuPressable
                 accessibilityRole="button"
                 onPress={() => onCategory("")}
-                style={{ minHeight: 44, borderRadius: 999, paddingHorizontal: 18, justifyContent: "center", backgroundColor: PEDIU_TOKENS.primarySoft }}
+                style={{ minHeight: 48, borderRadius: 999, paddingHorizontal: 18, justifyContent: "center", backgroundColor: PEDIU_TOKENS.primarySoft }}
               >
                 <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "900", color: PEDIU_TOKENS.primary }}>Ver tudo</Text>
               </PediuPressable>

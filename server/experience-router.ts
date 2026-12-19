@@ -13,6 +13,13 @@ import {
 import { calculateCouponDiscount } from "./domain/coupons";
 import { deliveryCodesMatch } from "../shared/pilot-ops";
 import { enforceDistributedRateLimit } from "./_core/distributed-rate-limit";
+import * as moderation from "./review-moderation";
+import {
+  REVIEW_REPORT_DAILY_LIMIT,
+  REVIEW_REPORT_DETAILS_MAX,
+  REVIEW_REPORT_REASON_KEYS,
+  reviewAuthorFirstName,
+} from "../shared/review-reports";
 
 import {
   classifyTrackingFreshness,
@@ -295,7 +302,91 @@ export const experienceRouter = router({
       .query(async ({ ctx, input }) => {
         if (!(await data.getOrderForUser(input.orderId, ctx.user.id)))
           throw new Error("Pedido não encontrado");
-        return data.listOrderReviews(input.orderId);
+        // A review the admin removed stays visible only to whoever wrote it.
+        return (await data.listOrderReviews(input.orderId)).filter(
+          (review) => !review.hiddenAt || review.userId === ctx.user.id,
+        );
+      }),
+    /**
+     * A store's reviews with a comment, for its page and for the merchant:
+     * removed ones never come, and the ones the viewer reported are gone for them.
+     */
+    store: publicProcedure
+      .input(
+        z.object({
+          storeId: z.number().int().positive(),
+          limit: z.number().int().min(1).max(30).default(10),
+        }),
+      )
+      .query(async ({ ctx, input }) => {
+        const viewerId = ctx.user?.id ?? null;
+        const [summary, rows] = await Promise.all([
+          moderation.getStoreRatingSummary(input.storeId),
+          moderation.listVisibleStoreReviews({
+            storeId: input.storeId,
+            viewerId,
+            limit: input.limit,
+          }),
+        ]);
+        return {
+          average: summary.average,
+          count: summary.count,
+          reviews: rows.map((row) => ({
+            id: row.id,
+            rating: row.rating,
+            comment: row.comment?.trim() ?? "",
+            createdAt: row.createdAt,
+            authorName: reviewAuthorFirstName(row.authorName),
+            mine: viewerId !== null && row.userId === viewerId,
+          })),
+        };
+      }),
+    /** Reports someone else's review (Google Play UGC policy); the admin decides. */
+    report: protectedProcedure
+      .input(
+        z.object({
+          reviewId: z.number().int().positive(),
+          reason: z.enum(REVIEW_REPORT_REASON_KEYS),
+          details: z.string().trim().max(REVIEW_REPORT_DETAILS_MAX).optional(),
+        }),
+      )
+      .mutation(async ({ ctx, input }) => {
+        const review = await moderation.getReviewForReport(input.reviewId);
+        // Only store reviews are shown to other people, so only they can be reported.
+        if (!review || review.hiddenAt || review.target !== "store") {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Esta avaliação não está mais disponível.",
+          });
+        }
+        if (review.userId === ctx.user.id) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Esta avaliação é sua. Para mudar alguma coisa, fale com o suporte.",
+          });
+        }
+        const since = new Date(Date.now() - 24 * 60 * 60_000);
+        const recent = await moderation.countReviewReportsSince(ctx.user.id, since);
+        if (recent >= REVIEW_REPORT_DAILY_LIMIT) {
+          throw new TRPCError({
+            code: "TOO_MANY_REQUESTS",
+            message:
+              "Você já enviou muitas denúncias hoje. Tente de novo amanhã ou fale com o suporte.",
+          });
+        }
+        const created = await moderation.createReviewReport({
+          reviewId: review.id,
+          reporterId: ctx.user.id,
+          reason: input.reason,
+          details: input.details,
+        });
+        if (created.duplicate) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "Você já denunciou esta avaliação.",
+          });
+        }
+        return { success: true as const, reportId: created.id };
       }),
   }),
   tracking: router({
@@ -361,10 +452,12 @@ export const experienceRouter = router({
         );
         const store = await data.getStoreById(order.storeId);
         const now = new Date();
+        const offerState = await data.deliveryOfferStateForOrder(input.orderId, now);
         return {
           orderId: input.orderId,
           status: order.status,
           assignment: assignment ?? null,
+          offerState,
           latestLocation: latestLocation ?? null,
           storePoint:
             store?.latitude && store.longitude
@@ -604,9 +697,30 @@ export const experienceRouter = router({
       }),
     pickup: protectedProcedure
       .input(z.object({ orderId: z.number().int().positive() }))
-      .mutation(({ ctx, input }) =>
-        data.markCourierPickup(input.orderId, ctx.user.id),
-      ),
+      .mutation(async ({ ctx, input }) => {
+        const result = await data.markCourierPickup(input.orderId, ctx.user.id);
+        // "Saiu para entrega" reaches the customer outside the tracking
+        // screen too, like Aceito, Pronto and Entregue (QA R3-61).
+        if (result.dispatched) {
+          const order = await data.getOrderForUser(input.orderId, ctx.user.id);
+          if (order) {
+            try {
+              await sendPushToUser(
+                order.customerId,
+                "Entrega a caminho",
+                `O pedido #${order.id} saiu para entrega.`,
+                { type: "delivery", orderId: order.id, status: "A caminho" },
+              );
+            } catch (error) {
+              console.warn(
+                "[Delivery] Failed to notify customer about pickup:",
+                error,
+              );
+            }
+          }
+        }
+        return result;
+      }),
     complete: protectedProcedure
       .input(
         z.object({
@@ -848,6 +962,25 @@ export const experienceRouter = router({
             body: input.body,
             idempotencyKey: input.idempotencyKey,
           });
+          // The team's first answer moves an open ticket to "Em atendimento".
+          if (
+            !created.duplicate &&
+            participant.role === "admin" &&
+            participant.ticket.status === "open"
+          ) {
+            try {
+              await data.updateSupportTicketStatus(participant.ticket.id, "in_progress");
+              await data.createAdminAuditLog({
+                actorId: ctx.user.id,
+                action: "support_ticket_status_updated",
+                entityType: "support_ticket",
+                entityId: participant.ticket.id,
+                metadata: JSON.stringify({ status: "in_progress", via: "reply" }),
+              });
+            } catch (error) {
+              console.warn("[Support] Failed to mark the ticket in progress:", error);
+            }
+          }
           if (!created.duplicate && participant.role === "admin") {
             try {
               await sendPushToUser(

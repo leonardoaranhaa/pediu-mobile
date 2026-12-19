@@ -224,6 +224,7 @@ describe("Pediu order operational contract", () => {
       101,
       "Cancelado",
       "Pendente",
+      "Você cancelou este pedido.",
     );
     expect(cancelPayment).toHaveBeenCalledWith(101);
   });

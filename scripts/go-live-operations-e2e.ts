@@ -247,9 +247,21 @@ async function main() {
       "POST",
     );
     assert.equal(profile.status, "pending");
+    // Approving without the documents is refused unless the admin confirms it
+    // (QA R2-54); this smoke courier has none, so it takes the explicit override.
+    await assert.rejects(
+      () =>
+        callTrpc(
+          "admin.courierReview",
+          { profileId: profile.id, status: "approved" },
+          adminToken,
+          "POST",
+        ),
+      /documentos/i,
+    );
     const reviewed = await callTrpc<{ status: string }>(
       "admin.courierReview",
-      { profileId: profile.id, status: "approved" },
+      { profileId: profile.id, status: "approved", allowMissingDocuments: true },
       adminToken,
       "POST",
     );
@@ -357,6 +369,9 @@ async function main() {
       "Aceito",
       "Preparando",
       "Pronto",
+      // The courier tapped "Cheguei na loja" above; the arrival is part of the
+      // customer's timeline (shared/pilot-ops.ts COURIER_AT_STORE_EVENT).
+      "Motoboy na loja",
       "A caminho",
     ]);
 
@@ -408,7 +423,7 @@ async function main() {
       (eventRows as Array<{ eventType: string }>).map(
         (event) => event.eventType,
       ),
-      ["Pendente", "Aceito", "Preparando", "Pronto", "A caminho", "Entregue"],
+      ["Pendente", "Aceito", "Preparando", "Pronto", "Motoboy na loja", "A caminho", "Entregue"],
     );
     const [inventoryRows] = await connection.execute(
       "SELECT stockQuantity, reservedQuantity FROM pediu_products WHERE id = ?",

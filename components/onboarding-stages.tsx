@@ -1,20 +1,60 @@
-import { Image, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { Image, Text, View, type ViewStyle } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { PediuMascot } from "@/components/pediu-mascot";
 import { Pop } from "@/components/pediu-motion";
 import { APP_THEMES, type AppCustomization, type AppTheme } from "@/lib/app-preferences";
+import { contrastRatio, isDarkTheme, themeForMode } from "@/lib/app-preferences-core";
 import type { MascotReaction } from "@/lib/mascot-scenes";
-import { FOOD_THUMBS, PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { FOOD_THUMBS } from "@/lib/pediu-tokens";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 export type StageId = "peca" | "acompanhe" | "venda" | "seu-pediu";
 
-/** Background and text colours of each story, so the screen can match status bar and copy. */
-export const STAGE_PALETTE: Record<StageId, { background: string; onStage: "light" | "dark"; accent: string }> = {
-  peca: { background: PEDIU_TOKENS.primary, onStage: "light", accent: PEDIU_TOKENS.primary },
-  acompanhe: { background: PEDIU_TOKENS.ink, onStage: "light", accent: PEDIU_TOKENS.ink },
-  venda: { background: PEDIU_TOKENS.accent, onStage: "dark", accent: "#B26B00" },
-  "seu-pediu": { background: PEDIU_TOKENS.canvasDeep, onStage: "dark", accent: PEDIU_TOKENS.primary },
+export type StagePalette = {
+  background: string;
+  /** Text and marks drawn straight on the stage (progress bars, "Pular"). */
+  fg: string;
+  /** Status bar icons over the stage. */
+  onStage: "light" | "dark";
+  /** The story's eyebrow, readable on the canvas under the stage. */
+  accent: string;
 };
+
+/** First candidate with 4.5:1 on the background, else the fallback. */
+function readableOn(background: string, candidates: string[], fallback: string) {
+  return candidates.find((color) => contrastRatio(color, background) >= 4.5) ?? fallback;
+}
+
+/**
+ * Background and text colours of each story in the active palette and mode.
+ * It used to be a constant read once at import, before any theme was known,
+ * so every palette got the Clássico red top and dark mode kept light-mode
+ * colours (R2-13, R2-64).
+ */
+export function stagePalette(id: StageId, theme: AppTheme): StagePalette {
+  const [background, fg] =
+    id === "peca"
+      ? [theme.primary, theme.onPrimary]
+      : id === "acompanhe"
+        ? [theme.deep, theme.onDeep]
+        : id === "venda"
+          ? [theme.highlight, theme.highlightText]
+          : [theme.iconBackground, theme.text];
+  const accent =
+    id === "acompanhe"
+      ? theme.text
+      : id === "venda"
+        ? readableOn(theme.canvas, ["#8A5300", theme.highlight], theme.text)
+        : // "PEÇA" / "SEU PEDIU" in the palette colour only when it reads on the page (R2-25).
+          readableOn(theme.canvas, [theme.primary], theme.text);
+  return {
+    background,
+    fg,
+    onStage: contrastRatio(background, "#FFFFFF") >= contrastRatio(background, "#000000") ? "light" : "dark",
+    accent,
+  };
+}
 
 
 function Photo({ source, size, ring = "#FFF7F5" }: { source: number; size: number; ring?: string }) {
@@ -41,11 +81,23 @@ function Bubble({ text, style, tail = "left" }: { text: string; style?: ViewStyl
   );
 }
 
-function Chip({ icon, label, tint, style }: { icon: keyof typeof MaterialIcons.glyphMap; label: string; tint: string; style?: ViewStyle }) {
+function Chip({
+  icon,
+  label,
+  tint,
+  iconColor,
+  style,
+}: {
+  icon: keyof typeof MaterialIcons.glyphMap;
+  label: string;
+  tint: string;
+  iconColor: string;
+  style?: ViewStyle;
+}) {
   return (
     <View style={[styles.chip, style]}>
       <View style={[styles.chipIcon, { backgroundColor: tint }]}>
-        <MaterialIcons name={icon} size={14} color="#FFFFFF" />
+        <MaterialIcons name={icon} size={14} color={iconColor} />
       </View>
       <Text style={styles.chipText} numberOfLines={1}>
         {label}
@@ -88,8 +140,8 @@ type StageProps = {
 
 /** Illustration for one onboarding story, drawn from real food photos, app cards and the mascot. */
 export function OnboardingStage(props: StageProps) {
-  const { id, width, height } = props;
-  const palette = STAGE_PALETTE[id];
+  const { id, width, height, theme } = props;
+  const palette = stagePalette(id, theme);
   return (
     <View
       // Decorative: the story's own title and text carry the message, so screen
@@ -126,11 +178,11 @@ function OrderStage({ width, height, speech, reaction, theme, customization }: S
         <Photo source={FOOD_THUMBS.acai} size={main * 0.4} />
       </Pop>
       <Pop delay={320} from={0.9} style={{ position: "absolute", right: width * 0.05, bottom: height * 0.07 }}>
-        <Chip icon="delivery-dining" label="Perto de você" tint={PEDIU_TOKENS.primary} />
+        <Chip icon="delivery-dining" label="Perto de você" tint={theme.primary} iconColor={theme.onPrimary} />
       </Pop>
       <Pop delay={340} from={0.5} style={{ position: "absolute", left: -width * 0.08, bottom: -height * 0.1 }}>
-        {/* Cream spotlight so the red mascot reads on the red stage. */}
-        <View style={{ width: width * 0.5, height: width * 0.5, borderRadius: width, backgroundColor: PEDIU_TOKENS.canvas, opacity: 0.95 }} />
+        {/* Canvas spotlight so the mascot, in the stage colour, still reads on it. */}
+        <View style={{ width: width * 0.5, height: width * 0.5, borderRadius: width, backgroundColor: theme.canvas, opacity: 0.95 }} />
       </Pop>
       <Pop delay={380} from={0.8} style={{ position: "absolute", left: width * 0.04, bottom: 6 }}>
         <Mascot theme={theme} customization={customization} reaction={reaction} size={Math.min(132, height * 0.33)} />
@@ -164,23 +216,23 @@ function TrackStage({ width, height, speech, reaction, theme, customization }: S
   return (
     <>
       {[0.22, 0.5, 0.78].map((f) => (
-        <View key={`h${f}`} pointerEvents="none" style={[styles.street, { top: height * f, left: 0, right: 0, height: 10 }]} />
+        <View key={`h${f}`} pointerEvents="none" style={[styles.street, { backgroundColor: theme.onDeep, top: height * f, left: 0, right: 0, height: 10 }]} />
       ))}
       {[0.3, 0.66].map((f) => (
-        <View key={`v${f}`} pointerEvents="none" style={[styles.street, { left: width * f, top: 0, bottom: 0, width: 10 }]} />
+        <View key={`v${f}`} pointerEvents="none" style={[styles.street, { backgroundColor: theme.onDeep, left: width * f, top: 0, bottom: 0, width: 10 }]} />
       ))}
       {ROUTE.map((t) => {
         const p = at(t);
-        return <View key={t} pointerEvents="none" style={[styles.routeDot, { left: p.x - 3, top: p.y - 3 }]} />;
+        return <View key={t} pointerEvents="none" style={[styles.routeDot, { backgroundColor: theme.onDeep, left: p.x - 3, top: p.y - 3 }]} />;
       })}
       <Pop delay={80} style={{ position: "absolute", left: end.x - 20, top: end.y - 20 }}>
-        <View style={[styles.pin, { backgroundColor: "#FFFFFF" }]}>
-          <MaterialIcons name="home" size={20} color={PEDIU_TOKENS.ink} />
+        <View style={[styles.pin, { backgroundColor: theme.card }]}>
+          <MaterialIcons name="home" size={20} color={theme.text} />
         </View>
       </Pop>
       <Pop delay={160} style={{ position: "absolute", left: moto.x - 22, top: moto.y - 22 }}>
-        <View style={[styles.pin, { width: 44, height: 44, borderRadius: 22, backgroundColor: PEDIU_TOKENS.primary }]}>
-          <MaterialIcons name="delivery-dining" size={24} color="#FFFFFF" />
+        <View style={[styles.pin, { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.primary }]}>
+          <MaterialIcons name="delivery-dining" size={24} color={theme.onPrimary} />
         </View>
       </Pop>
       <Pop delay={240} from={0.92} style={{ position: "absolute", left: width * 0.06, bottom: height * 0.07, width: cardWidth }}>
@@ -191,10 +243,10 @@ function TrackStage({ width, height, speech, reaction, theme, customization }: S
               <MaterialIcons
                 name={step.state === "done" ? "check-circle" : step.state === "now" ? "radio-button-checked" : "radio-button-unchecked"}
                 size={18}
-                color={step.state === "done" ? PEDIU_TOKENS.success : step.state === "now" ? PEDIU_TOKENS.primary : "#C9BFB5"}
+                color={step.state === "done" ? theme.success : step.state === "now" ? theme.primary : theme.muted}
               />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[styles.stepLabel, step.state === "next" && { color: "#9A8E84" }, step.state === "now" && { color: PEDIU_TOKENS.primary }]}>
+                <Text style={[styles.stepLabel, step.state === "next" && { color: theme.muted }, step.state === "now" && { color: theme.primary }]}>
                   {step.label}
                 </Text>
                 {step.note ? <Text style={styles.stepNote}>{step.note}</Text> : null}
@@ -222,8 +274,8 @@ function SellStage({ width, height, speech, reaction, theme, customization }: St
     <>
       <Pop delay={60} from={0.9} style={{ position: "absolute", left: width * 0.06, right: width * 0.06, top: height * 0.13 }}>
         <View style={[styles.card, styles.notice]}>
-          <View style={[styles.pin, { width: 40, height: 40, borderRadius: 20, backgroundColor: PEDIU_TOKENS.primary }]}>
-            <MaterialIcons name="notifications-active" size={20} color="#FFFFFF" />
+          <View style={[styles.pin, { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.primary }]}>
+            <MaterialIcons name="notifications-active" size={20} color={theme.onPrimary} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.noticeTitle}>Novo pedido!</Text>
@@ -265,30 +317,34 @@ function SellStage({ width, height, speech, reaction, theme, customization }: St
   );
 }
 
+// [x, y, colour slot, size]: slots 0-3 are the palette's primary, highlight, success and text.
 const CONFETTI = [
-  [0.08, 0.2, "#E20D2A", 10], [0.2, 0.08, "#FFC400", 8], [0.33, 0.24, "#008C95", 7], [0.62, 0.07, "#E64980", 9],
-  [0.82, 0.2, "#FFC400", 11], [0.9, 0.42, "#E20D2A", 7], [0.12, 0.55, "#E64980", 8], [0.78, 0.62, "#008C95", 10],
-  [0.06, 0.8, "#FFC400", 9], [0.92, 0.84, "#E20D2A", 8], [0.45, 0.04, "#163B48", 6], [0.55, 0.3, "#FFC400", 6],
+  [0.08, 0.2, 0, 10], [0.2, 0.08, 1, 8], [0.33, 0.24, 2, 7], [0.62, 0.07, 0, 9],
+  [0.82, 0.2, 1, 11], [0.9, 0.42, 0, 7], [0.12, 0.55, 2, 8], [0.78, 0.62, 3, 10],
+  [0.06, 0.8, 1, 9], [0.92, 0.84, 0, 8], [0.45, 0.04, 3, 6], [0.55, 0.3, 1, 6],
 ] as const;
 
 function YoursStage({ width, height, speech, reaction, theme, customization }: StageProps) {
   const size = Math.min(150, height * 0.38);
-  const swatches = APP_THEMES.map((item) => item.primary);
+  const confetti = [theme.primary, theme.highlight, theme.success, theme.text];
+  // The three palettes in the current mode, with the check on the one in use.
+  const mode = isDarkTheme(theme) ? "dark" : "light";
+  const swatches = APP_THEMES.map((item) => (item.id === theme.id ? theme : themeForMode(item, mode)));
   return (
     <>
-      {CONFETTI.map(([x, y, color, s], i) => (
+      {CONFETTI.map(([x, y, slot, s], i) => (
         <Pop key={i} delay={40 + i * 30} style={{ position: "absolute", left: width * x, top: height * y }}>
-          <View style={{ width: s, height: i % 3 === 0 ? s * 1.8 : s, borderRadius: s, backgroundColor: color, transform: [{ rotate: `${i * 37}deg` }] }} />
+          <View style={{ width: s, height: i % 3 === 0 ? s * 1.8 : s, borderRadius: s, backgroundColor: confetti[slot], transform: [{ rotate: `${i * 37}deg` }] }} />
         </Pop>
       ))}
       <Pop delay={120} from={0.9} style={{ position: "absolute", left: width * 0.06, top: height * 0.1 }}>
-        <Chip icon="star" label="Clube Pediu: pontos em cada pedido" tint="#E0A100" />
+        <Chip icon="star" label="Clube Pediu: pontos em cada pedido" tint={theme.highlight} iconColor={theme.highlightText} />
       </Pop>
       <View style={{ position: "absolute", left: 0, right: 0, top: height * 0.3, flexDirection: "row", justifyContent: "center", gap: 14 }}>
-        {swatches.map((color, i) => (
-          <Pop key={color} delay={220 + i * 90}>
-            <View style={[styles.swatch, { backgroundColor: color }]}>
-              {i === 0 ? <MaterialIcons name="check" size={20} color="#FFFFFF" /> : null}
+        {swatches.map((item, i) => (
+          <Pop key={item.id} delay={220 + i * 90}>
+            <View style={[styles.swatch, { backgroundColor: item.primary, borderColor: theme.card }]}>
+              {item.id === theme.id ? <MaterialIcons name="check" size={20} color={item.onPrimary} /> : null}
             </View>
           </Pop>
         ))}
@@ -303,7 +359,7 @@ function YoursStage({ width, height, speech, reaction, theme, customization }: S
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   stage: {
     overflow: "hidden",
     borderBottomLeftRadius: 36,
@@ -324,7 +380,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   bubble: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: THEMED_TOKENS.surface,
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -335,25 +391,25 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   bubbleText: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 12,
     lineHeight: 16,
     fontWeight: "800",
-    color: PEDIU_TOKENS.text,
+    color: THEMED_TOKENS.text,
   },
   bubbleTail: {
     position: "absolute",
     bottom: -6,
     width: 12,
     height: 12,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: THEMED_TOKENS.surface,
     transform: [{ rotate: "45deg" }],
   },
   chip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: THEMED_TOKENS.surface,
     borderRadius: 999,
     paddingLeft: 6,
     paddingRight: 12,
@@ -372,14 +428,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   chipText: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 13,
     fontWeight: "800",
-    color: PEDIU_TOKENS.text,
+    color: THEMED_TOKENS.text,
   },
   street: {
     position: "absolute",
-    backgroundColor: "#FFFFFF",
     opacity: 0.06,
     borderRadius: 5,
   },
@@ -388,7 +443,6 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#FFFFFF",
     opacity: 0.55,
   },
   pin: {
@@ -404,7 +458,7 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   card: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: THEMED_TOKENS.surface,
     borderRadius: 20,
     padding: 14,
     gap: 8,
@@ -415,56 +469,55 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   cardKicker: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 1.2,
-    color: PEDIU_TOKENS.muted,
+    color: THEMED_TOKENS.muted,
   },
   stepRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   stepLabel: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 14,
     fontWeight: "800",
-    color: PEDIU_TOKENS.text,
+    color: THEMED_TOKENS.text,
   },
   stepNote: {
-    fontFamily: PEDIU_TOKENS.fontBody,
+    fontFamily: THEMED_TOKENS.fontBody,
     fontSize: 12,
-    color: PEDIU_TOKENS.muted,
+    color: THEMED_TOKENS.muted,
   },
   notice: { flexDirection: "row", alignItems: "center", gap: 10 },
   noticeTitle: {
-    fontFamily: PEDIU_TOKENS.fontDisplay,
+    fontFamily: THEMED_TOKENS.fontDisplay,
     fontSize: 17,
     fontWeight: "600",
-    color: PEDIU_TOKENS.text,
+    color: THEMED_TOKENS.text,
   },
   acceptPill: {
-    backgroundColor: PEDIU_TOKENS.success,
+    backgroundColor: THEMED_TOKENS.success,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  acceptText: { color: "#FFFFFF", fontWeight: "900", fontSize: 12, fontFamily: PEDIU_TOKENS.fontBody },
+  acceptText: { color: THEMED_TOKENS.primaryFg, fontWeight: "900", fontSize: 12, fontFamily: THEMED_TOKENS.fontBody },
   menuRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   menuThumb: { width: 40, height: 40, borderRadius: 10 },
   toggle: {
     width: 34,
     height: 20,
     borderRadius: 10,
-    backgroundColor: PEDIU_TOKENS.success,
+    backgroundColor: THEMED_TOKENS.success,
     justifyContent: "center",
     alignItems: "flex-end",
     paddingHorizontal: 2,
   },
-  toggleKnob: { width: 16, height: 16, borderRadius: 8, backgroundColor: "#FFFFFF" },
+  toggleKnob: { width: 16, height: 16, borderRadius: 8, backgroundColor: THEMED_TOKENS.surface },
   swatch: {
     width: 48,
     height: 48,
     borderRadius: 24,
     borderWidth: 4,
-    borderColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#1A120C",
@@ -473,4 +526,4 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 4,
   },
-});
+}));

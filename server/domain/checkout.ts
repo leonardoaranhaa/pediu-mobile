@@ -43,3 +43,15 @@ export function validateCheckoutInput(input: CheckoutRequest): void {
 export function assertServerPricing(): never {
   throw new Error("Checkout pricing must be resolved by the server");
 }
+
+/**
+ * What the customer reads when an item of the bag can no longer be sold
+ * (switched off by the store, sold out or archived): the item by name and
+ * what to do, never a generic "produto inválido" (QA R2-01).
+ */
+export function unavailableItemMessage(name?: string | null): string {
+  const clean = name?.trim();
+  return clean
+    ? `${clean} esgotou ou saiu do cardápio. Tire o item da sacola para continuar.`
+    : "Um item da sacola não está mais à venda. Revise a sacola para continuar.";
+}

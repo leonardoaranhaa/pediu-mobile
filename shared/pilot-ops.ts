@@ -74,8 +74,32 @@ export function courierEarning(deliveryFee: unknown, tipAmount: unknown): number
   return Math.round(total * 100) / 100;
 }
 
+/**
+ * What a sale is worth to the store. The total of an app order is what the
+ * customer paid, delivery fee and tip included; those pay the delivery, so
+ * the store's part is the rest. Counter sales have no fee or tip (QA R3-08).
+ */
+export function saleSplit(sale: { total: unknown; deliveryFee?: unknown; tipAmount?: unknown }) {
+  const cents = (value: unknown) => {
+    const n = Number(value ?? 0);
+    return Number.isFinite(n) ? Math.round(n * 100) : 0;
+  };
+  const total = Math.max(0, cents(sale.total));
+  const deliveryFee = Math.max(0, cents(sale.deliveryFee));
+  const tip = Math.max(0, cents(sale.tipAmount));
+  const delivery = Math.min(total, deliveryFee + tip);
+  return {
+    total: total / 100,
+    store: (total - delivery) / 100,
+    deliveryFee: Math.min(total, deliveryFee) / 100,
+    tip: (delivery - Math.min(total, deliveryFee)) / 100,
+    delivery: delivery / 100,
+  };
+}
+
+/** "R$ 5,00" with a non-breaking space, so large text never leaves "R$" alone at the end of a line (R3-05). */
 export function formatMoney(value: unknown): string {
-  return `R$ ${Number(value ?? 0)
+  return `R$\u00a0${Number(value ?? 0)
     .toFixed(2)
     .replace(".", ",")}`;
 }
@@ -138,6 +162,44 @@ function minutesOf(clock: string): number | null {
   return hours * 60 + minutes;
 }
 
+/** True for a clock such as "09:30" or "9:30", from 00:00 to 23:59. */
+export function isValidClock(clock: string): boolean {
+  return minutesOf(clock) !== null;
+}
+
+const INVALID_HOURS = "Horário de funcionamento inválido. Defina os dias de novo.";
+
+/**
+ * Why an opening-hours JSON cannot be saved, or null when it can. Blank means
+ * no schedule. Days marked closed keep whatever times they had: they are hidden
+ * in the editor and never read.
+ */
+export function openingHoursProblem(raw: string | null | undefined): string | null {
+  if (!raw?.trim()) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return INVALID_HOURS;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return INVALID_HOURS;
+  for (const [key, value] of Object.entries(parsed)) {
+    if (!/^[0-6]$/.test(key) || !value || typeof value !== "object") return INVALID_HOURS;
+    const { open, close, closed } = value as Record<string, unknown>;
+    if (closed !== undefined && typeof closed !== "boolean") return INVALID_HOURS;
+    if (closed) continue;
+    if (
+      typeof open !== "string" ||
+      typeof close !== "string" ||
+      !isValidClock(open) ||
+      !isValidClock(close)
+    ) {
+      return `Confira o horário de ${WEEKDAY_LABELS[Number(key)]}: use de 00:00 a 23:59.`;
+    }
+  }
+  return null;
+}
+
 function withinWindow(now: Date, open: string, close: string): boolean {
   const start = minutesOf(open);
   const end = minutesOf(close);
@@ -180,6 +242,18 @@ export function resolveStoreAvailability(input: {
     };
   }
   return { open: false, nextOpenLabel: "Sem horário de abertura" };
+}
+
+/**
+ * A store's hours today in words, for the assistant: "hoje das 11:00 às 23:00",
+ * "hoje não abre", or null when the store set no schedule (QA R3-55).
+ */
+export function todayHoursLabel(raw: string | null | undefined, now: Date = new Date()): string | null {
+  const hours = parseOpeningHours(raw);
+  if (!hours) return null;
+  const today = hours[String(now.getDay()) as keyof OpeningHours];
+  if (!today || today.closed) return "hoje não abre";
+  return `hoje das ${today.open} às ${today.close}`;
 }
 
 export function defaultOpeningHours(): OpeningHours {

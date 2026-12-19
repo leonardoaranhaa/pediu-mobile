@@ -1,5 +1,10 @@
 import { TRPCError } from "@trpc/server";
-import { FRIENDLY_FAILURE, friendlyUserMessage } from "../../lib/user-message";
+import {
+  FRIENDLY_FAILURE,
+  friendlyUserMessage,
+  validationIssuesMessage,
+  type ValidationIssue,
+} from "../../lib/user-message";
 import { isUniqueConstraintError } from "../domain/idempotency";
 
 const RACE_LOST =
@@ -30,12 +35,13 @@ function looksLikeDatabaseError(error: unknown) {
  */
 /**
  * Input validation fails with the schema's list of issues. Rules we wrote in
- * Portuguese (zod "custom" issues) are clear enough to show as they are.
+ * Portuguese (zod "custom" issues) are shown as they are; otherwise the
+ * message names the field to fix ("Informe o nome de quem recebe.").
  */
-function customValidationMessage(error: TRPCError) {
+function validationMessage(error: TRPCError) {
   if (error.code !== "BAD_REQUEST") return undefined;
-  const cause = error.cause as { issues?: { code?: string; message?: string }[] } | undefined;
-  return cause?.issues?.find((issue) => issue.code === "custom" && issue.message)?.message;
+  const cause = error.cause as { issues?: ValidationIssue[] } | undefined;
+  return validationIssuesMessage(cause?.issues);
 }
 
 export function publicError(error: unknown) {
@@ -47,7 +53,7 @@ export function publicError(error: unknown) {
   if (original instanceof TRPCError) {
     return new TRPCError({
       code: original.code,
-      message: customValidationMessage(original) ?? friendlyUserMessage(original.message),
+      message: validationMessage(original) ?? friendlyUserMessage(original.message),
     });
   }
   if (isUniqueConstraintError(original)) {

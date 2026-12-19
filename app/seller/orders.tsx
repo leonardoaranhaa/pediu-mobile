@@ -4,18 +4,24 @@ import { Text, View } from "react-native";
 import { StoreReviewBanner } from "@/components/store-review-banner";
 import { CourierProgressLine } from "@/components/courier-progress-line";
 import { useAuth } from "@/hooks/use-auth";
+import { useStoreOrderStatus } from "@/hooks/use-store-order-status";
 import { trpc } from "@/lib/trpc";
 import { useAppPreferences } from "@/lib/app-preferences";
 import {
   courierDisplayName,
   courierIsAssigned,
+  orderLinePrice,
+  orderMoneyLines,
+  STORE_SEARCHING_HINT,
   storeCourierLine,
 } from "@/lib/order-copy";
 import { userFacingError } from "@/lib/user-message";
 import { EmptyState } from "@/components/pediu/empty-state";
-import { s } from "@/components/pediu-page";
+import { s, PEDIU } from "@/components/pediu-page";
 import { SellerDock } from "@/components/seller-dock";
 import { useNewOrderChime } from "@/lib/new-order-chime";
+import { RefuseOrderSheet } from "@/components/refuse-order-sheet";
+import { OrdersOfflineNotice } from "@/components/orders-offline-notice";
 import {
   OpsBadge,
   OpsButton,
@@ -49,7 +55,7 @@ function AcceptCountdown({ createdAt }: { createdAt: Date | string }) {
     left <= 0
       ? "O prazo de aceite acabou"
       : `Aceite em ${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}`;
-  return <Text style={{ color: "#E20D2A", fontWeight: "900" }}>{label}</Text>;
+  return <Text style={{ color: PEDIU.coral, fontWeight: "900" }}>{label}</Text>;
 }
 
 function money(value: unknown) {
@@ -70,9 +76,10 @@ export default function SellerOrdersPage() {
     staleTime: 30_000,
   });
   const isMarket = store.data?.kind === "market";
-  const updateStatus = trpc.pediu.orders.status.useMutation({
-    onSuccess: () => void q.refetch(),
-  });
+  // Offline it says so and nothing runs later by itself (QA R3-10).
+  // Errors show on the order cards below, so no extra pop-up here.
+  const updateStatus = useStoreOrderStatus({ onChanged: () => void q.refetch(), onError: () => {} });
+  const [refusing, setRefusing] = useState<{ id: number; customerName?: string | null } | null>(null);
   const availability = trpc.pediu.products.availability.useMutation({
     onSuccess: () => void q.refetch(),
   });
@@ -93,6 +100,19 @@ export default function SellerOrdersPage() {
       dock={<SellerDock active="orders" />}
     >
       <StoreReviewBanner />
+      <OrdersOfflineNotice query={q} />
+      <RefuseOrderSheet
+        order={refusing}
+        busy={updateStatus.isPending}
+        onClose={() => setRefusing(null)}
+        onConfirm={(reason) => {
+          if (!refusing) return;
+          updateStatus.mutate(
+            { orderId: refusing.id, status: "Cancelado", reason },
+            { onSuccess: () => setRefusing(null) },
+          );
+        }}
+      />
       <View style={{ gap: 5 }}>
         <Text
           style={{
@@ -231,12 +251,11 @@ export default function SellerOrdersPage() {
                           lines={[
                             ...(order.lines ?? []).map(
                               (line) =>
-                                `${line.quantity}× ${line.name}${line.note ? ` · ${line.note}` : ""} · ${money(line.unitPrice)}${line.available ? "" : " · esgotado"}`,
+                                `${line.quantity}× ${line.name}${line.note ? ` · ${line.note}` : ""} · ${orderLinePrice(line.quantity, line.unitPrice)}${line.available ? "" : " · esgotado"}`,
                             ),
+                            // Delivery, tip and coupon: the total adds up (QA R2-65, R3-59).
+                            ...orderMoneyLines(order),
                             order.paymentLabel || "Pagamento a confirmar",
-                            order.tipAmount && Number(order.tipAmount) > 0
-                              ? `Gorjeta: ${money(order.tipAmount)}`
-                              : "",
                           ].filter(Boolean)}
                         />
                         {order.status === "Pendente" && order.createdAt ? (
@@ -277,17 +296,20 @@ export default function SellerOrdersPage() {
                               <Text style={s.muted}>
                                 {storeCourierLine(order.courierStage) ?? "Procurando motoboy…"}
                               </Text>
-                              <OpsButton
-                                title={
-                                  callCourier.isPending && callCourier.variables?.orderId === order.id
-                                    ? "Chamando..."
-                                    : order.courierStage === "searching"
-                                      ? "Chamar de novo"
+                              {/* An offer is out: say so instead of a button next to "Procurando motoboy…" (QA R4-03). */}
+                              {order.courierStage === "searching" ? (
+                                <Text style={s.muted}>{STORE_SEARCHING_HINT}</Text>
+                              ) : (
+                                <OpsButton
+                                  title={
+                                    callCourier.isPending && callCourier.variables?.orderId === order.id
+                                      ? "Chamando..."
                                       : "Chamar motoboy"
-                                }
-                                onPress={() => callCourier.mutate({ orderId: order.id })}
-                                disabled={callCourier.isPending}
-                              />
+                                  }
+                                  onPress={() => callCourier.mutate({ orderId: order.id })}
+                                  disabled={callCourier.isPending}
+                                />
+                              )}
                               {callCourier.isError && callCourier.variables?.orderId === order.id ? (
                                 <Text
                                   accessibilityLiveRegion="polite"
@@ -320,10 +342,7 @@ export default function SellerOrdersPage() {
                             title="Recusar pedido"
                             variant="outline"
                             onPress={() =>
-                              updateStatus.mutate({
-                                orderId: order.id,
-                                status: "Cancelado",
-                              })
+                              setRefusing({ id: order.id, customerName: order.customerName })
                             }
                             disabled={updateStatus.isPending}
                           />
@@ -381,7 +400,7 @@ export default function SellerOrdersPage() {
                               fontFamily: "Nunito",
                             }}
                           >
-                            {updateStatus.error.message}
+                            {userFacingError(updateStatus.error)}
                           </Text>
                         ) : null}
                       </OpsCard>

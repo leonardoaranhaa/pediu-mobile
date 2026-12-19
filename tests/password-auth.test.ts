@@ -115,5 +115,9 @@ describe("password auth", () => {
     expect(normalizePhone("  ")).toBeNull();
     expect(normalizePhone("(11) 98888-7777")).toBe("(11) 98888-7777");
     expect(() => normalizePhone("123")).toThrow(/Telefone/);
+    // R2-89: "1199" got a bare "Telefone inválido."; now the message shows the format.
+    expect(() => normalizePhone("1199")).toThrow(/DDD/);
+    expect(normalizePhone("+55 11 98765-4321")).toBe("+55 11 98765-4321");
+    expect(() => normalizePhone("(11) 9876-543")).toThrow(/DDD/);
   });
 });

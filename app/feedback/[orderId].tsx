@@ -1,6 +1,7 @@
 import { useLocalSearchParams, router } from "expo-router";
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import {
   Page,
   Card,
@@ -25,20 +26,21 @@ function Rating({
   return (
     <View style={{ gap: 8 }}>
       <Text style={s.label}>{label}</Text>
-      <View style={{ flexDirection: "row", gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {/* 48x48 stars, pulled in by the margin so the row keeps its look. */}
+      <View style={{ flexDirection: "row", gap: 0, marginHorizontal: -8 }} accessibilityRole="radiogroup" accessibilityLabel={label}>
         {[1, 2, 3, 4, 5].map((n) => (
           <Pressable
             key={n}
             onPress={() => onChange(n)}
             accessibilityRole="radio"
-            accessibilityLabel={`${name}: ${n} de 5`}
-            accessibilityState={{ selected: n === value }}
-            hitSlop={6}
+            accessibilityLabel={`${name}: nota ${n} de 5`}
+            accessibilityState={{ selected: n === value, checked: n === value }}
+            style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
           >
             <Text
               style={{
                 fontSize: 30,
-                color: n <= value ? PEDIU.coral : PEDIU.line,
+                color: n <= value ? PEDIU.coral : PEDIU.muted,
               }}
             >
               ★
@@ -153,6 +155,8 @@ export default function FeedbackScreen() {
           value={comment}
           onChangeText={setComment}
           placeholder="Conte como foi sua experiência (opcional)"
+          placeholderTextColor={PEDIU.placeholder}
+          accessibilityLabel="Comentário (opcional)"
           multiline
           style={{
             minHeight: 100,

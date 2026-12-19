@@ -1,8 +1,9 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import type { ComponentProps, ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { PediuPressable, PediuReveal } from "@/components/pediu-motion";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 type Props = {
   icon?: ComponentProps<typeof MaterialIcons>["name"];
@@ -25,7 +26,7 @@ export function EmptyState({
     <PediuReveal variant="scaleIn">
       <View style={styles.card}>
         <View style={styles.iconWrap}>
-          <MaterialIcons name={icon} size={28} color={PEDIU_TOKENS.primary} />
+          <MaterialIcons name={icon} size={28} color={THEMED_TOKENS.primary} />
         </View>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.body}>{body}</Text>
@@ -36,7 +37,7 @@ export function EmptyState({
             <MaterialIcons
               name="arrow-forward"
               size={16}
-              color={PEDIU_TOKENS.white}
+              color={THEMED_TOKENS.primaryFg}
             />
           </PediuPressable>
         ) : null}
@@ -45,16 +46,16 @@ export function EmptyState({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   card: {
-    backgroundColor: PEDIU_TOKENS.surface,
-    borderRadius: PEDIU_TOKENS.radius.xxl,
+    backgroundColor: THEMED_TOKENS.surface,
+    borderRadius: THEMED_TOKENS.radius.xxl,
     padding: 24,
     alignItems: "center",
     gap: 10,
     borderWidth: 1,
-    borderColor: PEDIU_TOKENS.line,
-    shadowColor: PEDIU_TOKENS.inkDeep,
+    borderColor: THEMED_TOKENS.line,
+    shadowColor: THEMED_TOKENS.inkDeep,
     shadowOpacity: 0.06,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 },
@@ -64,20 +65,20 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 20,
-    backgroundColor: PEDIU_TOKENS.primarySoft,
+    backgroundColor: THEMED_TOKENS.primarySoft,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 4,
   },
   title: {
-    color: PEDIU_TOKENS.inkDeep,
+    color: THEMED_TOKENS.text,
     fontSize: 18,
     fontWeight: "800",
     textAlign: "center",
     letterSpacing: -0.3,
   },
   body: {
-    color: PEDIU_TOKENS.muted,
+    color: THEMED_TOKENS.muted,
     fontSize: 13,
     lineHeight: 20,
     textAlign: "center",
@@ -87,15 +88,15 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: 18,
     paddingHorizontal: 18,
-    backgroundColor: PEDIU_TOKENS.primary,
+    backgroundColor: THEMED_TOKENS.primary,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    shadowColor: PEDIU_TOKENS.primary,
+    shadowColor: THEMED_TOKENS.primary,
     shadowOpacity: 0.28,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
     elevation: 3,
   },
-  btnText: { color: PEDIU_TOKENS.white, fontSize: 13, fontWeight: "800" },
-});
+  btnText: { color: THEMED_TOKENS.primaryFg, fontSize: 13, fontWeight: "800" },
+}));

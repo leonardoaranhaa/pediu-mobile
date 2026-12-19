@@ -4,7 +4,7 @@ import { minimumOrderShortfall } from "../shared/pilot-ops";
 describe("store minimum order", () => {
   it("blocks an items subtotal below the minimum and says how much is missing", () => {
     expect(minimumOrderShortfall(44, "100.00")).toBe(
-      "O pedido mínimo desta loja é R$ 100,00. Faltam R$ 56,00 em produtos.",
+      "O pedido mínimo desta loja é R$\u00a0100,00. Faltam R$\u00a056,00 em produtos.",
     );
   });
 

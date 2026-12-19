@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, Text, View } from "react-native";
+import { Image, Text, useWindowDimensions, View } from "react-native";
 import { PediuPressable } from "@/components/pediu-motion";
 import {
   filterHomeStores,
@@ -7,7 +7,6 @@ import {
   type HomeStoreCard,
   type HomeStoreFilter,
 } from "@/lib/home-stores";
-import { PEDIU_TOKENS as BASE_TOKENS } from "@/lib/pediu-tokens";
 import { useThemedTokens } from "@/lib/themed-tokens";
 
 export { groupHomeStores, type HomeStoreCard } from "@/lib/home-stores";
@@ -21,7 +20,8 @@ const FILTERS: { id: HomeStoreFilter; label: string }[] = [
 export function feeLabel(fee?: string | null) {
   const amount = Number(fee ?? 0);
   if (!Number.isFinite(amount) || amount <= 0) return "Entrega grátis";
-  return `Entrega R$ ${amount.toFixed(2).replace(".", ",")}`;
+  // No-break space: "R$" never ends a line apart from the amount.
+  return `Entrega R$\u00a0${amount.toFixed(2).replace(".", ",")}`;
 }
 
 function StoreLogo({ store }: { store: HomeStoreCard }) {
@@ -35,12 +35,12 @@ function StoreLogo({ store }: { store: HomeStoreCard }) {
         width: 56,
         height: 56,
         borderRadius: 14,
-        backgroundColor: store.open ? PEDIU_TOKENS.primary : "#B7ADA4",
+        backgroundColor: store.open ? PEDIU_TOKENS.primary : PEDIU_TOKENS.surfaceMuted,
         alignItems: "center",
         justifyContent: "center",
       }}
     >
-      <Text style={{ color: BASE_TOKENS.white, fontFamily: PEDIU_TOKENS.fontDisplay, fontWeight: "600", fontSize: 24 }}>
+      <Text style={{ color: store.open ? PEDIU_TOKENS.primaryFg : PEDIU_TOKENS.muted, fontFamily: PEDIU_TOKENS.fontDisplay, fontWeight: "600", fontSize: 24 }}>
         {store.name.slice(0, 1).toUpperCase()}
       </Text>
     </View>
@@ -56,6 +56,9 @@ export function HomeStoreCards({
   onOpen: (store: HomeStoreCard) => void;
 }) {
   const PEDIU_TOKENS = useThemedTokens();
+  // Large text: the status pill moves under the details so the fee keeps its width (QA R3-66).
+  const { width, fontScale } = useWindowDimensions();
+  const stackBadge = fontScale > 1.15 || width < 320;
   const [filter, setFilter] = useState<HomeStoreFilter | null>(null);
   const visible = filterHomeStores(stores, filter);
   const openCount = stores.filter((store) => store.open).length;
@@ -78,19 +81,24 @@ export function HomeStoreCards({
               accessibilityRole="button"
               accessibilityState={{ selected }}
               onPress={() => setFilter(selected ? null : item.id)}
-              style={{
-                minHeight: 36,
-                justifyContent: "center",
-                borderRadius: PEDIU_TOKENS.radius.pill,
-                paddingHorizontal: 12,
-                backgroundColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.surfaceElevated,
-                borderWidth: 1,
-                borderColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.line,
-              }}
+              // 48dp target; the visible chip inside stays 36dp tall.
+              style={{ minHeight: 48, justifyContent: "center", marginVertical: -6 }}
             >
-              <Text style={{ color: selected ? PEDIU_TOKENS.canvas : PEDIU_TOKENS.text, fontWeight: "700", fontSize: 13, fontFamily: PEDIU_TOKENS.fontBody }}>
-                {item.label}
-              </Text>
+              <View
+                style={{
+                  minHeight: 36,
+                  justifyContent: "center",
+                  borderRadius: PEDIU_TOKENS.radius.pill,
+                  paddingHorizontal: 12,
+                  backgroundColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: selected ? PEDIU_TOKENS.text : PEDIU_TOKENS.line,
+                }}
+              >
+                <Text style={{ color: selected ? PEDIU_TOKENS.canvas : PEDIU_TOKENS.text, fontWeight: "700", fontSize: 13, fontFamily: PEDIU_TOKENS.fontBody }}>
+                  {item.label}
+                </Text>
+              </View>
             </PediuPressable>
           );
         })}
@@ -103,6 +111,22 @@ export function HomeStoreCards({
       <View>
         {visible.map((store, index) => {
           const details = [prepEstimateLabel(store.prepMinutes), feeLabel(store.fee)].filter(Boolean).join(" · ");
+          const badge = (
+            <View
+              style={{
+                alignSelf: stackBadge ? "flex-start" : "center",
+                marginTop: stackBadge ? 4 : 0,
+                backgroundColor: store.open ? "#E3F4EC" : "#EFE9E3",
+                borderRadius: PEDIU_TOKENS.radius.pill,
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+              }}
+            >
+              <Text style={{ fontWeight: "800", fontSize: 12, fontFamily: PEDIU_TOKENS.fontBody, color: store.open ? "#0B7A51" : PEDIU_TOKENS.muted }}>
+                {store.open ? "Aberta" : "Fechada"}
+              </Text>
+            </View>
+          );
           return (
             <PediuPressable
               key={store.key}
@@ -121,10 +145,12 @@ export function HomeStoreCards({
             >
               <StoreLogo store={store} />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "800", fontSize: 16, color: store.open ? PEDIU_TOKENS.text : PEDIU_TOKENS.muted }}>
+                {/* Two lines, so large text shows the whole name instead of "Loja Sim…" (R2-28). */}
+                <Text numberOfLines={2} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontWeight: "800", fontSize: 16, color: store.open ? PEDIU_TOKENS.text : PEDIU_TOKENS.muted }}>
                   {store.name}
                 </Text>
-                <Text numberOfLines={1} style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, color: PEDIU_TOKENS.muted }}>
+                {/* No line cap: the fee must never end in "Entrega R$ …" (QA R3-66). */}
+                <Text style={{ fontFamily: PEDIU_TOKENS.fontBody, fontSize: 13, color: PEDIU_TOKENS.muted }}>
                   {details}
                 </Text>
                 {!store.open && store.nextOpenLabel ? (
@@ -132,19 +158,9 @@ export function HomeStoreCards({
                     {store.nextOpenLabel}
                   </Text>
                 ) : null}
+                {stackBadge ? badge : null}
               </View>
-              <View
-                style={{
-                  backgroundColor: store.open ? "#E3F4EC" : "#EFE9E3",
-                  borderRadius: PEDIU_TOKENS.radius.pill,
-                  paddingHorizontal: 8,
-                  paddingVertical: 4,
-                }}
-              >
-                <Text style={{ fontWeight: "800", fontSize: 12, fontFamily: PEDIU_TOKENS.fontBody, color: store.open ? "#0B7A51" : PEDIU_TOKENS.muted }}>
-                  {store.open ? "Aberta" : "Fechada"}
-                </Text>
-              </View>
+              {stackBadge ? null : badge}
             </PediuPressable>
           );
         })}

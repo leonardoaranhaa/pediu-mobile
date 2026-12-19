@@ -2,8 +2,25 @@ import { describe, expect, it } from "vitest";
 import {
   hasCompletedOnboarding,
   isOnboardingExemptPath,
+  parseOnboardingPage,
+  serializeOnboardingPage,
   shouldRedirectToOnboarding,
 } from "../lib/onboarding-gate";
+
+describe("onboarding page memory (R2-78)", () => {
+  it("round-trips a story page and the closing location page", () => {
+    expect(parseOnboardingPage(serializeOnboardingPage(2), 4)).toBe(2);
+    expect(parseOnboardingPage(serializeOnboardingPage("where"), 4)).toBe("where");
+  });
+
+  it("ignores missing, first, unknown and out-of-range pages", () => {
+    expect(parseOnboardingPage(null, 4)).toBeNull();
+    expect(parseOnboardingPage("0", 4)).toBeNull();
+    expect(parseOnboardingPage("4", 4)).toBeNull();
+    expect(parseOnboardingPage("-1", 4)).toBeNull();
+    expect(parseOnboardingPage("abc", 4)).toBeNull();
+  });
+});
 
 describe("onboarding first-access gate", () => {
   it("recognizes only the persisted completion marker", () => {

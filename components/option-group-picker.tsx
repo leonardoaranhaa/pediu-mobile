@@ -1,4 +1,5 @@
-import { Pressable, Text, View, type TextStyle } from "react-native";
+import { Text, View, type TextStyle } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { MaterialIcons } from "@expo/vector-icons";
 import { optionGroupHint, optionGroupLimits, type OptionGroupRule, type OptionSelection } from "@/lib/option-selection";
 
@@ -27,7 +28,8 @@ export function OptionGroupPicker({
   const multiple = max > 1;
   const chosen = selection[group.id] ?? [];
   return (
-    <View style={{ gap: 8 }} accessibilityRole={multiple ? undefined : "radiogroup"}>
+    // The group is named after its title, as in the checkout (QA R3-71).
+    <View style={{ gap: 8 }} accessibilityRole={multiple ? undefined : "radiogroup"} aria-label={group.name}>
       <View style={{ gap: 2 }}>
         <Text style={titleStyle}>{group.name}</Text>
         <Text style={{ color: palette.muted, fontSize: 13, fontWeight: "700" }}>
@@ -38,7 +40,8 @@ export function OptionGroupPicker({
       {group.choices.map((choice) => {
         const on = chosen.includes(choice.id);
         const delta = Number(choice.priceDelta);
-        const price = delta > 0 ? ` · + R$ ${delta.toFixed(2).replace(".", ",")}` : "";
+        // No-break spaces keep "+ R$ 3,00" on one line with large text (QA R3-70).
+        const price = delta > 0 ? ` · +\u00a0R$\u00a0${delta.toFixed(2).replace(".", ",")}` : "";
         const icon = multiple
           ? on ? "check-box" : "check-box-outline-blank"
           : on ? "radio-button-checked" : "radio-button-unchecked";
@@ -47,7 +50,8 @@ export function OptionGroupPicker({
             key={choice.id}
             onPress={() => onToggle(choice.id)}
             accessibilityRole={multiple ? "checkbox" : "radio"}
-            accessibilityState={multiple ? { checked: on } : { selected: on }}
+            // "checked" for radios too: that is what TalkBack and the web read (R2-24).
+            accessibilityState={{ checked: on }}
             accessibilityLabel={`${choice.name}${price}`}
             style={{
               flexDirection: "row",

@@ -7,9 +7,10 @@ import type {
   AssistantClientAction,
   AssistantNavigation,
 } from "../shared/assistant";
-import { priceSelectedOptions } from "./domain/order-options";
+import { optionsFromItemNote, priceSelectedOptions } from "./domain/order-options";
 import * as db from "./db";
 import { canCustomerCancelOrder } from "./order-state";
+import { customerOrderStatusLabel } from "../lib/order-copy";
 import { findAssistantTool } from "./assistant-tools";
 
 export type AssistantActor = {
@@ -558,6 +559,7 @@ async function placeOrder(args: Record<string, unknown>, ctx: AssistantContext):
   const store = await db.getStoreById(first.storeId);
   if (!store) return empty("Não encontrei a loja.");
   let addressId = positive(args.addressId);
+  let addressLine = "";
   if (fulfillmentMode === "delivery") {
     const addresses = await db.listCustomerAddresses(ctx.user.id);
     if (!addressId) {
@@ -574,32 +576,38 @@ async function placeOrder(args: Record<string, unknown>, ctx: AssistantContext):
     }
     const address = await db.getCustomerAddress(ctx.user.id, addressId);
     if (!address) return empty("Não encontrei esse endereço na sua conta.");
+    addressLine = [address.street, address.number].filter(Boolean).join(", ");
   }
-  const methodLabel =
-    paymentMethod === "cash"
-      ? "dinheiro"
-      : paymentMethod === "fiado"
-        ? "fiado"
-        : paymentMethod === "card_credit"
-          ? "crédito na entrega"
-          : paymentMethod === "card_debit"
-            ? "débito na entrega"
-            : "PIX";
-  return empty("Confira e toque em Confirmar para enviar o pedido.", {
+  const items = ctx.cart.map((line) => ({
+    productId: line.productId,
+    quantity: line.quantity,
+    optionIds: line.optionIds ?? [],
+    note: line.note,
+  }));
+  // The price of now, so Confirmar shows the value it will send (QA R3-52).
+  let total: string | undefined;
+  try {
+    const caller = await callerFor(ctx);
+    total = (
+      await caller.pediu.checkout.quote({ storeId: store.id, addressId, fulfillmentMode, items })
+    ).total;
+  } catch {
+    total = undefined;
+  }
+  const where =
+    fulfillmentMode === "pickup" ? "retirada na loja" : addressLine ? `entrega em ${addressLine}` : "entrega";
+  const details = `Pagamento no ${paymentLabel(paymentMethod)}, ${where}${total ? `, total ${money(total)}` : ""}.`;
+  return empty(`Pedido para ${store.name}. ${details} Confira e toque em Confirmar para enviar.`, {
     pending: {
       tool: "place_order",
-      summary: `Enviar o pedido para ${store.name}, pagamento no ${methodLabel}. O valor final é calculado agora.`,
+      summary: `Enviar o pedido para ${store.name}. ${details}`,
       payload: {
         storeId: store.id,
         paymentMethod,
         fulfillmentMode,
         addressId,
-        items: ctx.cart.map((line) => ({
-          productId: line.productId,
-          quantity: line.quantity,
-          optionIds: line.optionIds ?? [],
-          note: line.note,
-        })),
+        items,
+        ...(total ? { expectedTotal: total } : {}),
       },
     },
   });
@@ -611,34 +619,111 @@ async function listMyOrders(ctx: AssistantContext): Promise<ToolEffect> {
   if (!orders.length) return empty("Você ainda não tem pedidos.");
   return empty("Estes são os seus pedidos.", {
     cards: orders.map((order) => ({
-      title: order.storeName || `Pedido ${order.id}`,
-      subtitle: `Pedido ${order.id}`,
+      title: order.storeName || `Pedido #${order.id}`,
+      subtitle: `Pedido #${order.id}`,
       amount: money(order.total),
-      badge: order.status,
+      // The customer's name for the status, as on the tracking screen (QA R6-02).
+      badge: customerOrderStatusLabel(order.status, order.pixPending),
+      orderId: order.id,
     })),
     navigation: { screen: "orders", label: "Abrir pedidos" },
   });
 }
 
+type RepeatablePayment = "pix" | "cash" | "card_credit" | "card_debit";
+
+function paymentLabel(method: string) {
+  return method === "cash"
+    ? "dinheiro"
+    : method === "fiado"
+      ? "fiado"
+      : method === "card_credit"
+        ? "crédito na entrega"
+        : method === "card_debit"
+          ? "débito na entrega"
+          : "PIX";
+}
+
+/**
+ * Repeating an order creates a new one, so before Confirmar the person sees
+ * the payment, the address and the price of now (QA R3-52). The payload keeps
+ * exactly what was shown; commit refuses if the total changed meanwhile.
+ */
 async function repeatLastOrder(ctx: AssistantContext): Promise<ToolEffect> {
   if (!ctx.user) return empty("Entre na sua conta para repetir um pedido.");
   const [latest] = await db.listOrdersForCustomer(ctx.user.id, 1, 0);
   if (!latest || latest.customerId !== ctx.user.id) return empty("Não encontrei um pedido anterior.");
+  const items = await db.getOrderItems(latest.id);
+  if (!items.length) return empty("Esse pedido não tem itens para repetir.");
+  const fulfillmentMode = latest.fulfillmentMode === "pickup" ? "pickup" : "delivery";
+  let addressId: number | undefined;
+  let addressLine = "";
+  if (fulfillmentMode === "delivery") {
+    const addresses = await db.listCustomerAddresses(ctx.user.id);
+    const address = addresses.find((item) => item.isDefault === 1) ?? addresses[0];
+    if (!address) return empty("Cadastre um endereço para repetir a entrega.");
+    addressId = address.id;
+    addressLine = `${address.street}, ${address.number}`;
+  }
+  const previous = await db.getPaymentForOrder(latest.id, ctx.user.id);
+  const paymentMethod: RepeatablePayment =
+    previous?.method === "cash" ||
+    previous?.method === "card_credit" ||
+    previous?.method === "card_debit"
+      ? previous.method
+      : "pix";
+  // The choices ("Ponto da carne: Bem passado") come back from the line's note;
+  // without them a product with a required option could not be repeated.
+  const orderItems = await Promise.all(
+    items.map(async (item) => {
+      const { optionIds, customerNote } = optionsFromItemNote(
+        item.note,
+        await db.listProductOptions(item.productId),
+      );
+      return { productId: item.productId, quantity: item.quantity, optionIds, note: customerNote };
+    }),
+  );
+  let total: string;
+  try {
+    const caller = await callerFor(ctx);
+    const quote = await caller.pediu.checkout.quote({
+      storeId: latest.storeId,
+      addressId,
+      fulfillmentMode,
+      items: orderItems,
+    });
+    total = quote.total;
+  } catch (error) {
+    return empty(safeMessage(error));
+  }
   const cancelled = latest.status === "Cancelado";
+  const where = fulfillmentMode === "pickup" ? "retirada na loja" : `entrega em ${addressLine}`;
+  const details = `Pagamento no ${paymentLabel(paymentMethod)}, ${where}, total de agora ${money(total)}.`;
   return empty(
-    cancelled
-      ? "O último pedido foi cancelado. Toque em Confirmar se quiser repetir mesmo assim."
-      : "Toque em Confirmar para repetir o último pedido.",
+    `${cancelled ? "O último pedido foi cancelado. " : ""}Vou fazer um pedido novo igual ao pedido #${latest.id}, de ${latest.storeName}. ${details} Toque em Confirmar para enviar.`,
     {
-    pending: {
-      tool: "repeat_last_order",
-      summary: cancelled
-        ? `O pedido ${latest.id} de ${latest.storeName} foi cancelado. Repetir mesmo assim, pelo preço de agora.`
-        : `Repetir o pedido ${latest.id} de ${latest.storeName}. Se o preço mudou, vale o valor de agora.`,
-      payload: { orderId: latest.id },
+      pending: {
+        tool: "repeat_last_order",
+        summary: `Pedido novo igual ao pedido #${latest.id}, de ${latest.storeName}. ${details}`,
+        payload: {
+          orderId: latest.id,
+          storeId: latest.storeId,
+          paymentMethod,
+          fulfillmentMode,
+          addressId,
+          items: orderItems,
+          expectedTotal: total,
+        },
+      },
+      cards: [
+        {
+          title: latest.storeName || "Pedido",
+          subtitle: `Pedido novo · ${paymentLabel(paymentMethod)} · ${fulfillmentMode === "pickup" ? "retirada" : addressLine}`,
+          amount: money(total),
+        },
+      ],
     },
-    cards: [{ title: latest.storeName || "Pedido", amount: money(latest.total), badge: latest.status }],
-  });
+  );
 }
 
 async function cancelOrder(orderId: number | undefined, ctx: AssistantContext): Promise<ToolEffect> {
@@ -651,7 +736,7 @@ async function cancelOrder(orderId: number | undefined, ctx: AssistantContext): 
   return empty("Toque em Confirmar para cancelar o pedido.", {
     pending: {
       tool: "cancel_order",
-      summary: `Cancelar o pedido ${order.id}.`,
+      summary: `Cancelar o pedido #${order.id}.`,
       payload: { orderId: order.id },
     },
   });
@@ -723,7 +808,7 @@ async function listStoreOrders(ctx: AssistantContext): Promise<ToolEffect> {
   if (!active.length) return empty("Não há pedidos em andamento.");
   return empty("Pedidos da loja.", {
     cards: active.slice(0, 8).map((order) => ({
-      title: `Pedido ${order.id}`,
+      title: `Pedido #${order.id}`,
       amount: money(order.total),
       badge: order.status,
     })),
@@ -743,7 +828,7 @@ async function moveStoreOrder(
   if (!order || order.storeId !== owned.store.id) return empty("Não encontrei esse pedido na sua loja.");
   const caller = await callerFor(ctx);
   await caller.pediu.orders.status({ orderId: order.id, status });
-  return empty(`O pedido ${order.id} agora está ${status}.`);
+  return empty(`O pedido #${order.id} agora está ${status}.`);
 }
 
 async function refuseOrder(orderId: number | undefined, ctx: AssistantContext): Promise<ToolEffect> {
@@ -758,7 +843,7 @@ async function refuseOrder(orderId: number | undefined, ctx: AssistantContext): 
   return empty("Toque em Confirmar para recusar o pedido.", {
     pending: {
       tool: "refuse_order",
-      summary: `Recusar o pedido ${order.id}.`,
+      summary: `Recusar o pedido #${order.id}.`,
       payload: { orderId: order.id },
     },
   });
@@ -771,13 +856,13 @@ async function markReady(orderId: number | undefined, ctx: AssistantContext): Pr
   const order = await db.getOrderForUser(orderId, ctx.user.id);
   if (!order || order.storeId !== owned.store.id) return empty("Não encontrei esse pedido na sua loja.");
   if (order.status === "Pendente") return empty("Aceite o pedido antes de marcar como pronto.");
-  if (order.status === "Pronto") return empty(`O pedido ${order.id} já está pronto.`);
+  if (order.status === "Pronto") return empty(`O pedido #${order.id} já está pronto.`);
   const caller = await callerFor(ctx);
   if (order.status === "Aceito") {
     await caller.pediu.orders.status({ orderId: order.id, status: "Preparando" });
   }
   await caller.pediu.orders.status({ orderId: order.id, status: "Pronto" });
-  return empty(`O pedido ${order.id} está pronto.`);
+  return empty(`O pedido #${order.id} está pronto.`);
 }
 
 async function registerSale(args: Record<string, unknown>, ctx: AssistantContext): Promise<ToolEffect> {
@@ -897,7 +982,7 @@ async function listDeliveries(ctx: AssistantContext): Promise<ToolEffect> {
   return empty("Entregas disponíveis.", {
     cards: listed.map((offer) => ({
       title: offer.storeName,
-      subtitle: offer.deliveryAddress || `Pedido ${offer.orderId}`,
+      subtitle: offer.deliveryAddress || `Pedido #${offer.orderId}`,
       amount: offer.payoutAmount != null ? money(offer.payoutAmount) : undefined,
     })),
     refs: listed.map((offer) => ({
@@ -916,7 +1001,7 @@ async function acceptDelivery(offerId: number | undefined, ctx: AssistantContext
     courierUserId: ctx.user.id,
     accept: true,
   });
-  return empty(`Entrega aceita. Pedido ${result.offer.orderId}.`, {
+  return empty(`Entrega aceita. Pedido #${result.offer.orderId}.`, {
     navigation: { screen: "courier", label: "Abrir a corrida" },
   });
 }
@@ -926,8 +1011,10 @@ async function updateDelivery(args: Record<string, unknown>, ctx: AssistantConte
   const orderId = positive(args.orderId);
   if (!orderId) return empty("Qual entrega?");
   if (args.step === "picked_up") {
-    await db.markCourierPickup(orderId, ctx.user.id);
-    return empty(`Pedido ${orderId} retirado. Você está a caminho.`);
+    // Through the router, so the customer is told the order left (QA R3-61).
+    const caller = await callerFor(ctx);
+    await caller.pediu.experience.delivery.pickup({ orderId });
+    return empty(`Pedido #${orderId} retirado. Você está a caminho.`);
   }
   if (args.step === "delivered") {
     const caller = await callerFor(ctx);
@@ -936,7 +1023,7 @@ async function updateDelivery(args: Record<string, unknown>, ctx: AssistantConte
       code: typeof args.code === "string" ? args.code : undefined,
       cashReceived: args.cashReceived === true ? true : undefined,
     });
-    return empty(`Pedido ${orderId} entregue.`);
+    return empty(`Pedido #${orderId} entregue.`);
   }
   return empty("Diga se você retirou ou se já entregou.");
 }
@@ -950,7 +1037,7 @@ async function earningsToday(ctx: AssistantContext): Promise<ToolEffect> {
   const total = rows.reduce((sum, row) => sum + Number(row.amount), 0);
   return empty(rows.length ? `Hoje você ganhou ${money(total)}.` : "Ainda não há ganho registrado hoje.", {
     cards: rows.slice(0, 6).map((row) => ({
-      title: `Pedido ${row.orderId}`,
+      title: `Pedido #${row.orderId}`,
       amount: money(row.amount),
     })),
   });
@@ -1013,7 +1100,7 @@ async function commitCancel(body: Record<string, unknown>, ctx: AssistantContext
   if (!canCustomerCancelOrder(order.status)) return empty("Esse pedido já não pode ser cancelado.");
   const caller = await callerFor(ctx);
   await caller.pediu.orders.status({ orderId, status: "Cancelado" });
-  return empty(`O pedido ${orderId} foi cancelado.`);
+  return empty(`O pedido #${orderId} foi cancelado.`);
 }
 
 async function commitRefuse(body: Record<string, unknown>, ctx: AssistantContext): Promise<ToolEffect> {
@@ -1025,7 +1112,7 @@ async function commitRefuse(body: Record<string, unknown>, ctx: AssistantContext
   if (!order || order.storeId !== owned.store.id) return empty("Não encontrei esse pedido na sua loja.");
   const caller = await callerFor(ctx);
   await caller.pediu.orders.status({ orderId, status: "Cancelado" });
-  return empty(`O pedido ${orderId} foi recusado.`);
+  return empty(`O pedido #${orderId} foi recusado.`);
 }
 
 async function commitSale(body: Record<string, unknown>, ctx: AssistantContext): Promise<ToolEffect> {
@@ -1133,6 +1220,12 @@ async function commitPlace(body: Record<string, unknown>, ctx: AssistantContext)
       note: item.note,
     })),
   });
+  const expectedTotal = typeof body.expectedTotal === "string" ? body.expectedTotal : undefined;
+  if (expectedTotal && Math.abs(Number(expectedTotal) - Number(quote.total)) > 0.009) {
+    return empty(
+      `O valor mudou para ${money(quote.total)} desde que você pediu. Nada foi enviado; peça de novo para conferir.`,
+    );
+  }
   const created = await caller.pediu.orders.create({
     idempotencyKey: `assistant-${ctx.user?.id}-${crypto.randomBytes(8).toString("hex")}`,
     storeId,
@@ -1148,7 +1241,7 @@ async function commitPlace(body: Record<string, unknown>, ctx: AssistantContext)
       optionIds: item.optionIds,
     })),
   });
-  return empty(`Pedido ${created.orderId} enviado. Total ${money(quote.total)}.`, {
+  return empty(`Pedido #${created.orderId} enviado. Total ${money(quote.total)}.`, {
     navigation: { screen: "track", orderId: created.orderId, label: "Acompanhar pedido" },
     clientActions: ctx.cart.map((line) => ({
       type: "remove" as const,
@@ -1159,31 +1252,8 @@ async function commitPlace(body: Record<string, unknown>, ctx: AssistantContext)
 }
 
 async function commitRepeat(body: Record<string, unknown>, ctx: AssistantContext): Promise<ToolEffect> {
-  const orderId = positive(body.orderId);
-  if (!ctx.user || !orderId) return empty("Não encontrei o pedido.");
-  const order = await db.getOrderForUser(orderId, ctx.user.id);
-  if (!order || order.customerId !== ctx.user.id) return empty("Não encontrei esse pedido na sua conta.");
-  const items = await db.getOrderItems(order.id);
-  if (!items.length) return empty("Esse pedido não tem itens para repetir.");
-  let addressId: number | undefined;
-  if (order.fulfillmentMode !== "pickup") {
-    const addresses = await db.listCustomerAddresses(ctx.user.id);
-    addressId = (addresses.find((item) => item.isDefault === 1) ?? addresses[0])?.id;
-    if (!addressId) return empty("Cadastre um endereço para repetir a entrega.");
-  }
-  return commitPlace(
-    {
-      storeId: order.storeId,
-      paymentMethod: "pix",
-      fulfillmentMode: order.fulfillmentMode,
-      addressId,
-      items: items.map((item) => ({
-        productId: item.productId,
-        quantity: item.quantity,
-        optionIds: [],
-        note: item.note ?? undefined,
-      })),
-    },
-    ctx,
-  );
+  if (!ctx.user) return empty("Não encontrei o pedido.");
+  // Sends exactly what Confirmar showed: payment, address, items and total.
+  if (positive(body.storeId)) return commitPlace(body, ctx);
+  return empty("Essa confirmação não vale mais. Peça para repetir o pedido de novo.");
 }

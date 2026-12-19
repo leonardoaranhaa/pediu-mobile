@@ -107,6 +107,14 @@ describe("Pediu courier flow", () => {
   });
 
   it("audits administrative approval after the courier profile changes successfully", async () => {
+    // Approval needs the documents on file (R2-54); this courier sent them.
+    vi.spyOn(db, "getCourierProfileById").mockResolvedValue({
+      ...profile,
+      documentNumber: "12345678901",
+      documentPhoto: "cnh.jpg",
+      vehiclePhoto: "moto.jpg",
+      selfiePhoto: "selfie.jpg",
+    });
     const review = vi.spyOn(db, "reviewCourierProfile").mockResolvedValue({
       ...profile,
       status: "approved",

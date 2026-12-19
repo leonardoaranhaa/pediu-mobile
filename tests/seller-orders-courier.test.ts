@@ -223,11 +223,18 @@ describe("courier arrival at the store is stored", () => {
     expect(fake.writes).toEqual([]);
   });
 
+  it("says when the pickup moved the order, so the customer is told once (QA R3-61)", async () => {
+    fake.set(deliveryAssignments, [assignment(101, "arrived")]);
+    fake.set(orders, [order(101, "Pronto")]);
+
+    await expect(db.markCourierPickup(101, 30)).resolves.toEqual({ status: "A caminho", dispatched: true });
+  });
+
   it("treats a repeated pickup as done instead of failing", async () => {
     fake.set(deliveryAssignments, [assignment(101, "in_transit")]);
     fake.set(orders, [order(101, "A caminho")]);
 
-    await expect(db.markCourierPickup(101, 30)).resolves.toEqual({ status: "A caminho" });
+    await expect(db.markCourierPickup(101, 30)).resolves.toEqual({ status: "A caminho", dispatched: false });
     expect(fake.writes).toEqual([]);
   });
 

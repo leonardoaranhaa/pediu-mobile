@@ -1,9 +1,10 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ProductExtrasFields, type ProductExtras } from "@/components/product-extras-fields";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, Share, Text, View } from "react-native";
+import { Pressable } from "@/components/pressable";
 import { edgeModalProps } from "@/components/edge-modal";
 import { SellerDock } from "@/components/seller-dock";
 import { EmptyState } from "@/components/pediu/empty-state";
@@ -11,14 +12,24 @@ import { useAuth } from "@/hooks/use-auth";
 import { confirmAction, showMessage } from "@/lib/confirm";
 import { trpc } from "@/lib/trpc";
 import { StoreReviewBanner } from "@/components/store-review-banner";
-import { Card, Field, Page, PrimaryButton, Row, s } from "@/components/pediu-page";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import {
+  Card,
+  Field,
+  Page,
+  PrimaryButton,
+  Row,
+  s,
+  PEDIU,
+} from "@/components/pediu-page";
 import {
   MARKET_CATEGORY_SUGGESTIONS,
   MERCHANT_CATEGORY_SUGGESTIONS,
   catalogPlaceholder,
+  defaultProductCategory,
 } from "@/lib/catalog-copy";
 import { formatCatalogPrice, SALE_UNITS, SALE_UNIT_LABELS, suggestedSaleUnitForCategory, type SaleUnit } from "@/shared/market-units";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 export default function SellerCatalogPage() {
   const { user } = useAuth();
@@ -44,6 +55,10 @@ export default function SellerCatalogPage() {
   const [formError, setFormError] = useState("");
   const [savedNotice, setSavedNotice] = useState("");
   const loadedId = useRef<number | null>(null);
+  const utils = trpc.useUtils();
+  // Opened from the Cardápio tab with ?edit=<id>: start in that product's editor.
+  const params = useLocalSearchParams<{ edit?: string }>();
+  const openedFromParam = useRef<string | null>(null);
   const detail = trpc.pediu.products.detail.useQuery(
     { productId: editingId ?? 0 },
     { enabled: Boolean(editingId) },
@@ -51,7 +66,9 @@ export default function SellerCatalogPage() {
 
   const unitOptions = useMemo(() => SALE_UNITS, []);
   const categorySuggestions = isMarket ? MARKET_CATEGORY_SUGGESTIONS : MERCHANT_CATEGORY_SUGGESTIONS;
-  const defaultCategory = categorySuggestions[0];
+  // The store's usual category; empty for the first product, so the owner picks
+  // one instead of keeping a wrong guess like "Lanches" (QA R3-14).
+  const defaultCategory = defaultProductCategory(products.data);
 
   useEffect(() => {
     if (store.data?.id && !category.trim() && !editingId) setCategory(defaultCategory);
@@ -101,7 +118,31 @@ export default function SellerCatalogPage() {
     setFormError("");
   }, [detail.data, editingId]);
 
+  useEffect(() => {
+    const wanted = params.edit;
+    if (!wanted || openedFromParam.current === wanted || !products.data) return;
+    const product = products.data.find((item) => String(item.id) === wanted);
+    if (!product) return;
+    openedFromParam.current = wanted;
+    loadedId.current = null;
+    setEditingLabel(product.name);
+    setEditingId(product.id);
+    setFormOpen(true);
+  }, [params.edit, products.data]);
+
+  // Opened from the Cardápio tab to edit one product: saving or cancelling goes
+  // back to that tab, not to this separate Vitrine screen (QA R3-12).
+  const returnToCardapio = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace({ pathname: "/(tabs)", params: { sellerTab: "catalog" } } as never);
+  };
+  const openedFromTab = () => Boolean(params.edit) && openedFromParam.current === params.edit;
   const closeComposer = () => {
+    if (openedFromTab()) {
+      setFormOpen(false);
+      returnToCardapio();
+      return;
+    }
     setFormOpen(false);
     setEditingId(null);
     setEditingLabel("");
@@ -150,12 +191,13 @@ export default function SellerCatalogPage() {
     setFormOpen(false);
     setSavedNotice("Produto salvo.");
     void products.refetch();
+    void utils.pediu.products.mine.invalidate();
+    if (openedFromTab()) returnToCardapio();
   };
   const create = trpc.pediu.products.create.useMutation({
     onSuccess: resetForm,
     onError: (error) => setFormError(error.message),
   });
-  const utils = trpc.useUtils();
   const update = trpc.pediu.products.update.useMutation({
     onSuccess: () => {
       // The editor reads this cache; without this a second edit would start from the old values
@@ -253,7 +295,7 @@ export default function SellerCatalogPage() {
       eyebrow="VITRINE"
       onBack={leave}
       dock={<SellerDock active="catalog" />}
-      action={<MaterialIcons name="inventory-2" size={22} color="#E20D2A" />}
+      action={<MaterialIcons name="inventory-2" size={22} color={PEDIU.coral} />}
     >
       <StoreReviewBanner />
       <View style={styles.hero}>
@@ -269,7 +311,7 @@ export default function SellerCatalogPage() {
         <Text style={s.sectionTitle}>Novo produto</Text>
         <Text style={s.muted}>O formulário abre nesta tela, acima da lista, para o teclado não cobrir o preço.</Text>
         <PrimaryButton title="Adicionar produto" onPress={openNew} disabled={!store.data?.id} />
-        {savedNotice ? <Text style={{ color: "#0B8A5C", fontSize: 12, fontWeight: "800" }}>{savedNotice}</Text> : null}
+        {savedNotice ? <Text style={{ color: PEDIU.green, fontSize: 12, fontWeight: "800" }}>{savedNotice}</Text> : null}
       </Card>
       <Modal
         visible={formOpen}
@@ -278,7 +320,7 @@ export default function SellerCatalogPage() {
         {...edgeModalProps}
       >
         <KeyboardAvoidingView
-          style={{ flex: 1, backgroundColor: "#FFF4E8" }}
+          style={{ flex: 1, backgroundColor: PEDIU.canvas }}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <ScrollView
@@ -293,8 +335,8 @@ export default function SellerCatalogPage() {
             <Text style={s.sectionTitle}>
               {editingId ? `Editando: ${editingLabel || name}` : "Novo produto"}
             </Text>
-            <Pressable accessibilityRole="button" onPress={closeComposer} style={{ alignSelf: "flex-start", minHeight: 44, justifyContent: "center" }}>
-              <Text style={{ color: "#E20D2A", fontWeight: "800" }}>{editingId ? "Cancelar edição" : "Cancelar"}</Text>
+            <Pressable accessibilityRole="button" onPress={closeComposer} style={{ alignSelf: "flex-start", minHeight: 48, justifyContent: "center", paddingRight: 16 }}>
+              <Text style={{ color: PEDIU.coral, fontWeight: "800" }}>{editingId ? "Cancelar edição" : "Cancelar"}</Text>
             </Pressable>
         <Field label="NOME DO PRODUTO" value={name} onChangeText={setName} placeholder={isMarket ? catalogPlaceholder.marketName : catalogPlaceholder.productName} />
         <Field
@@ -314,20 +356,22 @@ export default function SellerCatalogPage() {
               return (
                 <Pressable
                   key={suggestion}
+                  accessibilityState={{ selected }}
                   onPress={() => {
                     setCategory(suggestion);
                     if (isMarket) setSaleUnit(suggestedSaleUnitForCategory(suggestion, "market"));
                   }}
                   style={{
                     borderWidth: 1,
-                    borderColor: selected ? PEDIU_TOKENS.primary : PEDIU_TOKENS.line,
-                    backgroundColor: selected ? PEDIU_TOKENS.primary : PEDIU_TOKENS.surface,
+                    borderColor: selected ? THEMED_TOKENS.primary : THEMED_TOKENS.line,
+                    backgroundColor: selected ? THEMED_TOKENS.primary : THEMED_TOKENS.surface,
                     borderRadius: 999,
-                    paddingHorizontal: 11,
-                    paddingVertical: 8,
+                    paddingHorizontal: 14,
+                    minHeight: 48,
+                    justifyContent: "center",
                   }}
                 >
-                  <Text style={{ color: selected ? PEDIU_TOKENS.white : PEDIU_TOKENS.muted, fontSize: 11, fontWeight: "800" }}>
+                  <Text style={{ color: selected ? THEMED_TOKENS.primaryFg : THEMED_TOKENS.muted, fontSize: 11, fontWeight: "800" }}>
                     {suggestion}
                   </Text>
                 </Pressable>
@@ -348,19 +392,20 @@ export default function SellerCatalogPage() {
                 return (
                   <Pressable
                     key={unit}
+                    accessibilityState={{ selected: on }}
                     onPress={() => setSaleUnit(unit)}
                     style={{
-                      height: 34,
+                      minHeight: 48,
                       paddingHorizontal: 12,
                       borderRadius: 999,
                       borderWidth: 1,
-                      borderColor: on ? "#E20D2A" : "#F0E4D8",
-                      backgroundColor: on ? "#E20D2A" : "#FFFDF9",
+                      borderColor: on ? PEDIU.coral : PEDIU.line,
+                      backgroundColor: on ? PEDIU.coral : PEDIU.card,
                       alignItems: "center",
                       justifyContent: "center",
                     }}
                   >
-                    <Text style={{ color: on ? "#fff" : "#6E635A", fontWeight: "700", fontSize: 12 }}>
+                    <Text style={{ color: on ? PEDIU.onPrimary : PEDIU.muted, fontWeight: "700", fontSize: 12 }}>
                       {SALE_UNIT_LABELS[unit]}
                     </Text>
                   </Pressable>
@@ -381,14 +426,14 @@ export default function SellerCatalogPage() {
           disabled={create.isPending || update.isPending || !store.data?.id}
           onPress={saveProduct}
         />
-        {formError ? <Text style={{ color: "#E20D2A", fontSize: 12 }}>{formError}</Text> : null}
+        {formError ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>{formError}</Text> : null}
         {editingId ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => confirmArchive({ id: editingId, name: editingLabel || name })}
-            style={{ minHeight: 44, justifyContent: "center" }}
+            style={{ alignSelf: "flex-start", minHeight: 48, justifyContent: "center", paddingRight: 16 }}
           >
-            <Text style={{ color: "#E20D2A", fontWeight: "800" }}>Arquivar produto</Text>
+            <Text style={{ color: PEDIU.danger, fontWeight: "800" }}>Arquivar produto</Text>
           </Pressable>
         ) : null}
           </ScrollView>
@@ -400,7 +445,7 @@ export default function SellerCatalogPage() {
           <Text style={s.muted}>{products.data?.length ?? 0} {(products.data?.length ?? 0) === 1 ? "item" : "itens"}</Text>
         </View>
         {products.isLoading ? <Text style={s.muted}>Carregando catálogo...</Text> : null}
-        {products.isError ? <Text style={{ color: "#E20D2A", fontSize: 12 }}>{products.error.message}</Text> : null}
+        {products.isError ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>{products.error.message}</Text> : null}
         {!products.isLoading && !products.data?.length ? (
           <EmptyState
             icon="inventory-2"
@@ -420,10 +465,17 @@ export default function SellerCatalogPage() {
               setEditingId(product.id);
               setFormOpen(true);
             }}
-            right={
-              <View style={{ alignItems: "flex-end", gap: 8 }}>
-                <Pressable onPress={() => availability.mutate({ productId: product.id, available: !product.available })} style={{ padding: 4 }}>
-                  <Text style={{ color: product.available ? "#0B8A5C" : "#E20D2A", fontWeight: "900", fontSize: 11 }}>
+            actions={
+              <>
+                <Pressable
+                  accessibilityRole="switch"
+                  accessibilityLabel={`${product.name} disponível`}
+                  accessibilityState={{ checked: Boolean(product.available) }}
+                  aria-checked={Boolean(product.available)}
+                  onPress={() => availability.mutate({ productId: product.id, available: !product.available })}
+                  style={CATALOG_ACTION}
+                >
+                  <Text style={{ color: product.available ? PEDIU.green : PEDIU.danger, fontWeight: "900", fontSize: 11 }}>
                     {product.available ? "DISPONÍVEL" : "ESGOTADO"}
                   </Text>
                 </Pressable>
@@ -431,11 +483,11 @@ export default function SellerCatalogPage() {
                   accessibilityRole="button"
                   accessibilityLabel={`Arquivar ${product.name}`}
                   onPress={() => confirmArchive(product)}
-                  style={{ padding: 4 }}
+                  style={CATALOG_ACTION}
                 >
-                  <Text style={{ color: "#E20D2A", fontWeight: "800", fontSize: 11 }}>ARQUIVAR</Text>
+                  <Text style={{ color: PEDIU.danger, fontWeight: "800", fontSize: 11 }}>ARQUIVAR</Text>
                 </Pressable>
-              </View>
+              </>
             }
           />
         ))}
@@ -447,21 +499,21 @@ export default function SellerCatalogPage() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   hero: {
-    backgroundColor: PEDIU_TOKENS.ink,
+    backgroundColor: THEMED_TOKENS.ink,
     borderRadius: 24,
     padding: 18,
     gap: 6,
   },
   heroEyebrow: {
-    color: PEDIU_TOKENS.accent,
+    color: THEMED_TOKENS.accent,
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 1.2,
   },
   heroTitle: {
-    color: PEDIU_TOKENS.white,
+    color: THEMED_TOKENS.white,
     fontSize: 22,
     fontWeight: "900",
     letterSpacing: -0.5,
@@ -471,4 +523,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
-});
+}));
+
+// 48dp targets for the per-product actions beside each catalog row.
+const CATALOG_ACTION = { minHeight: 48, minWidth: 48, paddingHorizontal: 6, alignItems: "flex-end" as const, justifyContent: "center" as const };

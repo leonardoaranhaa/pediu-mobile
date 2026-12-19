@@ -9,6 +9,7 @@ import {
   routeAfterWelcome,
   setAuthIntent,
   signupSteps,
+  opensOnAdminPanel,
   takeAuthReturn,
 } from "../lib/guest-access";
 
@@ -60,14 +61,23 @@ describe("guest browsing and role signup", () => {
     expect(register).toContain("Lojista");
     expect(register).toContain("Motoboy");
     expect(storeForm).toContain("Nome fantasia");
-    expect(register).toContain("Como você entrega");
-    expect(register).toContain("Cadastro em análise");
+    // The courier fills one form, in the courier central (it keeps a draft and checks the CNH).
+    const courierCentral = readFileSync("app/courier/index.tsx", "utf8");
+    const courierForms = readFileSync("components/courier-profile-forms.tsx", "utf8");
+    expect(register).toContain('router.replace("/courier"');
+    expect(courierForms).toContain("COMO VOCÊ ENTREGA");
+    expect(courierCentral).toContain("Seu cadastro está em análise");
   });
 
   it("returns the person to the action that asked for an account", () => {
     setAuthIntent({ action: "cart", returnTo: "/product/9" });
     expect(takeAuthReturn()).toBe("/product/9");
     expect(takeAuthReturn()).toBe("/(tabs)");
+    // An admin signing in without a pending action opens the team panel (QA R2-102).
+    expect(takeAuthReturn({ role: "admin" })).toBe("/admin");
+    expect(takeAuthReturn({ role: "user", roles: ["customer", "admin"] })).toBe("/admin");
+    setAuthIntent({ action: "cart", returnTo: "/product/9" });
+    expect(takeAuthReturn({ role: "admin" })).toBe("/product/9");
     const prompt = readFileSync("components/auth-prompt.tsx", "utf8");
     expect(prompt).toContain("Criar conta");
     expect(prompt).toContain("Já tenho conta");
@@ -114,5 +124,17 @@ describe("guest browsing and role signup", () => {
     expect(config).toContain("versionCode: 12");
     expect(eas.cli.appVersionSource).toBe("remote");
     expect(eas.build.preview.autoIncrement).toBe(true);
+  });
+});
+
+describe("admin opening the app already signed in (QA R5-07)", () => {
+  it("starts on the panel", () => {
+    expect(opensOnAdminPanel({ role: "admin" })).toBe(true);
+    expect(opensOnAdminPanel({ role: "user", roles: ["customer", "admin"] })).toBe(true);
+  });
+  it("keeps Início for everyone else and for links to a tab", () => {
+    expect(opensOnAdminPanel({ role: "user" })).toBe(false);
+    expect(opensOnAdminPanel(null)).toBe(false);
+    expect(opensOnAdminPanel({ role: "admin" }, { tab: "orders" })).toBe(false);
   });
 });

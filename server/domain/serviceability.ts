@@ -26,6 +26,7 @@ export type ServiceabilityResult = {
     | "delivery_disabled"
     | "pickup_disabled"
     | "store_location_missing"
+    | "address_missing"
     | "address_location_missing"
     | "outside_delivery_radius";
 };
@@ -114,6 +115,16 @@ export function calculateServiceability(
       reason: "store_location_missing",
     };
   }
+  // No address at all is not "an address without a point" (QA R3-34).
+  if (!address) {
+    return {
+      mode,
+      deliveryFee,
+      distanceKm: null,
+      serviceable: false,
+      reason: "address_missing",
+    };
+  }
   if (!validCoordinatePair(addressLatitude, addressLongitude)) {
     return {
       mode,
@@ -156,6 +167,8 @@ export function serviceabilityMessage(result: ServiceabilityResult): string {
       return "Esta loja não está oferecendo retirada no momento.";
     case "store_location_missing":
       return "A loja ainda não configurou sua área de entrega.";
+    case "address_missing":
+      return "Cadastre um endereço de entrega para ver a taxa e fechar o pedido.";
     case "address_location_missing":
       return "Este endereço ainda não tem um ponto no mapa. Abra Meus endereços, salve de novo ou use o GPS.";
     case "outside_delivery_radius":

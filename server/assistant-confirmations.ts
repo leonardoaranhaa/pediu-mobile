@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import { assistantConfirmations } from "../drizzle/schema";
 import { getDb } from "./db";
 
@@ -166,7 +166,9 @@ export async function takeAssistantConfirmation(input: {
           eq(assistantConfirmations.id, id),
           eq(assistantConfirmations.userId, input.userId),
           isNull(assistantConfirmations.usedAt),
-          sql`${assistantConfirmations.expiresAt} > ${new Date(now)}`,
+          // gt() maps the Date through the column; a Date inside sql`` is
+          // refused by the driver and broke every Confirmar (QA R3-52).
+          gt(assistantConfirmations.expiresAt, new Date(now)),
         ),
       )
       .returning({ id: assistantConfirmations.id });

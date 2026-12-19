@@ -100,7 +100,7 @@ export default function LocationScreen() {
       <PrimaryButton title={loading ? "Buscando endereço..." : "Capturar minha localização"} onPress={() => void requestGps()} disabled={loading} />
       <View style={{ gap: 8, marginTop: 8 }}>
         <Text style={s.label}>OU EDITE MANUALMENTE</Text>
-        <TextInput value={address} onChangeText={(value) => { setAddress(value); setResolved(null); setCoordinates(null); setShortAddress(""); }} placeholder="Rua, número, complemento, bairro e cidade" placeholderTextColor={PEDIU.muted} multiline style={{ borderWidth: 1, borderColor: PEDIU.line, borderRadius: 14, padding: 14, color: PEDIU.text, backgroundColor: PEDIU.white, minHeight: 76, textAlignVertical: "top" }} />
+        <TextInput accessibilityLabel="Endereço de entrega" value={address} onChangeText={(value) => { setAddress(value); setResolved(null); setCoordinates(null); setShortAddress(""); }} placeholder="Rua, número, complemento, bairro e cidade" placeholderTextColor={PEDIU.placeholder} multiline style={{ borderWidth: 1, borderColor: PEDIU.line, borderRadius: 14, padding: 14, color: PEDIU.text, backgroundColor: PEDIU.white, minHeight: 76, textAlignVertical: "top" }} />
       </View>
       <PrimaryButton title={createAddress.isPending ? "Salvando endereço..." : "Salvar no meu perfil"} onPress={saveAddress} disabled={createAddress.isPending || !resolved} />
       <OutlineButton title="Continuar sem salvar" onPress={() => router.replace("/(tabs)" as never)} />

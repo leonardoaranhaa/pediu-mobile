@@ -51,6 +51,26 @@ export function orderStatusCopy(status: string) {
   };
 }
 
+/** The payment method by name: card on delivery is not cash (QA R3-60). */
+export function paymentMethodName(method: string | null | undefined): string {
+  switch (method) {
+    case "pix":
+      return "PIX";
+    case "cash":
+      return "Dinheiro";
+    case "card_credit":
+      return "Cartão de crédito na entrega";
+    case "card_debit":
+      return "Cartão de débito na entrega";
+    case "card":
+      return "Cartão";
+    case "fiado":
+      return "Fiado";
+    default:
+      return "A confirmar";
+  }
+}
+
 export function paymentStatusLabel(status: string) {
   switch (status) {
     case "paid":
@@ -62,6 +82,17 @@ export function paymentStatusLabel(status: string) {
     default:
       return "aguardando confirmação";
   }
+}
+
+/**
+ * How often the tracking screen asks for news. Fast while the order is moving
+ * (there is no push to this screen), slower before the first answer, and not
+ * at all once it is delivered or cancelled.
+ */
+export function trackRefreshMs(status: string | null | undefined): number | false {
+  if (status === "Entregue" || status === "Cancelado") return false;
+  if (!status) return 5000;
+  return 2500;
 }
 
 export function trackingEventLabel(eventType: string) {
@@ -114,6 +145,13 @@ export function storeCourierLine(
   }
 }
 
+/**
+ * Said under "Procurando motoboy…" while an offer is out: the call already went
+ * by itself, so the store has nothing to tap (QA R4-03).
+ */
+export const STORE_SEARCHING_HINT =
+  "Os motoboys por perto já receberam a oferta. Não precisa tocar em nada.";
+
 /** What the customer reads about the courier while the order is ready, or null. */
 export function customerCourierLine(
   stage: string | null | undefined,
@@ -138,6 +176,93 @@ export const CANCEL_ORDER_CONFIRMATION = {
   cancelText: "Manter pedido",
   destructive: true,
 } as const;
+
+/**
+ * The same question naming the order: "Cancelar o pedido #8 da Loja X?", so
+ * nobody cancels one order thinking it is another (QA R2-35).
+ */
+export function cancelOrderConfirmation(order: {
+  id: number;
+  storeName?: string | null;
+}) {
+  const store = order.storeName?.trim();
+  return {
+    ...CANCEL_ORDER_CONFIRMATION,
+    title: store
+      ? `Cancelar o pedido #${order.id} da ${store}?`
+      : `Cancelar o pedido #${order.id}?`,
+  };
+}
+
+/** Shown instead of cancelling while there is no internet (nothing is queued). */
+export const CANCEL_ORDER_OFFLINE =
+  "Sem conexão com a internet. O pedido não foi cancelado. Confira sua rede e tente de novo.";
+
+/** Shown instead of a store order action while there is no internet (nothing is queued). */
+export const STORE_ORDER_OFFLINE =
+  "Sem conexão com a internet. O pedido não mudou. Confira sua rede e toque de novo.";
+
+/**
+ * The status a customer reads. A PIX order waits for the payment before the
+ * store sees it, so "Pedido recebido" would be wrong (QA R2-56).
+ */
+export function customerOrderStatusLabel(
+  status: string,
+  pixPending?: boolean | null,
+): string {
+  if (status === "Pendente" && pixPending) return "Aguardando PIX";
+  return orderStatusCopy(status).label;
+}
+
+/** "R$ 5,00" with a non-breaking space, so large text never splits it in two lines. */
+export function brl(value: string | number | null | undefined): string {
+  const amount = Number(value ?? 0);
+  return `R$ ${(Number.isFinite(amount) ? amount : 0).toFixed(2).replace(".", ",")}`;
+}
+
+/** "Cupom CLUBE-AB12: − R$ 5,00" for an order placed with a coupon, or null. */
+export function orderDiscountLine(order: {
+  couponCode?: string | null;
+  discount?: string | number | null;
+}): string | null {
+  const discount = Number(order.discount ?? 0);
+  if (!(discount > 0)) return null;
+  const code = order.couponCode?.trim();
+  return `${code ? `Cupom ${code}` : "Desconto"}: − ${brl(discount)}`;
+}
+
+/**
+ * Price of an order line on the store's card: the line total, plus the unit price
+ * when there is more than one, so "2× Batata frita" never leaves "each or total?"
+ * open (QA R4-16).
+ */
+export function orderLinePrice(quantity: number | string | null | undefined, unitPrice: string | number | null | undefined): string {
+  const qty = Math.max(1, Math.round(Number(quantity ?? 1)) || 1);
+  const unit = Number(unitPrice ?? 0);
+  if (qty === 1) return brl(unit);
+  return `${brl(Math.round(unit * qty * 100) / 100)} (${brl(unit)} cada)`;
+}
+
+/**
+ * The lines between the items and the total of an order card: delivery fee,
+ * tip and coupon, so the store sees how the total adds up (QA R3-59, R2-65).
+ */
+export function orderMoneyLines(order: {
+  fulfillmentMode?: string | null;
+  deliveryFeeSnapshot?: string | number | null;
+  tipAmount?: string | number | null;
+  couponCode?: string | null;
+  discount?: string | number | null;
+}): string[] {
+  const lines: string[] = [];
+  const fee = Number(order.deliveryFeeSnapshot ?? 0);
+  if (order.fulfillmentMode !== "pickup" && fee > 0) lines.push(`Entrega: ${brl(fee)}`);
+  const tip = Number(order.tipAmount ?? 0);
+  if (tip > 0) lines.push(`Gorjeta: ${brl(tip)}`);
+  const discount = orderDiscountLine(order);
+  if (discount) lines.push(discount);
+  return lines;
+}
 
 export function trackingFreshnessLabel(freshness: string) {
   switch (freshness) {

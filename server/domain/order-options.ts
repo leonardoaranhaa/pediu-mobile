@@ -86,6 +86,54 @@ export function priceSelectedOptions(
   };
 }
 
+/**
+ * The choices of a past order line, read back from its note. Order items keep
+ * only the label composeItemNote wrote ("Ponto da carne: Bem passado · Adicionais:
+ * Bacon. sem cebola"), so repeating an order matches it against the product's
+ * current options; what is left is the person's own note (assistant "Repetir
+ * último pedido" asked for "Ponto da carne" again). Unknown names are skipped:
+ * priceSelectedOptions then asks for what is still missing.
+ */
+export function optionsFromItemNote(
+  note: string | null | undefined,
+  groups: Pick<PricedOptionGroup, "name" | "choices">[],
+): { optionIds: number[]; customerNote?: string } {
+  let rest = (note ?? "").trim();
+  const optionIds: number[] = [];
+  let reading = true;
+  while (reading && rest) {
+    reading = false;
+    for (const group of groups) {
+      const prefix = `${group.name}: `;
+      if (!rest.startsWith(prefix)) continue;
+      let tail = rest.slice(prefix.length);
+      const choices = [...group.choices].sort((a, b) => b.name.length - a.name.length);
+      let matched = false;
+      for (;;) {
+        const choice = choices.find((item) => tail.startsWith(item.name) && !optionIds.includes(item.id));
+        if (!choice) break;
+        optionIds.push(choice.id);
+        matched = true;
+        tail = tail.slice(choice.name.length);
+        if (!tail.startsWith(", ")) break;
+        tail = tail.slice(2);
+      }
+      if (!matched) break;
+      if (tail.startsWith(" · ")) {
+        rest = tail.slice(3);
+        reading = true;
+      } else if (tail.startsWith(". ")) {
+        rest = tail.slice(2);
+      } else {
+        rest = tail;
+      }
+      break;
+    }
+  }
+  const customerNote = rest.trim();
+  return { optionIds, customerNote: customerNote || undefined };
+}
+
 export function composeItemNote(label: string, customerNote?: string | null) {
   const note = (customerNote ?? "").trim();
   const cleanLabel = label.trim();

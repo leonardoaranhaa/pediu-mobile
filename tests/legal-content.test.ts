@@ -141,9 +141,13 @@ describe("consent at sign-up", () => {
     const register = readFileSync("app/register.tsx", "utf8");
     expect(LEGAL_CONSENT_LABEL).toBe("Li e aceito os Termos de uso e a Política de privacidade");
     expect(register).toContain("<LegalConsentCheckbox checked={acceptedLegal}");
-    expect(register).toContain("disabled={signup.isPending || !accountReady || !acceptedLegal}");
+    // The button stays tappable so it can say what is missing, but the sign-up
+    // is never sent without the consent.
+    expect(register).toContain("if (!accountReady || !acceptedLegal) return;");
     expect(register).toContain("acceptedLegalVersion: CONSENT_VERSION");
-    expect(register).toContain("marque que você leu e aceita os Termos de uso e a Política de privacidade");
+    expect(readFileSync("lib/signup-validation.ts", "utf8")).toContain(
+      "marque que você leu e aceita os Termos de uso e a Política de privacidade",
+    );
   });
 
   it("lets the privacy screen open each text and use the shared version", () => {

@@ -2,6 +2,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
 import { Text, View } from "react-native";
+import { useLargeText } from "@/lib/large-text";
 import { Card, Page, s } from "@/components/pediu-page";
 import { PediuPressable } from "@/components/pediu-motion";
 import { useAppPreferences } from "@/lib/app-preferences";
@@ -97,6 +98,7 @@ export function LegalLinkRow({
   subtitle,
   route,
   right,
+  status,
   accessibilityLabel,
 }: {
   icon: ComponentProps<typeof MaterialIcons>["name"];
@@ -104,9 +106,14 @@ export function LegalLinkRow({
   subtitle?: string;
   route: LegalRoute;
   right?: ReactNode;
+  /** A short state ("Aceito", "Pendente") under the title, where it never squeezes it. */
+  status?: ReactNode;
   accessibilityLabel?: string;
 }) {
   const { theme } = useAppPreferences();
+  // Large text: the decorative icon gives its room to the text, so the date does not
+  // break in the middle ("30/11/202" + "6") (QA R3-70).
+  const largeText = useLargeText();
   return (
     <PediuPressable
       accessibilityRole="link"
@@ -114,11 +121,14 @@ export function LegalLinkRow({
       onPress={() => openLegalPage(route)}
       style={[s.row, { backgroundColor: theme.card, borderColor: theme.line, minHeight: 56 }]}
     >
-      <View style={[s.icon, { backgroundColor: theme.primarySoft }]}>
-        <MaterialIcons name={icon} size={20} color={theme.ink} />
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
+      {largeText ? null : (
+        <View style={[s.icon, { backgroundColor: theme.primarySoft }]}>
+          <MaterialIcons name={icon} size={20} color={theme.ink} />
+        </View>
+      )}
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={[s.rowTitle, { color: theme.ink }]}>{title}</Text>
+        {status}
         {subtitle ? <Text style={[s.muted, { color: theme.muted }]}>{subtitle}</Text> : null}
       </View>
       {right ?? <MaterialIcons name="chevron-right" size={21} color={theme.muted} />}
@@ -133,10 +143,9 @@ export function LegalTextLink({ label, route }: { label: string; route: LegalRou
     <PediuPressable
       accessibilityRole="link"
       onPress={() => openLegalPage(route)}
-      hitSlop={4}
-      style={{ minHeight: 44, justifyContent: "center" }}
+      style={{ minHeight: 48, justifyContent: "center", alignSelf: "flex-start", maxWidth: "100%" }}
     >
-      <Text style={[s.body, { color: theme.ink, fontWeight: "800", textDecorationLine: "underline" }]}>
+      <Text style={[s.body, { color: theme.ink, fontWeight: "800", textDecorationLine: "underline", flexShrink: 1 }]}>
         {label}
       </Text>
     </PediuPressable>
@@ -191,6 +200,7 @@ export function LegalConsentCheckbox({
       <PediuPressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked }}
+        aria-checked={checked}
         accessibilityLabel={LEGAL_CONSENT_LABEL}
         onPress={() => onChange(!checked)}
         style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 }}
@@ -204,7 +214,8 @@ export function LegalConsentCheckbox({
           {LEGAL_CONSENT_LABEL}
         </Text>
       </PediuPressable>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16, paddingLeft: 36 }}>
+      {/* One link per line: with large text the second link no longer runs past the card (R2-75). */}
+      <View style={{ paddingLeft: 36 }}>
         <LegalTextLink label="Ler os Termos de uso" route={LEGAL_ROUTES.terms} />
         <LegalTextLink label="Ler a Política de privacidade" route={LEGAL_ROUTES.privacy} />
       </View>

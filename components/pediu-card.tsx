@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { View, type StyleProp, type ViewStyle } from "react-native";
 import {
   PediuPressable,
   PediuReveal,
   type PediuMotionVariant,
 } from "@/components/pediu-motion";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 type Props = {
   children: ReactNode;
@@ -38,18 +39,18 @@ export function PediuCard({
   );
 }
 
-const styles = StyleSheet.create({
-  pressable: { borderRadius: PEDIU_TOKENS.radius.xxl, overflow: "hidden" },
+const styles = themedStyleSheet(() => ({
+  pressable: { borderRadius: THEMED_TOKENS.radius.xxl, overflow: "hidden" },
   card: {
     overflow: "hidden",
-    borderRadius: PEDIU_TOKENS.radius.xxl,
+    borderRadius: THEMED_TOKENS.radius.xxl,
     borderWidth: 1,
-    borderColor: PEDIU_TOKENS.line,
-    backgroundColor: PEDIU_TOKENS.surface,
-    shadowColor: PEDIU_TOKENS.inkDeep,
+    borderColor: THEMED_TOKENS.line,
+    backgroundColor: THEMED_TOKENS.surface,
+    shadowColor: THEMED_TOKENS.inkDeep,
     shadowOpacity: 0.07,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 },
     elevation: 3,
   },
-});
+}));

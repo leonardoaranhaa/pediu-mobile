@@ -1,4 +1,4 @@
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 
 import { PediuMascot } from "@/components/pediu-mascot";
 import { PediuFloating } from "@/components/pediu-motion";
@@ -7,6 +7,7 @@ import type {
   AppTheme,
   MascotMomentReaction,
 } from "@/lib/app-preferences";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 /**
  * Camada contextual do mascote. O assistente não fica mais aqui: seu launcher
@@ -56,7 +57,7 @@ export function PediuMascotDock({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   root: {
     position: "absolute",
     right: 16,
@@ -68,4 +69,4 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     overflow: "visible",
   },
-});
+}));

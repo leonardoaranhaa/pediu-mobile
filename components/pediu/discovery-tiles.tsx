@@ -1,12 +1,13 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import {
   PediuFloating,
   PediuPressable,
   PediuReveal,
 } from "@/components/pediu-motion";
-import { PEDIU_TOKENS } from "@/lib/pediu-tokens";
+import { THEMED_TOKENS } from "@/lib/themed-tokens";
+import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
 const TILES = [
   {
@@ -15,9 +16,9 @@ const TILES = [
     subtitle: "Sabor do momento",
     href: "/taste" as const,
     icon: "auto-awesome" as const,
-    bg: PEDIU_TOKENS.primary,
-    fg: PEDIU_TOKENS.primaryFg,
-    accent: PEDIU_TOKENS.primaryFg,
+    bg: THEMED_TOKENS.primary,
+    fg: THEMED_TOKENS.primaryFg,
+    accent: THEMED_TOKENS.primaryFg,
   },
   {
     key: "market",
@@ -25,9 +26,9 @@ const TILES = [
     subtitle: "Mercado perto de você",
     href: "/market" as const,
     icon: "storefront" as const,
-    bg: PEDIU_TOKENS.inkDeep,
-    fg: PEDIU_TOKENS.white,
-    accent: PEDIU_TOKENS.accent,
+    bg: THEMED_TOKENS.inkDeep,
+    fg: THEMED_TOKENS.white,
+    accent: THEMED_TOKENS.accent,
   },
 ];
 
@@ -60,7 +61,7 @@ export function FlashRadarBanner({ count }: { count: number }) {
         onPress={() => router.push("/flash")}
       >
         <PediuFloating distance={3} duration={2100} style={styles.radarIcon}>
-          <MaterialIcons name="bolt" size={20} color={PEDIU_TOKENS.accentFg} />
+          <MaterialIcons name="bolt" size={20} color={THEMED_TOKENS.accentFg} />
         </PediuFloating>
         <View style={styles.radarCopy}>
           <Text style={styles.radarTitle}>Flash perto de você</Text>
@@ -73,14 +74,14 @@ export function FlashRadarBanner({ count }: { count: number }) {
         <MaterialIcons
           name="chevron-right"
           size={22}
-          color={PEDIU_TOKENS.inkDeep}
+          color={THEMED_TOKENS.inkDeep}
         />
       </PediuPressable>
     </PediuReveal>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyleSheet(() => ({
   grid: { flexDirection: "row", gap: 10 },
   tileSlot: { flex: 1 },
   tile: {
@@ -88,7 +89,7 @@ const styles = StyleSheet.create({
     padding: 16,
     minHeight: 118,
     justifyContent: "space-between",
-    shadowColor: PEDIU_TOKENS.inkDeep,
+    shadowColor: THEMED_TOKENS.inkDeep,
     shadowOpacity: 0.14,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 },
@@ -106,12 +107,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: PEDIU_TOKENS.surface,
+    backgroundColor: THEMED_TOKENS.surface,
     borderRadius: 22,
     padding: 14,
     borderWidth: 1,
-    borderColor: PEDIU_TOKENS.line,
-    shadowColor: PEDIU_TOKENS.inkDeep,
+    borderColor: THEMED_TOKENS.line,
+    shadowColor: THEMED_TOKENS.inkDeep,
     shadowOpacity: 0.05,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 5 },
@@ -121,11 +122,11 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 14,
-    backgroundColor: PEDIU_TOKENS.accent,
+    backgroundColor: THEMED_TOKENS.accent,
     alignItems: "center",
     justifyContent: "center",
   },
   radarCopy: { flex: 1 },
-  radarTitle: { color: PEDIU_TOKENS.inkDeep, fontSize: 14, fontWeight: "800" },
-  radarSub: { color: PEDIU_TOKENS.muted, fontSize: 11, marginTop: 2 },
-});
+  radarTitle: { color: THEMED_TOKENS.text, fontSize: 14, fontWeight: "800" },
+  radarSub: { color: THEMED_TOKENS.muted, fontSize: 11, marginTop: 2 },
+}));
