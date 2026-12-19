@@ -33,7 +33,7 @@ const bundleId = rawBundleId
 const config = {
   name: "Pediu",
   slug: "pediu-mobile",
-  owner: "leonardoaranhaas-organization",
+  owner: "leonardoaranhaa",
   version: "1.0.0",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
@@ -139,7 +139,7 @@ const config = {
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
   extra: {
-    eas: { projectId: "280ffbf5-4501-4d66-884f-413eaf03af0e" },
+    eas: { projectId: "917e88e4-d115-46b5-83b5-11f10348523a" },
   },
 };
 
