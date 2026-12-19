@@ -20,7 +20,7 @@ import { formatCatalogPrice, unitSubtitle } from "@/shared/market-units";
 import { formatMoney } from "@/shared/pilot-ops";
 import { announceCartAdded, cartAddedMessage } from "@/lib/cart-feedback";
 import { addOrOfferBagSwap } from "@/lib/cart-swap";
-import { cartQuantityLabel, weightStepNote } from "@/lib/cart";
+import { cartLineKey, cartQuantityLabel, weightStepNote } from "@/lib/cart";
 import { rememberProductDraft, takeProductDraft } from "@/lib/product-draft";
 import { productEmoji, productIconName } from "@/lib/catalog-copy";
 
@@ -33,7 +33,7 @@ export default function ProductDetailPage() {
     { enabled: Number.isInteger(productId) && productId > 0 },
   );
   const { isAuthenticated } = useAuth();
-  const { addItem } = useCart();
+  const { addItem, items: cartItems } = useCart();
   // Choices made before signing in come back with the visitor (R2-86).
   const [draft] = useState(() => takeProductDraft(productId));
   const [quantity, setQuantity] = useState(draft?.quantity ?? 1);
@@ -130,6 +130,8 @@ export default function ProductDetailPage() {
         options: chosen,
         emoji: productEmoji(product.category, detail.storeKind),
     };
+    const lineKey = cartLineKey(cartProduct);
+    const alreadyInBag = cartItems.find((item) => cartLineKey(item) === lineKey)?.quantity ?? 0;
     // Another store's items in the bag: offer to swap the bag instead of only refusing (R2-23).
     const result = await addOrOfferBagSwap(
       (options) => addItem(cartProduct, quantity, options),
@@ -143,7 +145,7 @@ export default function ProductDetailPage() {
       setNotice(result.error ?? "Não foi possível adicionar o produto.");
       return;
     }
-    announceCartAdded(cartAddedMessage(quantity, product.name, product.saleUnit));
+    announceCartAdded(cartAddedMessage(quantity, product.name, product.saleUnit, alreadyInBag));
     // Opened from a link there is nothing to go back to: show the store instead of
     // landing on the home with "?id=" left in the address (QA R3-79). A link
     // puts the home under the product with the same "id", so clear it there too.

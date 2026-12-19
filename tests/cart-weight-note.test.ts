@@ -18,6 +18,9 @@ describe("added-to-bag notice by weight (QA R5-04)", () => {
   it("says the kilos, not '2 ×'", () => {
     expect(cartAddedMessage(2, "Banana prata", "kg")).toBe("2 kg de Banana prata foram para a sacola.");
     expect(cartAddedMessage(1, "Banana prata", "kg")).toBe("1 kg de Banana prata foi para a sacola.");
+    // Already in the bag: the amounts are summed, so say the new total (QA R6-01).
+    expect(cartAddedMessage(1, "Banana prata", "kg", 2)).toBe("Banana prata: agora 3 kg na sacola.");
+    expect(cartAddedMessage(2, "X-Burguer", null, 1)).toBe("2 × X-Burguer foram para a sacola.");
     expect(cartAddedMessage(2, "X-Burguer")).toBe("2 × X-Burguer foram para a sacola.");
   });
 });
