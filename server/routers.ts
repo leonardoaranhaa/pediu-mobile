@@ -67,6 +67,10 @@ import { sendPushToUser } from "./push";
 import { canCustomerCancelOrder, canTransitionOrder } from "./order-state";
 import { normalizeIdempotencyKey } from "./domain/idempotency";
 import { adminRouter } from "./admin-router";
+import { courierRegistrationProblem } from "./domain/courier-registration";
+import { lookupPlate } from "./plate-lookup";
+import { CNH_CATEGORIES, cpfInput, renavamInput, todayInBrazil } from "../shared/courier-checks";
+import { plateInput } from "../lib/courier-documents";
 import { experienceRouter } from "./experience-router";
 import { enforceDistributedRateLimit } from "./_core/distributed-rate-limit";
 import { calculateCouponDiscount, couponUsageRejection } from "./domain/coupons";
@@ -98,6 +102,9 @@ import {
   STORE_REFUSAL_REASON_MAX,
   storeRefusalReason,
 } from "../shared/order-cancel";
+
+/** A calendar day as yyyy-mm-dd (dates on the CNH). */
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a data no formato dia/mês/ano.");
 
 const orderStatusSchema = z.enum([
   "Pendente",
@@ -1253,9 +1260,20 @@ export const appRouter = router({
               documentPhoto: z.string().max(350_000).optional(),
               vehiclePhoto: z.string().max(350_000).optional(),
               selfiePhoto: z.string().max(350_000).optional(),
+              vehicleDocumentPhoto: z.string().max(350_000).optional(),
               pixKey: z.string().trim().min(3).max(255).optional(),
               workArea: z.string().trim().min(2).max(160).optional(),
               workHours: z.string().trim().min(2).max(160).optional(),
+              cpf: z.string().trim().max(14).optional(),
+              birthDate: isoDay.optional(),
+              cnhCategory: z.enum(CNH_CATEGORIES).optional(),
+              cnhExpiresAt: isoDay.optional(),
+              cnhFirstLicenseAt: isoDay.optional(),
+              cnhEar: z.boolean().optional(),
+              motoCategoryTwoYears: z.boolean().optional(),
+              renavam: z.string().trim().max(11).optional(),
+              vehicleLicenseYear: z.number().int().min(1990).max(2100).optional(),
+              vehicleOwnerName: z.string().trim().max(160).nullable().optional(),
             }),
           )
           .mutation(async ({ ctx, input }) => {
@@ -1268,7 +1286,24 @@ export const appRouter = router({
             if (refusal) {
               throw new TRPCError({ code: "BAD_REQUEST", message: refusal });
             }
-            return db.upsertCourierProfile({ ...input, userId: ctx.user.id });
+            const problem = courierRegistrationProblem(input, todayInBrazil());
+            if (problem) throw new TRPCError({ code: "BAD_REQUEST", message: problem });
+            const motorized = input.vehicleType !== "bike";
+            const values = {
+              ...input,
+              cpf: cpfInput(input.cpf ?? ""),
+              renavam: motorized ? renavamInput(input.renavam ?? "") : null,
+              vehiclePlate: motorized ? plateInput(input.vehiclePlate ?? "") : null,
+              vehicleLicenseYear: motorized ? input.vehicleLicenseYear : null,
+              vehicleOwnerName: motorized ? input.vehicleOwnerName?.trim() || null : null,
+              vehicleDocumentPhoto: motorized ? input.vehicleDocumentPhoto : null,
+              userId: ctx.user.id,
+            };
+            const saved = await db.upsertCourierProfile(values);
+            if (!motorized || !saved.vehiclePlate) return saved;
+            // Only the plate goes to the lookup; it never stops the sign-up.
+            const lookup = await lookupPlate(saved.vehiclePlate);
+            return (await db.saveCourierPlateLookup(saved.id, JSON.stringify(lookup))) ?? saved;
           }),
         // Editing after the sign-up. PIX, area, hours and phone save at once;
         // a new vehicle or plate needs a new photo and goes back to review.

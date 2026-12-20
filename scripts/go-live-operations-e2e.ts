@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import { courierSignupFixture, FULL_COURIER_CHECKLIST } from "./courier-fixture";
 
 const apiBaseUrl = (
   process.env.API_BASE_URL ?? `http://127.0.0.1:${process.env.PORT ?? "3000"}`
@@ -242,13 +243,12 @@ async function main() {
 
     const profile = await callTrpc<{ id: number; status: string }>(
       "pediu.courier.profile.register",
-      { vehicleType: "moto", vehiclePlate: "ABC1D23", phone: "11988887777" },
+      { ...courierSignupFixture(2), vehiclePlate: "ABC1D23", phone: "11988887777" },
       courierToken,
       "POST",
     );
     assert.equal(profile.status, "pending");
-    // Approving without the documents is refused unless the admin confirms it
-    // (QA R2-54); this smoke courier has none, so it takes the explicit override.
+    // Approving needs every item of the admin's checklist ticked.
     await assert.rejects(
       () =>
         callTrpc(
@@ -257,11 +257,11 @@ async function main() {
           adminToken,
           "POST",
         ),
-      /documentos/i,
+      /conferência/i,
     );
     const reviewed = await callTrpc<{ status: string }>(
       "admin.courierReview",
-      { profileId: profile.id, status: "approved", allowMissingDocuments: true },
+      { profileId: profile.id, status: "approved", checklist: FULL_COURIER_CHECKLIST },
       adminToken,
       "POST",
     );

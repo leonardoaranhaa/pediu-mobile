@@ -1,5 +1,6 @@
 /** The data export (LGPD access request), as a person reads it and as a file. */
 import { maskPhoneTyping } from "./br-fields";
+import { formatBrDate } from "../shared/courier-checks";
 
 function displayPhone(phone?: string | null) {
   const value = phone?.trim();
@@ -40,6 +41,15 @@ type ExportedCourier = {
   documentPhoto?: string | null;
   vehiclePhoto?: string | null;
   selfiePhoto?: string | null;
+  vehicleDocumentPhoto?: string | null;
+  cpf?: string | null;
+  birthDate?: string | null;
+  cnhCategory?: string | null;
+  cnhExpiresAt?: string | null;
+  cnhFirstLicenseAt?: string | null;
+  renavam?: string | null;
+  vehicleLicenseYear?: number | null;
+  vehicleOwnerName?: string | null;
 };
 
 const VEHICLE_LABELS: Record<string, string> = { bike: "Bicicleta", moto: "Moto", car: "Carro" };
@@ -67,11 +77,20 @@ function courierLines(courier: ExportedCourier): ExportLine[] {
     courier.documentPhoto ? "CNH" : null,
     courier.vehiclePhoto ? "veículo" : null,
     courier.selfiePhoto ? "selfie" : null,
+    courier.vehicleDocumentPhoto ? "documento do veículo" : null,
   ].filter(Boolean);
   return [
     { label: "Veículo", value: (courier.vehicleType && VEHICLE_LABELS[courier.vehicleType]) || "Não informado" },
     { label: "Placa", value: filled(courier.vehiclePlate, "Não informada") },
     { label: "CNH", value: filled(courier.documentNumber, "Não informada") },
+    { label: "CPF", value: filled(courier.cpf) },
+    { label: "Nascimento", value: filled(courier.birthDate ? formatBrDate(courier.birthDate) : null, "Não informado") },
+    { label: "Categoria da CNH", value: filled(courier.cnhCategory, "Não informada") },
+    { label: "Validade da CNH", value: filled(courier.cnhExpiresAt ? formatBrDate(courier.cnhExpiresAt) : null, "Não informada") },
+    { label: "1ª habilitação", value: filled(courier.cnhFirstLicenseAt ? formatBrDate(courier.cnhFirstLicenseAt) : null, "Não informada") },
+    { label: "RENAVAM", value: filled(courier.renavam) },
+    { label: "Licenciamento", value: courier.vehicleLicenseYear ? String(courier.vehicleLicenseYear) : "Não informado" },
+    { label: "Dono do veículo", value: filled(courier.vehicleOwnerName, "O próprio entregador") },
     { label: "Chave PIX", value: filled(courier.pixKey, "Não informada") },
     { label: "Área de entrega", value: filled(courier.workArea, "Não informada") },
     { label: "Horários", value: filled(courier.workHours) },

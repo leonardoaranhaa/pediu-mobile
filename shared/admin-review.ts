@@ -18,17 +18,23 @@ export function reviewReasonError(reason: string | null | undefined): string | n
 }
 
 export type CourierDocuments = {
+  vehicleType?: "bike" | "moto" | "car";
   documentNumber?: string | null;
   documentPhoto?: string | null;
   vehiclePhoto?: string | null;
   selfiePhoto?: string | null;
+  vehicleDocumentPhoto?: string | null;
+  cpf?: string | null;
 };
 
 /** What the courier still has to send before the team can check it. */
 export function courierDocumentGaps(profile: CourierDocuments): string[] {
+  const motorized = profile.vehicleType !== undefined && profile.vehicleType !== "bike";
   return [
+    !profile.cpf?.trim() && "CPF e dados novos da CNH",
     !profile.documentNumber?.trim() && "número da CNH",
     !profile.documentPhoto && "foto da CNH",
+    motorized && !profile.vehicleDocumentPhoto && "documento do veículo",
     !profile.vehiclePhoto && "foto do veículo",
     !profile.selfiePhoto && "selfie",
   ].filter((item): item is string => Boolean(item));
@@ -55,4 +61,6 @@ export function parseDailyCap(value: string | number): number | null {
 }
 
 export const COURIER_DOCUMENTS_MISSING =
-  "Este entregador ainda não enviou todos os documentos. Peça o envio ou confirme a aprovação sem documentos.";
+  "Este entregador ainda não enviou todos os documentos. Use Pedir correção para pedir o envio.";
+export const COURIER_CHECKLIST_MISSING =
+  "Marque todos os itens da conferência antes de aprovar.";

@@ -37,3 +37,6 @@ services:
         sync: false
       - key: MERCADO_PAGO_NOTIFICATION_URL
         sync: false
+      # Plate lookup for courier sign-ups (consultadeplaca.net). Empty = off.
+      - key: CDP_API_KEY
+        sync: false

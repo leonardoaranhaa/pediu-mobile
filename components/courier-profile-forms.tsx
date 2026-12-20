@@ -25,10 +25,15 @@ export function PhotoButton({
   title,
   value,
   onPick,
+  source = "library",
+  hint,
 }: {
   title: string;
   value?: string;
   onPick: (data: string) => void;
+  /** "camera": only a photo taken now (the selfie), never one from the gallery. */
+  source?: "library" | "camera";
+  hint?: string;
 }) {
   const [message, setMessage] = useState("");
   return (
@@ -37,7 +42,7 @@ export function PhotoButton({
         title={value ? `${title} adicionada` : title}
         onPress={() => {
           setMessage("");
-          void pickPhotoDataUrl()
+          void pickPhotoDataUrl(source)
             .then((data) => {
               if (data) onPick(data);
             })
@@ -50,6 +55,7 @@ export function PhotoButton({
             });
         }}
       />
+      {hint ? <Text style={s.muted}>{hint}</Text> : null}
       {value ? (
         <Image source={{ uri: value }} style={{ width: 72, height: 72, borderRadius: 12 }} />
       ) : null}

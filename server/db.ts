@@ -134,6 +134,7 @@ import {
   type AccountRole,
 } from "../shared/account-roles";
 import { isAdminEmail } from "./_core/env";
+import { courierOnlineBlock, LEGACY_COURIER_DOCUMENTS_DEADLINE, todayInBrazil } from "../shared/courier-checks";
 import {
   CITY_OFFER_TTL_MS,
   COURIER_AT_STORE_EVENT,
@@ -1743,6 +1744,16 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
+/**
+ * A courier may get rides only with a CNH in date and, for a profile from
+ * before the new checks (no CPF on file), until the update deadline.
+ * Same rule as courierOnlineBlock in shared/courier-checks.ts.
+ */
+function courierMayDeliverSql() {
+  const today = sql`(now() AT TIME ZONE 'America/Sao_Paulo')::date`;
+  return sql`((${courierProfiles.cnhExpiresAt} IS NULL OR ${courierProfiles.cnhExpiresAt} >= ${today}) AND (${courierProfiles.cpf} IS NOT NULL OR ${today} <= ${LEGACY_COURIER_DOCUMENTS_DEADLINE}::date))`;
+}
+
 export async function getCourierProfileByUser(
   userId: number,
 ): Promise<CourierProfile | undefined> {
@@ -1766,6 +1777,10 @@ export async function upsertCourierProfile(
     | "approvedAt"
     | "statusReason"
     | "availability"
+    | "plateLookup"
+    | "plateLookupAt"
+    | "reviewChecklist"
+    | "correctionRequestedAt"
   > & { userId: number },
 ): Promise<CourierProfile> {
   const db = await getDb();
@@ -1777,21 +1792,24 @@ export async function upsertCourierProfile(
       .where(eq(courierProfiles.userId, input.userId))
       .limit(1);
     if (existing[0]) {
-      const status =
-        existing[0].status === "approved" &&
-        existing[0].vehicleType === input.vehicleType &&
-        existing[0].vehiclePlate === (input.vehiclePlate ?? null)
-          ? "approved"
-          : "pending";
+      // Documents sent again (after a refusal, a correction or the new
+      // checks) always go back to the team: the old approval covered the old
+      // documents. Never in the middle of a ride.
+      if (existing[0].availability === "busy")
+        throw new Error("Termine a corrida em andamento antes de enviar os documentos de novo.");
       await tx
         .update(courierProfiles)
         .set({
           ...input,
-          status,
+          status: "pending",
+          availability: "offline",
+          approvedAt: null,
+          statusReason: null,
+          correctionRequestedAt: null,
+          reviewChecklist: null,
+          plateLookup: null,
+          plateLookupAt: null,
           updatedAt: new Date(),
-          ...(status === "pending"
-            ? { approvedAt: null, statusReason: null }
-            : {}),
         })
         .where(eq(courierProfiles.id, existing[0].id));
       const updated = await tx
@@ -1898,6 +1916,8 @@ export async function setCourierAvailability(
   if (!profile) throw new Error("Perfil de entregador não encontrado");
   if (availability === "available" && profile.status !== "approved")
     throw new Error("O perfil precisa ser aprovado antes de ficar disponível");
+  const block = availability === "available" ? courierOnlineBlock(profile, todayInBrazil()) : null;
+  if (block) throw new Error(block);
   await db
     .update(courierProfiles)
     .set({
@@ -1918,9 +1938,57 @@ export async function setCourierAvailability(
   return updated;
 }
 
+/** Saves what the plate lookup found (JSON from server/plate-lookup.ts). */
+export async function saveCourierPlateLookup(
+  profileId: number,
+  json: string,
+): Promise<CourierProfile | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  await db
+    .update(courierProfiles)
+    .set({ plateLookup: json, plateLookupAt: new Date() })
+    .where(eq(courierProfiles.id, profileId));
+  return getCourierProfileById(profileId);
+}
+
+/** Which fields of a profile (CPF, CNH, placa, RENAVAM) another courier account also uses. */
+export function courierDuplicateFields(
+  profile: Pick<CourierProfile, "id" | "cpf" | "documentNumber" | "vehiclePlate" | "renavam">,
+  others: Pick<CourierProfile, "id" | "cpf" | "documentNumber" | "vehiclePlate" | "renavam">[],
+): string[] {
+  const fields: [keyof typeof profile, string][] = [
+    ["cpf", "CPF"],
+    ["documentNumber", "CNH"],
+    ["vehiclePlate", "placa"],
+    ["renavam", "RENAVAM"],
+  ];
+  return fields
+    .filter(([key]) => {
+      const value = profile[key];
+      return Boolean(value) && others.some((other) => other.id !== profile.id && other[key] === value);
+    })
+    .map(([, label]) => label);
+}
+
 export async function listAdminCourierProfiles(limit = 50, offset = 0) {
   const db = await getDb();
   if (!db) return [];
+  const rows = await listAdminCourierRows(db, limit, offset);
+  // The courier table is small; comparing in memory keeps the query simple.
+  const keys = await db
+    .select({
+      id: courierProfiles.id,
+      cpf: courierProfiles.cpf,
+      documentNumber: courierProfiles.documentNumber,
+      vehiclePlate: courierProfiles.vehiclePlate,
+      renavam: courierProfiles.renavam,
+    })
+    .from(courierProfiles);
+  return rows.map((row) => ({ ...row, duplicates: courierDuplicateFields(row.profile, keys) }));
+}
+
+function listAdminCourierRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, limit: number, offset: number) {
   return db
     .select({
       profile: courierProfiles,
@@ -1955,6 +2023,7 @@ export async function reviewCourierProfile(
   profileId: number,
   status: CourierProfile["status"],
   reason?: string,
+  extra?: { checklist?: string[]; correction?: boolean },
 ): Promise<CourierProfile> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
@@ -1973,6 +2042,9 @@ export async function reviewCourierProfile(
         approvedAt: status === "approved" ? new Date() : null,
         availability:
           status === "approved" ? current[0].availability : "offline",
+        reviewChecklist:
+          status === "approved" && extra?.checklist ? JSON.stringify(extra.checklist) : current[0].reviewChecklist,
+        correctionRequestedAt: extra?.correction ? new Date() : null,
         updatedAt: new Date(),
       })
       .where(eq(courierProfiles.id, profileId));
@@ -4186,6 +4258,7 @@ async function listNearbyCouriers(
       and(
         eq(courierProfiles.status, "approved"),
         eq(courierProfiles.availability, "available"),
+        courierMayDeliverSql(),
       ),
     );
   const offered = await tx
@@ -4376,6 +4449,7 @@ async function reofferDeliveryWithinTransaction(
           eq(storeCouriers.status, "active"),
           eq(courierProfiles.status, "approved"),
           eq(courierProfiles.availability, "available"),
+          courierMayDeliverSql(),
           input.excludeCourierUserId
             ? sql`${storeCouriers.courierUserId} <> ${input.excludeCourierUserId}`
             : sql`1 = 1`,
@@ -4474,6 +4548,7 @@ export async function createDeliveryOffer(input: {
           and(
             eq(courierProfiles.userId, input.courierUserId),
             eq(courierProfiles.status, "approved"),
+            courierMayDeliverSql(),
           ),
         )
         .limit(1)
@@ -5453,6 +5528,7 @@ export async function respondToDeliveryOffer(input: {
           and(
             eq(courierProfiles.userId, input.courierUserId),
             eq(courierProfiles.status, "approved"),
+            courierMayDeliverSql(),
           ),
         )
         .limit(1)

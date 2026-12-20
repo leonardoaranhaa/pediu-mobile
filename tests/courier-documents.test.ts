@@ -17,6 +17,7 @@ const complete = {
   documentPhoto: "data:image/jpeg;base64,a",
   vehiclePhoto: "data:image/jpeg;base64,b",
   selfiePhoto: "data:image/jpeg;base64,c",
+  vehicleDocumentPhoto: "data:image/jpeg;base64,d",
   pixKey: "rafael@example.test",
   workArea: "Bela Vista",
   workHours: "Seg a sáb, 11h às 23h",
