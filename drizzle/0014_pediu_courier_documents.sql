@@ -1,0 +1,16 @@
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "cpf" varchar(11);--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "birthDate" date;--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "cnhCategory" varchar(4);--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "cnhExpiresAt" date;--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "cnhFirstLicenseAt" date;--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "cnhEar" boolean;--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "motoCategoryTwoYears" boolean;--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "renavam" varchar(11);--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "vehicleLicenseYear" integer;--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "vehicleOwnerName" varchar(160);--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "vehicleDocumentPhoto" text;--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "plateLookup" text;--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "plateLookupAt" timestamp;--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "reviewChecklist" text;--> statement-breakpoint
+ALTER TABLE "pediu_courier_profiles" ADD COLUMN "correctionRequestedAt" timestamp;--> statement-breakpoint
+CREATE INDEX "pediu_courier_cpf_idx" ON "pediu_courier_profiles" USING btree ("cpf");

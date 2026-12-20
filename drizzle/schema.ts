@@ -1,4 +1,6 @@
 import {
+  boolean,
+  date,
   index,
   integer,
   numeric,
@@ -1011,11 +1013,31 @@ export const courierProfiles = pgTable(
     workHours: varchar("workHours", { length: 160 }),
     approvedAt: timestamp("approvedAt"),
     statusReason: varchar("statusReason", { length: 255 }),
+    // Identity and vehicle checks (see shared/courier-checks.ts).
+    cpf: varchar("cpf", { length: 11 }),
+    birthDate: date("birthDate", { mode: "string" }),
+    cnhCategory: varchar("cnhCategory", { length: 4 }),
+    cnhExpiresAt: date("cnhExpiresAt", { mode: "string" }),
+    cnhFirstLicenseAt: date("cnhFirstLicenseAt", { mode: "string" }),
+    cnhEar: boolean("cnhEar"),
+    motoCategoryTwoYears: boolean("motoCategoryTwoYears"),
+    renavam: varchar("renavam", { length: 11 }),
+    vehicleLicenseYear: integer("vehicleLicenseYear"),
+    vehicleOwnerName: varchar("vehicleOwnerName", { length: 160 }),
+    vehicleDocumentPhoto: text("vehicleDocumentPhoto"),
+    /** JSON of the last plate lookup (server/plate-lookup.ts). */
+    plateLookup: text("plateLookup"),
+    plateLookupAt: timestamp("plateLookupAt"),
+    /** JSON list of the checklist items the admin ticked when approving. */
+    reviewChecklist: text("reviewChecklist"),
+    /** Set when the team asks the courier to fix something and send again. */
+    correctionRequestedAt: timestamp("correctionRequestedAt"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
   },
   (table) => ({
     userUnique: unique("pediu_courier_profile_user_unique").on(table.userId),
+    cpfIdx: index("pediu_courier_cpf_idx").on(table.cpf),
     statusAvailabilityIdx: index("pediu_courier_status_availability_idx").on(
       table.status,
       table.availability,

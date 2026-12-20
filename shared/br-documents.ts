@@ -37,6 +37,13 @@ export function completeCnpj(base: string) {
   return digits + first + checkDigit(digits + first, CNPJ_SECOND);
 }
 
+/** Appends both check digits to the first 9 digits of a CPF (test data, scripts). */
+export function completeCpf(base: string) {
+  const digits = onlyDigits(base).slice(0, 9).padStart(9, "0");
+  const first = checkDigit(digits, [10, 9, 8, 7, 6, 5, 4, 3, 2]);
+  return digits + first + checkDigit(digits + first, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+}
+
 export type TaxIdKind = "cnpj" | "cpf";
 
 /** Why a CNPJ or CPF is not accepted, or null when it is valid. */

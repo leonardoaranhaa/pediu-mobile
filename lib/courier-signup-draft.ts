@@ -3,8 +3,8 @@
  * does not throw away what the courier typed. Pure helpers only: reading and
  * writing AsyncStorage lives in hooks/use-courier-signup-draft.ts.
  *
- * Only the typed answers are kept. The CNH photo, the vehicle photo and the
- * selfie are documents and never stay on the phone: the draft remembers only
+ * Only the typed answers are kept. The CNH photo, the vehicle document, the
+ * vehicle photo and the selfie are documents and never stay on the phone: the draft remembers only
  * which ones were already picked, so the courier is asked to pick them again.
  */
 
@@ -18,14 +18,32 @@ export type CourierSignupFields = {
   pixKey: string;
   workArea: string;
   workHours: string;
+  cpf: string;
+  /** dd/mm/aaaa as typed */
+  birthDate: string;
+  cnhCategory: string;
+  /** dd/mm/aaaa as typed */
+  cnhExpiresAt: string;
+  /** dd/mm/aaaa as typed */
+  cnhFirstLicenseAt: string;
+  /** "sim", "nao" or "" */
+  cnhEar: string;
+  /** "sim" or "" */
+  motoCategoryTwoYears: string;
+  renavam: string;
+  vehicleLicenseYear: string;
+  /** "sim", "nao" or "" */
+  ownVehicle: string;
+  vehicleOwnerName: string;
 };
 
-export type CourierSignupPhoto = "document" | "vehicle" | "selfie";
+export type CourierSignupPhoto = "document" | "vehicleDocument" | "vehicle" | "selfie";
 
 export const COURIER_SIGNUP_PHOTO_TITLES: Record<CourierSignupPhoto, string> = {
   document: "a foto da CNH",
+  vehicleDocument: "a foto do documento do veículo",
   vehicle: "a foto do veículo",
-  selfie: "a sua foto",
+  selfie: "a sua selfie",
 };
 
 export const EMPTY_COURIER_SIGNUP: CourierSignupFields = {
@@ -36,6 +54,17 @@ export const EMPTY_COURIER_SIGNUP: CourierSignupFields = {
   pixKey: "",
   workArea: "",
   workHours: "",
+  cpf: "",
+  birthDate: "",
+  cnhCategory: "",
+  cnhExpiresAt: "",
+  cnhFirstLicenseAt: "",
+  cnhEar: "",
+  motoCategoryTwoYears: "",
+  renavam: "",
+  vehicleLicenseYear: "",
+  ownVehicle: "",
+  vehicleOwnerName: "",
 };
 
 export type CourierSignupDraft = {
@@ -47,7 +76,7 @@ export type CourierSignupDraft = {
 };
 
 const TEXT_LIMIT = 255;
-const PHOTOS: CourierSignupPhoto[] = ["document", "vehicle", "selfie"];
+const PHOTOS: CourierSignupPhoto[] = ["document", "vehicleDocument", "vehicle", "selfie"];
 
 /** One draft per account, so a shared phone never shows another person's data. */
 export function courierSignupDraftKey(userId: number) {
@@ -112,6 +141,17 @@ export function parseCourierSignupDraft(raw: string | null | undefined): Courier
       pixKey: text(source, "pixKey"),
       workArea: text(source, "workArea"),
       workHours: text(source, "workHours"),
+      cpf: text(source, "cpf"),
+      birthDate: text(source, "birthDate"),
+      cnhCategory: text(source, "cnhCategory"),
+      cnhExpiresAt: text(source, "cnhExpiresAt"),
+      cnhFirstLicenseAt: text(source, "cnhFirstLicenseAt"),
+      cnhEar: text(source, "cnhEar"),
+      motoCategoryTwoYears: text(source, "motoCategoryTwoYears"),
+      renavam: text(source, "renavam"),
+      vehicleLicenseYear: text(source, "vehicleLicenseYear"),
+      ownVehicle: text(source, "ownVehicle"),
+      vehicleOwnerName: text(source, "vehicleOwnerName"),
     },
     photosToRepeat: PHOTOS.filter((photo) => repeat.includes(photo)),
     savedAt: typeof candidate.savedAt === "string" ? candidate.savedAt : new Date(0).toISOString(),

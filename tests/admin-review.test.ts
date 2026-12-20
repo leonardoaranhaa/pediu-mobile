@@ -79,10 +79,11 @@ describe("Admin reviews say why and refuse unsafe approvals", () => {
     expect(review).toHaveBeenCalledWith(9, "suspended", "Reclamações de clientes");
   });
 
-  it("does not approve a courier without documents unless the admin confirms it", async () => {
+  it("never approves a courier without documents, even if asked to", async () => {
     vi.spyOn(db, "getCourierProfileById").mockResolvedValue({
       id: 9,
       userId: 30,
+      vehicleType: "moto",
       documentNumber: null,
       documentPhoto: null,
     } as any);
@@ -93,27 +94,43 @@ describe("Admin reviews say why and refuse unsafe approvals", () => {
       code: "PRECONDITION_FAILED",
       message: expect.stringContaining("documentos"),
     });
+    // The old "aprovar sem documentos" bypass is gone: an extra flag is ignored.
+    await expect(
+      caller().admin.courierReview({ profileId: 9, status: "approved", allowMissingDocuments: true } as any),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
     expect(review).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
-
-    await caller().admin.courierReview({ profileId: 9, status: "approved", allowMissingDocuments: true });
-    expect(review).toHaveBeenCalledWith(9, "approved", undefined);
-    expect(auditMetadata(audit).missingDocuments).toContain("foto da CNH");
   });
 
-  it("approves a courier who sent every document", async () => {
+  it("does not approve a courier whose data fails the checks", async () => {
     vi.spyOn(db, "getCourierProfileById").mockResolvedValue({
       id: 9,
       userId: 30,
-      documentNumber: "12345678901",
+      vehicleType: "moto",
+      cpf: "52998224725",
+      birthDate: "1995-05-10",
+      documentNumber: "12345678900",
+      cnhCategory: "A",
+      cnhExpiresAt: "2020-01-01",
+      cnhFirstLicenseAt: "2015-01-01",
+      motoCategoryTwoYears: true,
+      renavam: "01234567897",
+      vehicleLicenseYear: new Date().getFullYear(),
       documentPhoto: "cnh.jpg",
+      vehicleDocumentPhoto: "crlv.jpg",
       vehiclePhoto: "moto.jpg",
       selfiePhoto: "selfie.jpg",
     } as any);
     const review = vi.spyOn(db, "reviewCourierProfile").mockResolvedValue({ id: 9, status: "approved" } as any);
     vi.spyOn(db, "createAdminAuditLog").mockResolvedValue(1);
-    await caller().admin.courierReview({ profileId: 9, status: "approved" });
-    expect(review).toHaveBeenCalledOnce();
+    await expect(
+      caller().admin.courierReview({
+        profileId: 9,
+        status: "approved",
+        checklist: ["cnh_photo", "cnh_data", "face", "vehicle_document", "vehicle_photo", "qr_code"],
+      }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: expect.stringContaining("vencida") });
+    expect(review).not.toHaveBeenCalled();
   });
 
   it("accepts a comma decimal for the credit price and explains a bad value", async () => {
@@ -225,10 +242,17 @@ describe("Review rules shared by the screens and the server", () => {
   });
 
   it("lists the courier documents still missing", () => {
-    expect(courierDocumentGaps({})).toEqual(["número da CNH", "foto da CNH", "foto do veículo", "selfie"]);
-    expect(
-      courierDocumentGaps({ documentNumber: "1", documentPhoto: "a", vehiclePhoto: "b", selfiePhoto: "c" }),
-    ).toEqual([]);
+    expect(courierDocumentGaps({})).toEqual([
+      "CPF e dados novos da CNH",
+      "número da CNH",
+      "foto da CNH",
+      "foto do veículo",
+      "selfie",
+    ]);
+    const sent = { cpf: "52998224725", documentNumber: "1", documentPhoto: "a", vehiclePhoto: "b", selfiePhoto: "c" };
+    expect(courierDocumentGaps(sent)).toEqual([]);
+    expect(courierDocumentGaps({ ...sent, vehicleType: "moto" })).toEqual(["documento do veículo"]);
+    expect(courierDocumentGaps({ ...sent, vehicleType: "bike" })).toEqual([]);
   });
 });
 

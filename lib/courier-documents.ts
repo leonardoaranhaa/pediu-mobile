@@ -6,6 +6,7 @@ export type CourierDocumentsDraft = {
   documentPhoto?: string;
   vehiclePhoto?: string;
   selfiePhoto?: string;
+  vehicleDocumentPhoto?: string;
   pixKey: string;
   workArea: string;
   workHours: string;
@@ -65,7 +66,12 @@ export function missingCourierDocuments(draft: CourierDocumentsDraft): string[] 
     !draft.pixKey.trim() && "a chave PIX",
     !draft.workArea.trim() && "a área",
     !draft.workHours.trim() && "o horário",
-    !(draft.documentPhoto && draft.vehiclePhoto && draft.selfiePhoto) && "as fotos",
+    !(
+      draft.documentPhoto &&
+      draft.vehiclePhoto &&
+      draft.selfiePhoto &&
+      (draft.vehicleType === "bike" || draft.vehicleDocumentPhoto)
+    ) && "as fotos",
   ].filter((item): item is string => Boolean(item));
 }
 

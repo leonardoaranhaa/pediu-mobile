@@ -43,6 +43,19 @@ import {
 } from "@/lib/courier-signup-draft";
 import { COURIER_PAY_RULE, COURIER_PAY_WHERE } from "@/shared/courier-pay";
 import {
+  brDateInput,
+  CNH_CATEGORIES,
+  courierIdentityProblems,
+  courierOnlineBlock,
+  cpfInput,
+  formatBrDate,
+  LEGACY_COURIER_DOCUMENTS_DEADLINE,
+  needsDocumentUpdate,
+  parseBrDate,
+  renavamInput,
+  todayInBrazil,
+} from "@/shared/courier-checks";
+import {
   acceptRefusalEndsOffer,
   declineOffer,
   dueDeclines,
@@ -327,6 +340,40 @@ function OfferList({
  * often opens right on this screen with no history, and going back to the home
  * tab would only send a courier here again.
  */
+/** A row of choices (categoria, sim ou não) read out as a radio group. */
+function ChoiceGroup({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: string; label: string }[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <>
+      <Text style={s.label}>{label}</Text>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+        style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+      >
+        {options.map((option) => (
+          <OutlineButton
+            key={option.value}
+            title={option.label}
+            accessibilityRole="radio"
+            selected={value === option.value}
+            onPress={() => onChange(option.value)}
+          />
+        ))}
+      </View>
+    </>
+  );
+}
+
 function backToProfile() {
   router.push("/account/profile");
 }
@@ -453,6 +500,20 @@ export default function CourierHomePage() {
   const [documentPhoto, setDocumentPhoto] = useState<string>();
   const [vehiclePhoto, setVehiclePhoto] = useState<string>();
   const [selfiePhoto, setSelfiePhoto] = useState<string>();
+  const [vehicleDocumentPhoto, setVehicleDocumentPhoto] = useState<string>();
+  const [cpf, setCpf] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [cnhCategory, setCnhCategory] = useState("");
+  const [cnhExpiresAt, setCnhExpiresAt] = useState("");
+  const [cnhFirstLicenseAt, setCnhFirstLicenseAt] = useState("");
+  const [cnhEar, setCnhEar] = useState("");
+  const [motoCategoryTwoYears, setMotoCategoryTwoYears] = useState("");
+  const [renavam, setRenavam] = useState("");
+  const [vehicleLicenseYear, setVehicleLicenseYear] = useState("");
+  const [ownVehicle, setOwnVehicle] = useState("");
+  const [vehicleOwnerName, setVehicleOwnerName] = useState("");
+  // An approved courier sends the new documents (new checks, or a CNH that expired).
+  const [updatingDocuments, setUpdatingDocuments] = useState(false);
   const [pixKey, setPixKey] = useState("");
   const [workArea, setWorkArea] = useState("");
   const [workHours, setWorkHours] = useState("");
@@ -519,16 +580,37 @@ export default function CourierHomePage() {
 
   // The sign-up form survives closing the app (photos excepted: they are asked again).
   const signupOpen =
-    profile.isSuccess && (!profile.data || profile.data.status === "rejected");
+    profile.isSuccess &&
+    (!profile.data || profile.data.status === "rejected" || updatingDocuments);
   const photosPicked: CourierSignupPhoto[] = [
     ...(documentPhoto ? (["document"] as const) : []),
+    ...(vehicleDocumentPhoto ? (["vehicleDocument"] as const) : []),
     ...(vehiclePhoto ? (["vehicle"] as const) : []),
     ...(selfiePhoto ? (["selfie"] as const) : []),
   ];
   const signupDraft = useCourierSignupDraft({
     userId: user?.id,
     enabled: signupOpen,
-    fields: { vehicleType, phone, documentNumber, vehiclePlate, pixKey, workArea, workHours },
+    fields: {
+      vehicleType,
+      phone,
+      documentNumber,
+      vehiclePlate,
+      pixKey,
+      workArea,
+      workHours,
+      cpf,
+      birthDate,
+      cnhCategory,
+      cnhExpiresAt,
+      cnhFirstLicenseAt,
+      cnhEar,
+      motoCategoryTwoYears,
+      renavam,
+      vehicleLicenseYear,
+      ownVehicle,
+      vehicleOwnerName,
+    },
     photosPicked,
     accountPhone,
     onRestore: (draft: CourierSignupDraft) => {
@@ -540,6 +622,17 @@ export default function CourierHomePage() {
       setPixKey(saved.pixKey);
       setWorkArea(saved.workArea);
       setWorkHours(saved.workHours);
+      setCpf(cpfInput(saved.cpf));
+      setBirthDate(brDateInput(saved.birthDate));
+      setCnhCategory(saved.cnhCategory);
+      setCnhExpiresAt(brDateInput(saved.cnhExpiresAt));
+      setCnhFirstLicenseAt(brDateInput(saved.cnhFirstLicenseAt));
+      setCnhEar(saved.cnhEar);
+      setMotoCategoryTwoYears(saved.motoCategoryTwoYears);
+      setRenavam(renavamInput(saved.renavam));
+      setVehicleLicenseYear(saved.vehicleLicenseYear.replace(/\D/g, "").slice(0, 4));
+      setOwnVehicle(saved.ownVehicle);
+      setVehicleOwnerName(saved.vehicleOwnerName);
     },
   });
   const photoNotice = courierSignupPhotoNotice(signupDraft.photosToRepeat);
@@ -568,6 +661,7 @@ export default function CourierHomePage() {
   }, [active.isSuccess, active.data]);
   const apply = trpc.pediu.courier.profile.register.useMutation({
     onSuccess: async () => {
+      setUpdatingDocuments(false);
       if (user?.id) await clearCourierSignupDraft(user.id);
       void profile.refetch();
     },
@@ -762,25 +856,62 @@ export default function CourierHomePage() {
     documentPhoto,
     vehiclePhoto,
     selfiePhoto,
+    vehicleDocumentPhoto,
     pixKey,
     workArea,
     workHours,
   });
-  const documentsReady = missingDocuments.length === 0;
+  const today = todayInBrazil();
+  const motorized = vehicleType !== "bike";
+  const identity = {
+    vehicleType,
+    cpf,
+    birthDate: parseBrDate(birthDate),
+    documentNumber,
+    cnhCategory,
+    cnhExpiresAt: parseBrDate(cnhExpiresAt),
+    cnhFirstLicenseAt: parseBrDate(cnhFirstLicenseAt),
+    cnhEar: cnhEar === "sim" ? true : cnhEar === "nao" ? false : null,
+    motoCategoryTwoYears: motoCategoryTwoYears === "sim",
+    renavam,
+    vehicleLicenseYear: Number(vehicleLicenseYear) || null,
+    vehicleOwnerName: ownVehicle === "nao" ? vehicleOwnerName : null,
+  };
+  // Shown one at a time, after what is still blank, in the server's own words.
+  const identityProblems = [
+    ...(motorized && !ownVehicle ? ["Diga se o veículo está no seu nome."] : []),
+    ...(motorized && ownVehicle === "nao" && vehicleOwnerName.trim().length < 3
+      ? ["Escreva o nome completo do dono do veículo."]
+      : []),
+    ...(cnhEar ? [] : ["Diga se a CNH tem EAR (exerce atividade remunerada)."]),
+    ...courierIdentityProblems(identity, today),
+  ];
+  const documentsReady = missingDocuments.length === 0 && identityProblems.length === 0;
 
   const submitApplication = () => {
     if (!documentsReady) return;
     apply.mutate({
       vehicleType,
-      vehiclePlate: vehiclePlate.trim() || undefined,
+      vehiclePlate: motorized ? vehiclePlate.trim() || undefined : undefined,
       phone: phone.trim() || undefined,
       documentNumber: documentNumber.trim(),
       documentPhoto,
       vehiclePhoto,
       selfiePhoto,
+      vehicleDocumentPhoto: motorized ? vehicleDocumentPhoto : undefined,
       pixKey: pixKey.trim(),
       workArea: workArea.trim(),
       workHours: workHours.trim(),
+      cpf,
+      birthDate: identity.birthDate ?? undefined,
+      cnhCategory: CNH_CATEGORIES.find((category) => category === cnhCategory),
+      cnhExpiresAt: identity.cnhExpiresAt ?? undefined,
+      cnhFirstLicenseAt: identity.cnhFirstLicenseAt ?? undefined,
+      cnhEar: identity.cnhEar ?? undefined,
+      motoCategoryTwoYears: vehicleType === "moto" ? identity.motoCategoryTwoYears : undefined,
+      renavam: motorized ? renavam : undefined,
+      vehicleLicenseYear: motorized ? identity.vehicleLicenseYear ?? undefined : undefined,
+      vehicleOwnerName: motorized ? identity.vehicleOwnerName : undefined,
     });
   };
 
@@ -830,7 +961,8 @@ export default function CourierHomePage() {
     <Card>
       <Text style={s.sectionTitle}>Seus documentos</Text>
       <Text style={s.muted}>
-        Envie a CNH, a placa, uma foto do veículo e uma foto sua. A análise libera as corridas da cidade.
+        Envie seus dados, a CNH, o documento do veículo, uma foto do veículo e uma selfie. A equipe confere
+        tudo antes de liberar as corridas da cidade.
       </Text>
       {signupDraft.restored ? (
         <View
@@ -857,7 +989,22 @@ export default function CourierHomePage() {
         keyboardType="phone-pad"
       />
       <Field
-        label="NÚMERO DA CNH"
+        label="CPF"
+        value={cpf}
+        onChangeText={(value) => setCpf(cpfInput(value))}
+        placeholder="Somente números (11)"
+        keyboardType="number-pad"
+      />
+      <Field
+        label="DATA DE NASCIMENTO"
+        value={birthDate}
+        onChangeText={(value) => setBirthDate(brDateInput(value))}
+        placeholder="dd/mm/aaaa"
+        keyboardType="number-pad"
+      />
+      <Text style={s.sectionTitle}>Sua CNH</Text>
+      <Field
+        label="NÚMERO DE REGISTRO DA CNH"
         value={documentNumber}
         onChangeText={(value) => {
           const digits = cnhInput(value);
@@ -872,37 +1019,126 @@ export default function CourierHomePage() {
         keyboardType="number-pad"
         error={cnhNotice || undefined}
       />
-      {vehicleType !== "bike" ? (
-        <Field
-          label="PLACA DO VEÍCULO"
-          value={vehiclePlate}
-          onChangeText={(value) => setVehiclePlate(plateInput(value))}
-          placeholder="ABC1D23"
-          autoCapitalize="characters"
-          autoCorrect={false}
+      <ChoiceGroup
+        label="CATEGORIA DA CNH"
+        options={CNH_CATEGORIES.map((category) => ({ value: category, label: category }))}
+        value={cnhCategory}
+        onChange={setCnhCategory}
+      />
+      <Field
+        label="VALIDADE DA CNH"
+        value={cnhExpiresAt}
+        onChangeText={(value) => setCnhExpiresAt(brDateInput(value))}
+        placeholder="dd/mm/aaaa"
+        keyboardType="number-pad"
+      />
+      <Field
+        label="DATA DA 1ª HABILITAÇÃO"
+        value={cnhFirstLicenseAt}
+        onChangeText={(value) => setCnhFirstLicenseAt(brDateInput(value))}
+        placeholder="dd/mm/aaaa"
+        keyboardType="number-pad"
+      />
+      <ChoiceGroup
+        label="A CNH TEM EAR (EXERCE ATIVIDADE REMUNERADA)?"
+        options={[
+          { value: "sim", label: "Sim" },
+          { value: "nao", label: "Não" },
+        ]}
+        value={cnhEar}
+        onChange={setCnhEar}
+      />
+      {vehicleType === "moto" ? (
+        <ChoiceGroup
+          label="TEM A CATEGORIA A HÁ 2 ANOS OU MAIS? (LEI DO MOTOFRETE)"
+          options={[{ value: "sim", label: "Sim, há 2 anos ou mais" }]}
+          value={motoCategoryTwoYears}
+          onChange={(value) => setMotoCategoryTwoYears(value === motoCategoryTwoYears ? "" : value)}
         />
+      ) : null}
+      {motorized ? (
+        <>
+          <Text style={s.sectionTitle}>Seu veículo</Text>
+          <Field
+            label="PLACA DO VEÍCULO"
+            value={vehiclePlate}
+            onChangeText={(value) => setVehiclePlate(plateInput(value))}
+            placeholder="ABC1D23"
+            autoCapitalize="characters"
+            autoCorrect={false}
+          />
+          <Field
+            label="RENAVAM"
+            value={renavam}
+            onChangeText={(value) => setRenavam(renavamInput(value))}
+            placeholder="11 números, no documento do veículo"
+            keyboardType="number-pad"
+          />
+          <Field
+            label="ANO DO LICENCIAMENTO (NO DOCUMENTO DO VEÍCULO)"
+            value={vehicleLicenseYear}
+            onChangeText={(value) => setVehicleLicenseYear(value.replace(/\D/g, "").slice(0, 4))}
+            placeholder={today.slice(0, 4)}
+            keyboardType="number-pad"
+          />
+          <ChoiceGroup
+            label="O VEÍCULO ESTÁ NO SEU NOME?"
+            options={[
+              { value: "sim", label: "Sim" },
+              { value: "nao", label: "Não" },
+            ]}
+            value={ownVehicle}
+            onChange={setOwnVehicle}
+          />
+          {ownVehicle === "nao" ? (
+            <Field
+              label="NOME DO DONO DO VEÍCULO"
+              value={vehicleOwnerName}
+              onChangeText={setVehicleOwnerName}
+              placeholder="Como está no documento"
+            />
+          ) : null}
+        </>
       ) : null}
       <Field label="CHAVE PIX" value={pixKey} onChangeText={setPixKey} autoCapitalize="none" />
       <Field label="CIDADE OU BAIRROS" value={workArea} onChangeText={setWorkArea} />
       <Field label="DIAS E HORÁRIOS" value={workHours} onChangeText={setWorkHours} placeholder="Seg a sex, 11h às 23h" />
       <PhotoButton
         title="Foto da CNH"
+        hint="A CNH aberta, legível e sem cortes. Na CNH digital, mande o print com o QR Code à vista."
         value={documentPhoto}
         onPick={pickSignupPhoto("document", setDocumentPhoto)}
       />
+      {motorized ? (
+        <PhotoButton
+          title="Foto do documento do veículo"
+          hint="O CRLV impresso ou o print do CRLV digital, com o QR Code à vista."
+          value={vehicleDocumentPhoto}
+          onPick={pickSignupPhoto("vehicleDocument", setVehicleDocumentPhoto)}
+        />
+      ) : null}
       <PhotoButton
         title="Foto do veículo"
+        hint={motorized ? "O veículo inteiro, com a placa aparecendo." : undefined}
         value={vehiclePhoto}
         onPick={pickSignupPhoto("vehicle", setVehiclePhoto)}
       />
       <PhotoButton
-        title="Sua foto"
+        title="Selfie"
+        source="camera"
+        hint="Abre a câmera. Tire na hora, de frente, sem boné e sem óculos escuros."
         value={selfiePhoto}
         onPick={pickSignupPhoto("selfie", setSelfiePhoto)}
       />
-      {!documentsReady ? (
+      {missingDocuments.length ? (
         <Text style={s.muted}>{missingDocumentsHint(missingDocuments)}</Text>
+      ) : identityProblems.length ? (
+        <Text style={{ color: PEDIU.danger, fontWeight: "700" }}>{identityProblems[0]}</Text>
       ) : null}
+      <Text style={s.muted}>
+        Usamos esses dados só para conferir quem vai buscar os pedidos e o veículo. A placa é consultada
+        num serviço de consulta de placa; nada mais sai do Pediu.
+      </Text>
       {apply.error ? <Text style={{ color: PEDIU.danger }}>{apply.error.message}</Text> : null}
       <PrimaryButton
         title={apply.isPending ? "Enviando cadastro..." : "Enviar para análise"}
@@ -958,8 +1194,10 @@ export default function CourierHomePage() {
     const statusText =
       profile.data.status === "pending"
         ? "Seu cadastro está em análise."
-        : profile.data.status === "rejected"
-          ? "Seu cadastro não foi aprovado nesta análise."
+        : profile.data.status === "rejected" && profile.data.correctionRequestedAt
+          ? "Falta corrigir algo no seu cadastro."
+          : profile.data.status === "rejected"
+            ? "Seu cadastro não foi aprovado nesta análise."
           : "Seu perfil está suspenso e não recebe novas ofertas.";
     return (
       <Page title="Central do entregador" eyebrow="STATUS DO CADASTRO" onBack={backToProfile}>
@@ -995,6 +1233,23 @@ export default function CourierHomePage() {
   }
 
   const approvedProfile = profile.data;
+  const onlineBlock = courierOnlineBlock(approvedProfile, todayInBrazil());
+  const documentsUpdate = needsDocumentUpdate(approvedProfile);
+  if (updatingDocuments) {
+    return (
+      <Page title="Atualizar documentos" eyebrow="CENTRAL DO ENTREGADOR" onBack={() => setUpdatingDocuments(false)}>
+        <Card>
+          <Text style={s.sectionTitle}>Antes de enviar</Text>
+          <Text style={s.muted}>
+            Ao enviar, seu cadastro volta para a conferência da equipe e você fica offline até a nova
+            aprovação. Envie quando não estiver no meio de uma corrida.
+          </Text>
+        </Card>
+        {applicationForm}
+        <OutlineButton title="Cancelar" onPress={() => setUpdatingDocuments(false)} />
+      </Page>
+    );
+  }
   const current = active.data?.[0];
   // No connection: the browser says so, or the status refresh failed for lack of network.
   const connectionLost =
@@ -1200,6 +1455,30 @@ export default function CourierHomePage() {
               Sem internet. Seu status e as ofertas não atualizam até a conexão voltar.
             </Text>
           </View>
+        </OpsCard>
+      ) : null}
+      {onlineBlock || documentsUpdate ? (
+        <OpsCard style={{ borderColor: theme.primary, borderWidth: 1.5 }}>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{ fontFamily: "Fredoka", fontSize: 16, fontWeight: "700", color: theme.ink }}
+          >
+            {onlineBlock ??
+              `O Pediu passou a conferir CPF, CNH e documento do veículo. Envie seus dados até ${formatBrDate(LEGACY_COURIER_DOCUMENTS_DEADLINE)} para continuar recebendo corridas depois dessa data.`}
+          </Text>
+          <OpsButton
+            title="Atualizar documentos"
+            onPress={() => {
+              // Starts from what is on file, so only the new data has to be typed.
+              setVehicleType(approvedProfile.vehicleType);
+              setVehiclePlate(approvedProfile.vehiclePlate ?? "");
+              setDocumentNumber(cnhInput(approvedProfile.documentNumber ?? ""));
+              setPixKey((current) => current || approvedProfile.pixKey || "");
+              setWorkArea((current) => current || approvedProfile.workArea || "");
+              setWorkHours((current) => current || approvedProfile.workHours || "");
+              setUpdatingDocuments(true);
+            }}
+          />
         </OpsCard>
       ) : null}
       <View style={compact ? { flexDirection: "row", gap: 10 } : { gap: 12 }}>

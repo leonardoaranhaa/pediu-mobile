@@ -9,6 +9,7 @@ import {
 } from "../lib/courier-signup-draft";
 
 const typed = {
+  ...EMPTY_COURIER_SIGNUP,
   vehicleType: "moto" as const,
   phone: "11976543210",
   documentNumber: "12345678901",
@@ -16,6 +17,10 @@ const typed = {
   pixKey: "kelvin@pix.test",
   workArea: "Bela Vista",
   workHours: "Seg a sex, 11h às 23h",
+  cpf: "52998224725",
+  birthDate: "10/05/1995",
+  cnhCategory: "AB",
+  renavam: "01234567897",
 };
 
 describe("courier sign-up draft", () => {
@@ -71,7 +76,7 @@ describe("courier sign-up draft", () => {
   it("asks again only for the photos that were picked", () => {
     expect(courierSignupPhotoNotice([])).toBeNull();
     expect(courierSignupPhotoNotice(["selfie", "document"])).toBe(
-      "Por segurança, as fotos dos documentos não ficam guardadas no celular. Escolha de novo a foto da CNH e a sua foto.",
+      "Por segurança, as fotos dos documentos não ficam guardadas no celular. Escolha de novo a foto da CNH e a sua selfie.",
     );
   });
 });

@@ -6,6 +6,7 @@ import { issuePasswordReset } from "./password-auth";
 import { mercadoPagoConfigured, requestPixRefund } from "./payments";
 import { openAiConfigured } from "./_core/openai";
 import {
+  COURIER_CHECKLIST_MISSING,
   COURIER_DOCUMENTS_MISSING,
   CREDIT_PRICE_ERROR,
   DAILY_CAP_ERROR,
@@ -16,6 +17,8 @@ import {
   reviewReasonError,
 } from "../shared/admin-review";
 import * as moderation from "./review-moderation";
+import { courierIdentityProblems, missingChecklistItems, todayInBrazil } from "../shared/courier-checks";
+import { lookupPlate } from "./plate-lookup";
 import { reviewReportReasonLabel } from "../shared/review-reports";
 
 const pagination = z.object({
@@ -402,8 +405,10 @@ export const adminRouter = router({
         profileId: z.number().int().positive(),
         status: z.enum(["approved", "rejected", "suspended"]),
         reason: reviewReasonSchema,
-        /** The admin saw the "no documents" warning and approves anyway. */
-        allowMissingDocuments: z.boolean().optional(),
+        /** Checklist items the admin ticked (required, all of them, to approve). */
+        checklist: z.array(z.string().max(40)).max(20).optional(),
+        /** "Pedir correção": a refusal that asks the courier to fix and send again. */
+        correction: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -412,22 +417,56 @@ export const adminRouter = router({
       const current = await db.getCourierProfileById(input.profileId);
       if (!current)
         throw new TRPCError({ code: "NOT_FOUND", message: "Perfil de entregador não encontrado." });
-      const gaps = input.status === "approved" ? courierDocumentGaps(current) : [];
-      if (gaps.length && !input.allowMissingDocuments)
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: COURIER_DOCUMENTS_MISSING });
-      const profile = await db.reviewCourierProfile(input.profileId, input.status, reason);
+      const approving = input.status === "approved";
+      const checklist = approving ? (input.checklist ?? []) : undefined;
+      if (approving) {
+        if (courierDocumentGaps(current).length)
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: COURIER_DOCUMENTS_MISSING });
+        const problem = courierIdentityProblems(current, todayInBrazil())[0];
+        if (problem)
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: `Não dá para aprovar: ${problem} Use Pedir correção.`,
+          });
+        if (missingChecklistItems(current.vehicleType, checklist ?? []).length)
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: COURIER_CHECKLIST_MISSING });
+      }
+      const correction = input.status === "rejected" && input.correction === true;
+      const profile =
+        approving || correction
+          ? await db.reviewCourierProfile(input.profileId, input.status, reason, { checklist, correction })
+          : await db.reviewCourierProfile(input.profileId, input.status, reason);
       await db.createAdminAuditLog({
         actorId: ctx.user.id,
-        action: `courier_${input.status}`,
+        action: correction ? "courier_correction_requested" : `courier_${input.status}`,
         entityType: "courier_profile",
         entityId: input.profileId,
         metadata: JSON.stringify({
           status: input.status,
           reason: reason ?? null,
-          ...(gaps.length ? { missingDocuments: gaps } : {}),
+          ...(checklist ? { checklist } : {}),
         }),
       });
       return profile;
+    }),
+
+  /** Looks the plate up again (R$ 0,07 each when the service is on). */
+  courierPlateLookup: adminProcedure
+    .input(z.object({ profileId: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      const current = await db.getCourierProfileById(input.profileId);
+      if (!current?.vehiclePlate)
+        throw new TRPCError({ code: "NOT_FOUND", message: "Este cadastro não tem placa para consultar." });
+      const lookup = await lookupPlate(current.vehiclePlate);
+      const saved = await db.saveCourierPlateLookup(input.profileId, JSON.stringify(lookup));
+      await db.createAdminAuditLog({
+        actorId: ctx.user.id,
+        action: "courier_plate_lookup",
+        entityType: "courier_profile",
+        entityId: input.profileId,
+        metadata: JSON.stringify({ status: lookup.status }),
+      });
+      return saved;
     }),
 
   intelligence: adminProcedure.query(async () => {

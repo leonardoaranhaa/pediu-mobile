@@ -28,6 +28,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import postgres from "postgres";
 import { completeCnpj } from "../shared/br-documents";
+import { courierSignupFixture, FULL_COURIER_CHECKLIST } from "./courier-fixture";
 import { CONSENT_VERSION } from "../shared/legal";
 
 // ---------------------------------------------------------------- settings
@@ -439,10 +440,9 @@ async function runCourier(index: number) {
   const profile = await call<{ id: number; status: string }>(
     "pediu.courier.profile.register",
     {
-      vehicleType,
+      ...courierSignupFixture(1000 + index, vehicleType),
       vehiclePlate: vehicleType === "bike" ? undefined : `SIM${String(index).padStart(4, "0")}`.slice(0, 7),
       phone: phoneFor(1000 + index),
-      documentNumber: `${String(100_000_000 + index)}00`,
       pixKey: emailFor("c", index),
       workArea: "Centro e Paulista",
       workHours: "Seg a sáb, 11h às 23h",
@@ -457,8 +457,8 @@ async function runCourier(index: number) {
 
   await new Promise<void>((resolve) => {
     adminQueue.push(async () => {
-      // Simulated couriers send no document photos, so the admin override is explicit (QA R2-54).
-      await call("admin.courierReview", { profileId: profile.id, status: "approved", allowMissingDocuments: true }, { token: adminToken, mutation: true });
+      // Simulated couriers send valid test documents; the admin ticks the whole checklist.
+      await call("admin.courierReview", { profileId: profile.id, status: "approved", checklist: FULL_COURIER_CHECKLIST }, { token: adminToken, mutation: true });
       bump("admin:courierApproved");
       resolve();
     });

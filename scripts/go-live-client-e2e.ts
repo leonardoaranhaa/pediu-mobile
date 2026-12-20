@@ -1,6 +1,7 @@
 import "dotenv/config";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import { courierSignupFixture } from "./courier-fixture";
 
 const apiBaseUrl = (
   process.env.API_BASE_URL ?? `http://127.0.0.1:${process.env.PORT ?? "3000"}`
@@ -158,7 +159,7 @@ async function main() {
     const merchantToken = merchant.token;
     const courierProfile = await callTrpc<{ id: number; status: string }>(
       "pediu.courier.profile.register",
-      { vehicleType: "moto", vehiclePlate: "E2E1A23", phone: "11977776666" },
+      { ...courierSignupFixture(1), vehiclePlate: "EEE1A23", phone: "11977776666" },
       courier.token,
       "POST",
     );
