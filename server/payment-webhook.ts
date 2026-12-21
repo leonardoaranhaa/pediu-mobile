@@ -82,6 +82,29 @@ function statusFromCanonical(status: string): WebhookStatus | undefined {
   return undefined;
 }
 
+async function notifyFiadoPaid(payment: {
+  storeId: number;
+  userId: number;
+  amount: string;
+}) {
+  const amount = `R$ ${Number(payment.amount).toFixed(2).replace(".", ",")}`;
+  await sendPushToUser(
+    payment.userId,
+    "Pagamento do fiado recebido",
+    `Recebemos ${amount}. O valor já saiu da sua conta na loja.`,
+    { type: "fiado", actionPath: "/account/fiado" },
+  );
+  const store = await db.getStoreById(payment.storeId);
+  if (store) {
+    await sendPushToUser(
+      store.ownerId,
+      "Fiado pago por PIX",
+      `Um cliente pagou ${amount} do fiado pelo app.`,
+      { type: "fiado" },
+    );
+  }
+}
+
 function amountInCents(value: string | number | undefined) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed < 0) return undefined;
@@ -233,6 +256,65 @@ export function registerPaymentWebhookRoutes(app: Express) {
             status: creditStatus,
           });
           res.status(200).json({ ok: true, credits: true });
+          return;
+        }
+        let fiadoPayment;
+        try {
+          fiadoPayment = await db.getFiadoPaymentByProvider(paymentId);
+        } catch {
+          fiadoPayment = undefined;
+        }
+        if (fiadoPayment) {
+          const expected = fiadoPayment.externalReference;
+          const canonicalAmount = amountInCents(canonical.transaction_amount);
+          const localAmount = amountInCents(fiadoPayment.amount);
+          const fiadoMatches =
+            String(canonical.id) === paymentId &&
+            canonical.external_reference === expected &&
+            expected.startsWith("pediu-fiado-") &&
+            canonicalAmount !== undefined &&
+            localAmount !== undefined &&
+            canonicalAmount === localAmount &&
+            canonical.currency_id === "BRL";
+          if (!fiadoMatches) {
+            res
+              .status(422)
+              .json({ error: "Canonical payment does not match local order" });
+            return;
+          }
+          const fiadoStatus = statusFromCanonical(canonical.status);
+          if (!fiadoStatus || fiadoStatus === "pending" || !WEBHOOK_STATUSES.has(fiadoStatus)) {
+            res.status(200).json({ ok: true, ignored: true });
+            return;
+          }
+          if (fiadoStatus === "paid" && fiadoPayment.status === "cancelled") {
+            try {
+              await requestPixRefund({
+                paymentId: fiadoPayment.id,
+                orderId: fiadoPayment.id,
+                transactionId: paymentId,
+                amount: fiadoPayment.amount,
+                idempotencyKey: `fiado-refund-${fiadoPayment.id}`,
+                reason: "PIX do fiado já cancelado",
+              });
+            } catch (error) {
+              console.warn("[PIX] Failed to refund a cancelled fiado payment", error);
+            }
+            res.status(200).json({ ok: true, fiado: true, refunded: true });
+            return;
+          }
+          const applied = await db.applyFiadoPaymentStatus({
+            paymentId: fiadoPayment.id,
+            status: fiadoStatus as "paid" | "failed" | "cancelled",
+          });
+          if (applied.becamePaid) {
+            try {
+              await notifyFiadoPaid(fiadoPayment);
+            } catch (error) {
+              console.warn("[PIX] Failed to notify about a paid fiado", error);
+            }
+          }
+          res.status(200).json({ ok: true, fiado: true });
           return;
         }
         res

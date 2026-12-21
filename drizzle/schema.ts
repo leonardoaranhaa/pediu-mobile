@@ -723,9 +723,19 @@ export const customers = pgTable(
     status: varchar("status", { length: 32 }).$type<"active" | "blocked">()
       .default("active")
       .notNull(),
+    /** Purchases of one month are due on this day of the next month (1 to 28). */
+    dueDay: integer("dueDay").default(10).notNull(),
+    /** Code the store shares so the customer links this account in the app. */
+    inviteCode: varchar("inviteCode", { length: 12 }),
+    inviteExpiresAt: timestamp("inviteExpiresAt"),
+    /** When the customer read the rules and accepted them in the app. */
+    acceptedAt: timestamp("acceptedAt"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
   },
   (table) => ({
+    inviteCodeUnique: unique("pediu_customers_invite_code_unique").on(
+      table.inviteCode,
+    ),
     userStoreUnique: unique("pediu_customers_store_user_unique").on(
       table.storeId,
       table.userId,
@@ -741,7 +751,7 @@ export const ledgerEntries = pgTable(
     storeId: integer("storeId").notNull(),
     customerId: integer("customerId").notNull(),
     orderId: integer("orderId"),
-    type: varchar("type", { length: 32 }).$type<"credit" | "payment" | "adjustment" | "reversal">().notNull(),
+    type: varchar("type", { length: 32 }).$type<"credit" | "late_fee" | "payment" | "adjustment" | "reversal">().notNull(),
     amount: numeric("amount", { precision: 10, scale: 2 }).notNull(),
     balanceAfter: numeric("balanceAfter", { precision: 10, scale: 2 }),
     note: varchar("note", { length: 255 }),
@@ -1613,8 +1623,66 @@ export const storeOps = pgTable(
     feePerKm: numeric("feePerKm", { precision: 10, scale: 2 })
       .default("0.00")
       .notNull(),
+    /** One late fee per passed due date, 0 to 2% (CDC art. 52). 0 = no fee. */
+    fiadoLateFeePercent: numeric("fiadoLateFeePercent", { precision: 4, scale: 2 })
+      .default("0.00")
+      .notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().notNull(),
   },
+).enableRLS();
+
+/** A customer paying their store credit by PIX in the app. */
+export const fiadoPayments = pgTable(
+  "pediu_fiado_payments",
+  {
+    id: serial("id").primaryKey(),
+    storeId: integer("storeId")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    customerId: integer("customerId").notNull(),
+    userId: integer("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    amount: numeric("amount", { precision: 10, scale: 2 }).notNull(),
+    status: varchar("status", { length: 32 }).$type<"pending" | "paid" | "failed" | "cancelled">()
+      .default("pending")
+      .notNull(),
+    providerTransactionId: varchar("providerTransactionId", { length: 120 }),
+    externalReference: varchar("externalReference", { length: 80 }).notNull(),
+    idempotencyKey: varchar("idempotencyKey", { length: 160 }).notNull(),
+    qrCode: text("qrCode"),
+    qrCodeBase64: text("qrCodeBase64"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    paidAt: timestamp("paidAt"),
+  },
+  (table) => ({
+    customerIdx: index("pediu_fiado_payments_customer_idx").on(table.customerId),
+    providerUnique: unique("pediu_fiado_payments_provider_unique").on(
+      table.providerTransactionId,
+    ),
+    idempotencyUnique: unique("pediu_fiado_payments_idempotency_unique").on(
+      table.idempotencyKey,
+    ),
+  }),
+).enableRLS();
+
+/** Reminders, overdue notices and late fees: one of each per due date. */
+export const fiadoNotices = pgTable(
+  "pediu_fiado_notices",
+  {
+    id: serial("id").primaryKey(),
+    customerId: integer("customerId").notNull(),
+    dueDate: varchar("dueDate", { length: 10 }).notNull(),
+    kind: varchar("kind", { length: 32 }).$type<"reminder_before" | "reminder_due" | "overdue" | "late_fee">().notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (table) => ({
+    noticeUnique: unique("pediu_fiado_notices_unique").on(
+      table.customerId,
+      table.dueDate,
+      table.kind,
+    ),
+  }),
 ).enableRLS();
 
 export const accountPrefs = pgTable(
@@ -1768,3 +1836,5 @@ export type InsertOrderShare = typeof orderShares.$inferInsert;
 export type OrderShareParticipant = typeof orderShareParticipants.$inferSelect;
 export type InsertOrderShareParticipant =
   typeof orderShareParticipants.$inferInsert;
+export type FiadoPayment = typeof fiadoPayments.$inferSelect;
+export type FiadoNotice = typeof fiadoNotices.$inferSelect;

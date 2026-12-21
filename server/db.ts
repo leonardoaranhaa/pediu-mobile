@@ -27,6 +27,7 @@ import {
   CourierProfile,
   Coupon,
   Customer,
+  FiadoPayment,
   CustomerAddress,
   CustomerPaymentPreferences,
   DeliveryAssignment,
@@ -76,6 +77,8 @@ import {
   accountRoles,
   accountPrefs,
   storeOps,
+  fiadoPayments,
+  fiadoNotices,
   reviewReports,
   adCredits,
   adCreditPurchases,
@@ -169,6 +172,14 @@ import {
   fiadoPaymentDecision,
   NO_FIADO_LIMIT_MESSAGE,
 } from "./domain/fiado-sale";
+import {
+  clampDueDay,
+  clampLateFeePercent,
+  fiadoAccountStatus,
+  lateFeeCents,
+  overdueMessage,
+  type FiadoAccountStatus,
+} from "./domain/fiado-policy";
 import { paymentLabelWithChange, paymentMethodLabel, type OrderPaymentMethod } from "./domain/order-options";
 import { isUndefinedColumn } from "./domain/sql-errors";
 import {
@@ -3636,6 +3647,8 @@ export async function createOrderWithFiado(
     const customer = customerRows[0];
     if (!customer) throw new Error("Cliente não cadastrado para esta loja");
     if (customer.status !== "active") throw new Error("Cliente bloqueado");
+    if (!customer.acceptedAt)
+      throw new Error("Aceite o fiado desta loja no app antes de comprar fiado");
 
     const existingOrders = await tx
       .select({ id: orders.id })
@@ -3647,6 +3660,7 @@ export async function createOrderWithFiado(
     if (existingOrders[0])
       return { orderId: existingOrders[0].id, created: false };
 
+    await assertFiadoNotOverdueInTx(tx, customer);
     const limit = Number(customer.creditLimit);
     const balance = Number(customer.balance);
     if (
@@ -3750,7 +3764,10 @@ export async function transitionOrderStatus(
       );
     if (getAffectedRows(result) === 1) {
       await adjustInventoryForOrder(tx, orderId, expectedStatus, status);
-      if (status === "Cancelado") await releaseCouponInTx(tx, orderId);
+      if (status === "Cancelado") {
+        await releaseCouponInTx(tx, orderId);
+        await reverseFiadoForOrderInTx(tx, orderId);
+      }
       await tx.insert(deliveryEvents).values({ orderId, eventType: status });
       return { changed: true, status };
     }
@@ -3837,6 +3854,7 @@ export async function expireStaleInventoryReservations(
 
       await adjustInventoryForOrder(tx, staleOrder.id, "Pendente", "Cancelado");
       await releaseCouponInTx(tx, staleOrder.id);
+      await reverseFiadoForOrderInTx(tx, staleOrder.id);
       await tx
         .update(payments)
         .set({ status: "cancelled" })
@@ -4174,6 +4192,9 @@ export async function completeDelivery(
                 : "pix",
             note: "Pedido entregue pelo aplicativo",
           });
+        }
+        if (payment?.method === "fiado") {
+          await recordFiadoCommissionInTx(tx, delivered, payment.id);
         }
         if (assignment) {
           const existingEarning = (
@@ -6810,7 +6831,10 @@ export async function createLedgerEntry(
 
     const current = Number(customer.balance);
     let newBalance = Math.max(0, current - amount);
+    if (input.type === "late_fee")
+      throw new Error("A multa é lançada pelo próprio app no vencimento");
     if (input.type === "credit") {
+      await assertFiadoNotOverdueInTx(tx, customer);
       const limit = Number(customer.creditLimit);
       if (!Number.isFinite(limit) || limit <= 0) throw new Error(NO_FIADO_LIMIT_MESSAGE);
       newBalance = current + amount;
@@ -6897,6 +6921,7 @@ export async function createSale(
       .for("update");
     const customer = rows[0];
     if (!customer) throw new Error("Cliente não pertence a esta loja");
+    if (customer.status === "active") await assertFiadoNotOverdueInTx(tx, customer);
     const decision = fiadoChargeDecision({
       amount,
       balance: Number(customer.balance),
@@ -6924,6 +6949,576 @@ export async function createSale(
       .where(and(eq(customers.id, customer.id), eq(customers.storeId, sale.storeId)));
     return saleId;
   });
+}
+
+
+/**
+ * An order bought on store credit never passes through Pediu's PIX, so the
+ * platform's commission is recorded at delivery as a debit of the store,
+ * netted in its next payout. Recorded once per order.
+ */
+async function recordFiadoCommissionInTx(
+  tx: DbTx,
+  order: Pick<Order, "id" | "storeId" | "total">,
+  paymentId: number,
+) {
+  const reference = `order:${order.id}:fiado-commission`;
+  const [existing] = await tx
+    .select({ id: financialLedger.id })
+    .from(financialLedger)
+    .where(eq(financialLedger.referenceId, reference))
+    .limit(1);
+  if (existing) return;
+  const now = new Date();
+  const [rule] = await tx
+    .select()
+    .from(commissionRules)
+    .where(
+      and(
+        or(
+          eq(commissionRules.storeId, order.storeId),
+          isNull(commissionRules.storeId),
+        ),
+        lte(commissionRules.activeFrom, now),
+        or(isNull(commissionRules.activeUntil), gt(commissionRules.activeUntil, now)),
+      ),
+    )
+    .orderBy(desc(commissionRules.storeId), desc(commissionRules.activeFrom))
+    .limit(1);
+  const totalCents = Math.round(Number(order.total) * 100);
+  const commissionAmount = formatCents(calculateCommissionCents(totalCents, rule));
+  if (Number(commissionAmount) <= 0) return;
+  await tx.insert(commissionEntries).values({
+    orderId: order.id,
+    paymentId,
+    ruleId: rule?.id,
+    grossAmount: order.total,
+    commissionAmount,
+  });
+  await tx.insert(financialLedger).values({
+    storeId: order.storeId,
+    orderId: order.id,
+    paymentId,
+    type: "commission",
+    direction: "debit",
+    amount: commissionAmount,
+    referenceId: reference,
+    note: "Comissão da plataforma sobre pedido no fiado",
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Store credit (fiado) policy: see server/domain/fiado-policy.ts.
+// ---------------------------------------------------------------------------
+
+async function fiadoLedgerInTx(tx: DbTx, customerId: number) {
+  return tx
+    .select({
+      id: ledgerEntries.id,
+      type: ledgerEntries.type,
+      amount: ledgerEntries.amount,
+      createdAt: ledgerEntries.createdAt,
+    })
+    .from(ledgerEntries)
+    .where(eq(ledgerEntries.customerId, customerId))
+    .orderBy(asc(ledgerEntries.createdAt), asc(ledgerEntries.id));
+}
+
+/** New purchases on credit stop while a due date passed with money open. */
+async function assertFiadoNotOverdueInTx(
+  tx: DbTx,
+  customer: Pick<Customer, "id" | "dueDay">,
+) {
+  const status = fiadoAccountStatus(
+    await fiadoLedgerInTx(tx, customer.id),
+    customer.dueDay,
+  );
+  if (status.overdue) throw new Error(overdueMessage(status));
+}
+
+/**
+ * A cancelled order bought on credit leaves the customer's debt: the purchase
+ * is reversed once, with the order's number, and the fiado payment is closed.
+ */
+async function reverseFiadoForOrderInTx(tx: DbTx, orderId: number) {
+  const [payment] = await tx
+    .select({ id: payments.id, status: payments.status })
+    .from(payments)
+    .where(and(eq(payments.orderId, orderId), eq(payments.method, "fiado")))
+    .limit(1);
+  if (!payment) return;
+  const charges = await tx
+    .select()
+    .from(ledgerEntries)
+    .where(eq(ledgerEntries.orderId, orderId));
+  const charge = charges.find((entry) => entry.type === "credit");
+  if (!charge || charges.some((entry) => entry.type === "reversal")) {
+    if (payment.status === "paid")
+      await tx
+        .update(payments)
+        .set({ status: "cancelled" })
+        .where(eq(payments.id, payment.id));
+    return;
+  }
+  const [customer] = await tx
+    .select()
+    .from(customers)
+    .where(eq(customers.id, charge.customerId))
+    .limit(1)
+    .for("update");
+  if (!customer) return;
+  const amount = Number(charge.amount);
+  const newBalance = Math.max(0, Number(customer.balance) - amount).toFixed(2);
+  await tx.insert(ledgerEntries).values({
+    storeId: charge.storeId,
+    customerId: charge.customerId,
+    orderId,
+    type: "reversal",
+    amount: amount.toFixed(2),
+    balanceAfter: newBalance,
+    note: `Pedido #${orderId} cancelado`,
+  });
+  await tx
+    .update(customers)
+    .set({ balance: newBalance })
+    .where(eq(customers.id, customer.id));
+  await tx
+    .update(payments)
+    .set({ status: "cancelled" })
+    .where(eq(payments.id, payment.id));
+}
+
+export async function getFiadoLateFeePercent(storeId: number): Promise<number> {
+  const db = await getDb();
+  if (!db) return 0;
+  try {
+    const [row] = await db
+      .select({ percent: storeOps.fiadoLateFeePercent })
+      .from(storeOps)
+      .where(eq(storeOps.storeId, storeId))
+      .limit(1);
+    return clampLateFeePercent(row?.percent);
+  } catch (error) {
+    if (isUndefinedColumn(error)) return 0;
+    throw error;
+  }
+}
+
+export async function setFiadoLateFeePercent(storeId: number, percent: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const value = clampLateFeePercent(percent).toFixed(2);
+  await db
+    .insert(storeOps)
+    .values({ storeId, fiadoLateFeePercent: value })
+    .onConflictDoUpdate({
+      target: storeOps.storeId,
+      set: { fiadoLateFeePercent: value, updatedAt: new Date() },
+    });
+  return Number(value);
+}
+
+export async function setCustomerDueDay(
+  storeId: number,
+  customerId: number,
+  dueDay: number,
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db
+    .update(customers)
+    .set({ dueDay: clampDueDay(dueDay) })
+    .where(and(eq(customers.id, customerId), eq(customers.storeId, storeId)));
+}
+
+/** All ledger entries of these accounts, oldest first, grouped by account. */
+export async function listFiadoLedgerByCustomer(
+  customerIds: number[],
+): Promise<Map<number, LedgerEntry[]>> {
+  const grouped = new Map<number, LedgerEntry[]>();
+  const ids = [...new Set(customerIds)];
+  if (!ids.length) return grouped;
+  const db = await getDb();
+  if (!db) return grouped;
+  const rows = await db
+    .select()
+    .from(ledgerEntries)
+    .where(inArray(ledgerEntries.customerId, ids))
+    .orderBy(asc(ledgerEntries.createdAt), asc(ledgerEntries.id));
+  for (const row of rows) {
+    const list = grouped.get(row.customerId) ?? [];
+    list.push(row);
+    grouped.set(row.customerId, list);
+  }
+  return grouped;
+}
+
+export async function setFiadoInvite(
+  storeId: number,
+  customerId: number,
+  code: string,
+  expiresAt: Date,
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [customer] = await db
+    .select()
+    .from(customers)
+    .where(and(eq(customers.id, customerId), eq(customers.storeId, storeId)))
+    .limit(1);
+  if (!customer) throw new Error("Cliente não encontrado");
+  if (customer.userId && customer.acceptedAt)
+    throw new Error("Este cliente já usa o fiado pelo app");
+  if (Number(customer.creditLimit) <= 0) throw new Error(NO_FIADO_LIMIT_MESSAGE);
+  await db
+    .update(customers)
+    .set({ inviteCode: code, inviteExpiresAt: expiresAt })
+    .where(eq(customers.id, customerId));
+}
+
+export async function getFiadoInvite(code: string, now = new Date()) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const [row] = await db
+    .select({ customer: customers, storeName: stores.name })
+    .from(customers)
+    .innerJoin(stores, eq(stores.id, customers.storeId))
+    .where(eq(customers.inviteCode, code))
+    .limit(1);
+  if (!row) return undefined;
+  if (!row.customer.inviteExpiresAt || row.customer.inviteExpiresAt < now)
+    return undefined;
+  return {
+    customerId: row.customer.id,
+    storeId: row.customer.storeId,
+    storeName: row.storeName,
+    customerName: row.customer.name,
+    creditLimit: row.customer.creditLimit,
+    dueDay: row.customer.dueDay,
+    lateFeePercent: await getFiadoLateFeePercent(row.customer.storeId),
+  };
+}
+
+export async function acceptFiadoInvite(userId: number, code: string, now = new Date()) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.transaction(async (tx) => {
+    const [customer] = await tx
+      .select()
+      .from(customers)
+      .where(eq(customers.inviteCode, code))
+      .limit(1)
+      .for("update");
+    if (!customer || !customer.inviteExpiresAt || customer.inviteExpiresAt < now)
+      throw new Error("Esse código não vale mais. Peça um novo à loja.");
+    const [other] = await tx
+      .select({ id: customers.id })
+      .from(customers)
+      .where(
+        and(
+          eq(customers.storeId, customer.storeId),
+          eq(customers.userId, userId),
+        ),
+      )
+      .limit(1);
+    if (other && other.id !== customer.id)
+      throw new Error("Você já tem fiado nesta loja");
+    await tx
+      .update(customers)
+      .set({
+        userId,
+        acceptedAt: now,
+        inviteCode: null,
+        inviteExpiresAt: null,
+      })
+      .where(eq(customers.id, customer.id));
+    return { customerId: customer.id, storeId: customer.storeId };
+  });
+}
+
+export async function listFiadoAccountsForUser(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({ customer: customers, storeName: stores.name })
+    .from(customers)
+    .innerJoin(stores, eq(stores.id, customers.storeId))
+    .where(and(eq(customers.userId, userId), sql`${customers.acceptedAt} is not null`))
+    .orderBy(asc(stores.name));
+}
+
+export async function getFiadoAccountForUser(userId: number, customerId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const [row] = await db
+    .select({ customer: customers, storeName: stores.name })
+    .from(customers)
+    .innerJoin(stores, eq(stores.id, customers.storeId))
+    .where(
+      and(
+        eq(customers.id, customerId),
+        eq(customers.userId, userId),
+        sql`${customers.acceptedAt} is not null`,
+      ),
+    )
+    .limit(1);
+  return row;
+}
+
+export async function createFiadoPayment(input: {
+  storeId: number;
+  customerId: number;
+  userId: number;
+  amount: string;
+  idempotencyKey: string;
+}): Promise<FiadoPayment> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [created] = await db
+    .insert(fiadoPayments)
+    .values({ ...input, externalReference: `pediu-fiado-pending-${input.idempotencyKey}`.slice(0, 80) })
+    .returning();
+  const externalReference = `pediu-fiado-${created.id}`;
+  await db
+    .update(fiadoPayments)
+    .set({ externalReference })
+    .where(eq(fiadoPayments.id, created.id));
+  return { ...created, externalReference };
+}
+
+export async function attachFiadoPaymentCharge(
+  id: number,
+  charge: { providerTransactionId: string; qrCode: string; qrCodeBase64?: string },
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db
+    .update(fiadoPayments)
+    .set({
+      providerTransactionId: charge.providerTransactionId,
+      qrCode: charge.qrCode,
+      qrCodeBase64: charge.qrCodeBase64 ?? null,
+    })
+    .where(eq(fiadoPayments.id, id));
+}
+
+export async function getFiadoPaymentByProvider(providerTransactionId: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const [row] = await db
+    .select()
+    .from(fiadoPayments)
+    .where(eq(fiadoPayments.providerTransactionId, providerTransactionId))
+    .limit(1);
+  return row;
+}
+
+export async function getFiadoPaymentForUser(userId: number, id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const [row] = await db
+    .select()
+    .from(fiadoPayments)
+    .where(and(eq(fiadoPayments.id, id), eq(fiadoPayments.userId, userId)))
+    .limit(1);
+  return row;
+}
+
+/** PIX charges for store credit that were never paid and have expired. */
+export async function listExpiredFiadoPayments(now = new Date()) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select()
+    .from(fiadoPayments)
+    .where(
+      and(
+        eq(fiadoPayments.status, "pending"),
+        lte(fiadoPayments.createdAt, new Date(now.getTime() - PIX_TTL_MS)),
+      ),
+    )
+    .limit(50);
+}
+
+/**
+ * Moves a fiado PIX payment to its new status. When it becomes paid, the
+ * amount comes off the customer's account (never below zero; anything above
+ * the balance is recorded for the store to give back) and the store's
+ * receivable is recorded for the payout.
+ */
+export async function applyFiadoPaymentStatus(input: {
+  paymentId: number;
+  status: "paid" | "failed" | "cancelled";
+}): Promise<{ changed: boolean; becamePaid: boolean; overpaid: string }> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.transaction(async (tx) => {
+    const [payment] = await tx
+      .select()
+      .from(fiadoPayments)
+      .where(eq(fiadoPayments.id, input.paymentId))
+      .limit(1)
+      .for("update");
+    if (!payment || payment.status !== "pending")
+      return { changed: false, becamePaid: false, overpaid: "0.00" };
+    await tx
+      .update(fiadoPayments)
+      .set({
+        status: input.status,
+        ...(input.status === "paid" ? { paidAt: new Date() } : {}),
+      })
+      .where(eq(fiadoPayments.id, payment.id));
+    if (input.status !== "paid")
+      return { changed: true, becamePaid: false, overpaid: "0.00" };
+
+    const [customer] = await tx
+      .select()
+      .from(customers)
+      .where(eq(customers.id, payment.customerId))
+      .limit(1)
+      .for("update");
+    const amount = Number(payment.amount);
+    const balance = Number(customer?.balance ?? 0);
+    const applied = Math.min(amount, balance);
+    const overpaid = Math.max(0, amount - applied);
+    if (customer && applied > 0) {
+      const newBalance = (balance - applied).toFixed(2);
+      await tx.insert(ledgerEntries).values({
+        storeId: payment.storeId,
+        customerId: payment.customerId,
+        type: "payment",
+        amount: applied.toFixed(2),
+        balanceAfter: newBalance,
+        note: "Pagamento por PIX no app",
+      });
+      await tx
+        .update(customers)
+        .set({ balance: newBalance })
+        .where(eq(customers.id, customer.id));
+    }
+    const reference = `fiado-payment:${payment.id}:receivable`;
+    const [existing] = await tx
+      .select({ id: financialLedger.id })
+      .from(financialLedger)
+      .where(eq(financialLedger.referenceId, reference))
+      .limit(1);
+    if (!existing) {
+      await tx.insert(financialLedger).values({
+        storeId: payment.storeId,
+        type: "receivable",
+        direction: "credit",
+        amount: amount.toFixed(2),
+        referenceId: reference,
+        note:
+          overpaid > 0
+            ? `Fiado pago por PIX; R$ ${overpaid.toFixed(2)} acima do saldo para devolver ao cliente`
+            : "Fiado pago por PIX no app",
+      });
+    }
+    return { changed: true, becamePaid: true, overpaid: overpaid.toFixed(2) };
+  });
+}
+
+/** Accounts linked in the app with money open: the reminder sweep reads these. */
+export async function listFiadoAccountsForNotices() {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      customer: customers,
+      storeName: stores.name,
+      ownerId: stores.ownerId,
+    })
+    .from(customers)
+    .innerJoin(stores, eq(stores.id, customers.storeId))
+    .where(
+      and(
+        sql`${customers.userId} is not null`,
+        sql`${customers.acceptedAt} is not null`,
+        gt(customers.balance, "0"),
+      ),
+    )
+    .limit(1000);
+}
+
+/** Records a notice once per account, due date and kind; false if it was already sent. */
+export async function claimFiadoNotice(
+  customerId: number,
+  dueDate: string,
+  kind: "reminder_before" | "reminder_due" | "overdue",
+): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const inserted = await db
+    .insert(fiadoNotices)
+    .values({ customerId, dueDate, kind })
+    .onConflictDoNothing()
+    .returning({ id: fiadoNotices.id });
+  return inserted.length > 0;
+}
+
+/**
+ * The store's late fee for one passed due date, charged once. It reads the
+ * account again inside the transaction, so a payment made meanwhile counts.
+ */
+export async function applyFiadoLateFee(
+  customerId: number,
+  dueDate: string,
+  percent: number,
+  now = new Date(),
+): Promise<string | null> {
+  const db = await getDb();
+  if (!db) return null;
+  return db.transaction(async (tx) => {
+    const [customer] = await tx
+      .select()
+      .from(customers)
+      .where(eq(customers.id, customerId))
+      .limit(1)
+      .for("update");
+    if (!customer) return null;
+    const status: FiadoAccountStatus = fiadoAccountStatus(
+      await fiadoLedgerInTx(tx, customer.id),
+      customer.dueDay,
+      now,
+    );
+    if (!status.overdue || status.overdueSince !== dueDate) return null;
+    const fee = lateFeeCents(status.overduePrincipal, percent);
+    if (fee <= 0) return null;
+    const claimed = await tx
+      .insert(fiadoNotices)
+      .values({ customerId, dueDate, kind: "late_fee" })
+      .onConflictDoNothing()
+      .returning({ id: fiadoNotices.id });
+    if (!claimed.length) return null;
+    const amount = (fee / 100).toFixed(2);
+    const newBalance = (Number(customer.balance) + fee / 100).toFixed(2);
+    await tx.insert(ledgerEntries).values({
+      storeId: customer.storeId,
+      customerId: customer.id,
+      type: "late_fee",
+      amount,
+      balanceAfter: newBalance,
+      note: `Multa do vencimento de ${dueDate.slice(8, 10)}/${dueDate.slice(5, 7)}`,
+    });
+    await tx
+      .update(customers)
+      .set({ balance: newBalance })
+      .where(eq(customers.id, customer.id));
+    return amount;
+  });
+}
+
+/** Every store's fiado accounts, for the admin's totals per store. */
+export async function listFiadoAccountsForAdmin() {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({ customer: customers, storeName: stores.name })
+    .from(customers)
+    .innerJoin(stores, eq(stores.id, customers.storeId))
+    .orderBy(asc(stores.name))
+    .limit(2000);
 }
 
 export async function registerPushToken(input: InsertPushToken): Promise<void> {
