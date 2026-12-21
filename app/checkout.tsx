@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { fiadoMoney, fiadoShortDate } from "@/lib/fiado-copy";
 import { MaterialIcons } from "@expo/vector-icons";
 import { BackHandler, Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
@@ -33,7 +34,7 @@ import { useCart } from "@/providers/cart-provider";
 import { trpc } from "@/lib/trpc";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
 
-type PaymentMethod = "pix" | "cash" | "card_credit" | "card_debit";
+type PaymentMethod = "pix" | "cash" | "card_credit" | "card_debit" | "fiado";
 type Fulfillment = "standard" | "flash";
 
 const TIP_OPTIONS = [0, 2, 5, 8] as const;
@@ -347,6 +348,12 @@ export default function CheckoutScreen() {
     if (paymentMethod === "card_credit" && quote.data && !quote.data.cardCredit)
       setPaymentMethod("pix");
     if (paymentMethod === "card_debit" && quote.data && !quote.data.cardDebit)
+      setPaymentMethod("pix");
+    if (
+      paymentMethod === "fiado" &&
+      quote.data &&
+      (!quote.data.fiado || quote.data.fiado.blockedReason)
+    )
       setPaymentMethod("pix");
   }, [paymentMethod, quote.data]);
 
@@ -1064,6 +1071,9 @@ export default function CheckoutScreen() {
               ...(quote.data?.cardDebit
                 ? ([["card_debit", "Débito na entrega"]] as const)
                 : []),
+              ...(quote.data?.fiado && !quote.data.fiado.blockedReason
+                ? ([["fiado", "Fiado da loja"]] as const)
+                : []),
             ] as const
           ).map(([method, label]) => (
             <Pressable
@@ -1102,6 +1112,16 @@ export default function CheckoutScreen() {
         </View>
         {paymentMethod === "card_credit" || paymentMethod === "card_debit" ? (
           <Text style={s.muted}>O motoboy leva a maquininha. Você paga na entrega.</Text>
+        ) : null}
+        {paymentMethod === "fiado" && quote.data?.fiado ? (
+          <Text style={s.muted}>
+            Vai para a sua conta na loja e vence em{" "}
+            {fiadoShortDate(quote.data.fiado.dueDateForToday)}. Disponível:{" "}
+            {fiadoMoney(quote.data.fiado.available)}.
+          </Text>
+        ) : null}
+        {quote.data?.fiado?.blockedReason ? (
+          <Text style={s.muted}>{quote.data.fiado.blockedReason}</Text>
         ) : null}
         {quote.data?.feeMode === "distance" ? (
           <Text style={s.muted}>

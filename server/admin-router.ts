@@ -20,6 +20,7 @@ import * as moderation from "./review-moderation";
 import { courierIdentityProblems, missingChecklistItems, todayInBrazil } from "../shared/courier-checks";
 import { lookupPlate } from "./plate-lookup";
 import { reviewReportReasonLabel } from "../shared/review-reports";
+import { fiadoAccountStatus } from "./domain/fiado-policy";
 
 const pagination = z.object({
   limit: z.number().int().min(1).max(100).default(50),
@@ -384,6 +385,57 @@ export const adminRouter = router({
   credit: adminProcedure
     .input(pagination)
     .query(({ input }) => db.listAdminCustomers(input.limit, input.offset)),
+
+  /** Store credit per store: totals and overdue accounts, no customer names. */
+  creditOverview: adminProcedure.query(async () => {
+    const accounts = await db.listFiadoAccountsForAdmin();
+    const ledger = await db.listFiadoLedgerByCustomer(
+      accounts.map((row) => row.customer.id),
+    );
+    const stores = new Map<
+      number,
+      {
+        storeId: number;
+        storeName: string;
+        accounts: number;
+        linked: number;
+        open: number;
+        overdueAccounts: number;
+        overdue: number;
+        limits: number;
+      }
+    >();
+    for (const { customer, storeName } of accounts) {
+      const row = stores.get(customer.storeId) ?? {
+        storeId: customer.storeId,
+        storeName,
+        accounts: 0,
+        linked: 0,
+        open: 0,
+        overdueAccounts: 0,
+        overdue: 0,
+        limits: 0,
+      };
+      const status = fiadoAccountStatus(ledger.get(customer.id) ?? [], customer.dueDay);
+      row.accounts += 1;
+      if (customer.userId && customer.acceptedAt) row.linked += 1;
+      row.open += Number(customer.balance);
+      row.limits += Number(customer.creditLimit);
+      if (status.overdue) {
+        row.overdueAccounts += 1;
+        row.overdue += Number(status.balance);
+      }
+      stores.set(customer.storeId, row);
+    }
+    return [...stores.values()]
+      .sort((a, b) => b.overdue - a.overdue || b.open - a.open)
+      .map((row) => ({
+        ...row,
+        open: row.open.toFixed(2),
+        overdue: row.overdue.toFixed(2),
+        limits: row.limits.toFixed(2),
+      }));
+  }),
 
   ledger: adminProcedure
     .input(pagination)

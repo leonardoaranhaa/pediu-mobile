@@ -165,8 +165,13 @@ export function paymentMethodLabel(method: string | null | undefined) {
 export function paymentLabelWithChange(
   method: string | null | undefined,
   changeFor: string | number | null | undefined,
+  /** Fiado: what the store pays the courier at pickup (delivery fee + tip). */
+  courierDue?: number,
 ) {
   const label = paymentMethodLabel(method);
+  if (method === "fiado" && courierDue && courierDue > 0) {
+    return `${label} · pague R$ ${courierDue.toFixed(2).replace(".", ",")} ao motoboy na retirada`;
+  }
   const amount = Number(changeFor);
   if (method === "cash" && Number.isFinite(amount) && amount > 0) {
     return `${label} · troco para R$ ${amount.toFixed(2).replace(".", ",")}`;

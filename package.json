@@ -29,6 +29,7 @@
     "go-live:concurrency": "tsx scripts/go-live-concurrency.ts",
     "go-live:coupons": "tsx scripts/go-live-coupons.ts",
     "go-live:fiado-concurrency": "tsx scripts/go-live-fiado-concurrency.ts",
+    "go-live:fiado-policy": "tsx scripts/go-live-fiado-policy.ts",
     "go-live:finance": "tsx scripts/go-live-finance.ts",
     "go-live:flash-loyalty": "tsx scripts/go-live-flash-loyalty.ts",
     "go-live:cors-security": "tsx scripts/go-live-cors-security.ts",

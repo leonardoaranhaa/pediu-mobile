@@ -69,10 +69,12 @@ const server = createServer(async (request, response) => {
     try {
       const body = await readJson(request);
       const orderMatch = body.external_reference?.match(/^pediu-order-(\d+)$/);
+      // Store credit paid by PIX: a separate id range keeps it apart from orders.
+      const fiadoMatch = body.external_reference?.match(/^pediu-fiado-(\d+)$/);
       const amount = Number(body.transaction_amount);
       if (
         body.payment_method_id !== "pix" ||
-        !orderMatch ||
+        (!orderMatch && !fiadoMatch) ||
         !Number.isFinite(amount) ||
         amount <= 0
       ) {
@@ -89,7 +91,9 @@ const server = createServer(async (request, response) => {
         }
       }
 
-      const id = orderMatch[1]!;
+      const id = orderMatch
+        ? orderMatch[1]!
+        : String(7_000_000 + Number(fiadoMatch![1]));
       const payment: FakePayment = {
         id,
         status: "pending",

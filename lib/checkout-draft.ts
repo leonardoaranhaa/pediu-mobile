@@ -4,7 +4,7 @@
  * (QA R2-19, R2-34). Only for the same store and for a day; cleared when the
  * order is placed.
  */
-export type CheckoutPaymentMethod = "pix" | "cash" | "card_credit" | "card_debit";
+export type CheckoutPaymentMethod = "pix" | "cash" | "card_credit" | "card_debit" | "fiado";
 
 export type CheckoutDraft = {
   storeId: number;
@@ -27,7 +27,7 @@ export const CHECKOUT_DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export const checkoutDraftKey = (userId: number) => `pediu:checkout:user:${userId}:v1`;
 
-const PAYMENT_METHODS: readonly CheckoutPaymentMethod[] = ["pix", "cash", "card_credit", "card_debit"];
+const PAYMENT_METHODS: readonly CheckoutPaymentMethod[] = ["pix", "cash", "card_credit", "card_debit", "fiado"];
 
 /** The saved draft for this store, or null when there is none, it is old or it is broken. */
 export function parseCheckoutDraft(

@@ -89,7 +89,7 @@ describe("saved checkout choices (R2-19, R2-34)", () => {
   it("falls back to safe values for unknown fields", () => {
     expect(
       parseCheckoutDraft(
-        saved({ paymentMethod: "fiado", tipAmount: -3, fulfillment: "rocket", fulfillmentMode: "drone" }),
+        saved({ paymentMethod: "boleto", tipAmount: -3, fulfillment: "rocket", fulfillmentMode: "drone" }),
         7,
         now,
       ),
@@ -99,6 +99,10 @@ describe("saved checkout choices (R2-19, R2-34)", () => {
       fulfillment: "standard",
       fulfillmentMode: "delivery",
     });
+  });
+
+  it("keeps store credit as a saved choice; checkout drops it if the store has none", () => {
+    expect(parseCheckoutDraft(saved({ paymentMethod: "fiado" }), 7, now)?.paymentMethod).toBe("fiado");
   });
 
   it("is kept per account", () => {

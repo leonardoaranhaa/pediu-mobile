@@ -53,6 +53,12 @@ import { opensOnAdminPanel } from "@/lib/guest-access";
 import { MAP_OFFLINE_MESSAGE, placeAddressOnMap } from "@/lib/address-lookup";
 import { StoreReviewBanner } from "@/components/store-review-banner";
 import {
+  FiadoAccountPanel,
+  FiadoLateFeeSetting,
+  fiadoStatusLine,
+  type StoreFiadoCustomer,
+} from "@/components/fiado-store-panel";
+import {
   DOCK_LABEL_MAX_SCALE,
   bottomSafeInset,
   dockLayout,
@@ -179,7 +185,7 @@ type SavedAddress = {
   isDefault: number;
 };
 
-type SellerCustomer = {
+type SellerCustomer = StoreFiadoCustomer & {
   id: number;
   name: string;
   phone: string | null;
@@ -1611,6 +1617,7 @@ export default function HomeScreen() {
                     setClientLimitMutation.isPending ||
                     blockClientMutation.isPending
                   }
+                  onChanged={() => void clientsQuery.refetch()}
                 />
               )}
               {sellerTab === "settings" && (
@@ -5811,6 +5818,7 @@ function SellerClients({
   onSetLimit,
   onBlock,
   busy,
+  onChanged,
 }: {
   customers: SellerCustomer[];
   onCreate: (input: {
@@ -5823,6 +5831,7 @@ function SellerClients({
   onSetLimit: (customerId: number, creditLimit: string) => void;
   onBlock: (customerId: number, blocked: boolean) => void;
   busy: boolean;
+  onChanged: () => void;
 }) {
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
@@ -5872,8 +5881,8 @@ function SellerClients({
         </Pressable>
       </View>
       <Text style={styles.muted}>
-        Aqui ficam os clientes do fiado, que você cadastra. Quem pede pelo app
-        aparece em Pedidos.
+        Aqui ficam os clientes do fiado, que você cadastra. Toque em um cliente
+        para gerar o código que libera o fiado também nos pedidos pelo app.
       </Text>
       <View style={clientStyles.summary}>
         <View>
@@ -5888,6 +5897,7 @@ function SellerClients({
           color={COLORS.orange}
         />
       </View>
+      <FiadoLateFeeSetting />
       {showForm ? (
         <View style={clientStyles.form}>
           <Text style={styles.sectionTitle}>Novo cliente</Text>
@@ -5980,6 +5990,14 @@ function SellerClients({
                 {customer.phone ? (
                   <Text style={styles.muted}>{customer.phone}</Text>
                 ) : null}
+                <Text
+                  style={[
+                    styles.muted,
+                    customer.fiado?.overdue ? { color: COLORS.danger, fontWeight: "700" } : null,
+                  ]}
+                >
+                  {fiadoStatusLine(customer)}
+                </Text>
                 {selected ? (
                   <View style={clientStyles.inlineActions}>
                     <TextInput
@@ -5994,10 +6012,20 @@ function SellerClients({
                     <Pressable
                       style={clientStyles.smallAction}
                       disabled={busy}
-                      onPress={() => {
+                      onPress={async () => {
                         const value = selectedLimit.replace(",", ".").trim();
-                        if (/^\d+(\.\d{1,2})?$/.test(value))
-                          onSetLimit(customer.id, value);
+                        if (!/^\d+(\.\d{1,2})?$/.test(value)) return;
+                        if (
+                          Number(value) > Number(customer.suggestedLimit) &&
+                          Number(value) > Number(customer.creditLimit) &&
+                          !(await confirmAction({
+                            title: "Limite acima do sugerido",
+                            message: `O limite sugerido para ${customer.name} é de R$ ${Number(customer.suggestedLimit).toFixed(2).replace(".", ",")}. Ele cresce a cada dois vencimentos pagos em dia. Quer salvar R$ ${Number(value).toFixed(2).replace(".", ",")} mesmo assim?`,
+                            confirmText: "Salvar limite",
+                          }))
+                        )
+                          return;
+                        onSetLimit(customer.id, value);
                       }}
                     >
                       <Text style={clientStyles.smallActionText}>
@@ -6017,6 +6045,9 @@ function SellerClients({
                       </Text>
                     </Pressable>
                   </View>
+                ) : null}
+                {selected ? (
+                  <FiadoAccountPanel customer={customer} onChanged={onChanged} />
                 ) : null}
               </View>
               <Pressable

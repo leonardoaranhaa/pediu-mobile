@@ -31,6 +31,7 @@ import { confirmSignOut } from "@/lib/confirm";
 import {
   collectOnDeliveryCopy,
   collectsOnDelivery,
+  fiadoCourierLine,
   courierRequestNotice,
   deliveryConfirmationGap,
   isNetworkFailure,
@@ -120,6 +121,8 @@ function offerPaymentLine(offer: CourierOffer) {
     changeFor: offer.changeFor,
   });
   if (collect) return collect.offer;
+  if (offer.paymentMethod === "fiado")
+    return fiadoCourierLine({ deliveryFee: offer.deliveryFee, tipAmount: offer.tipAmount });
   return offer.paymentMethod === "card_credit"
     ? "Crédito na entrega · maquininha"
     : offer.paymentMethod === "card_debit"
@@ -1318,7 +1321,12 @@ export default function CourierHomePage() {
         ? "Débito na entrega · maquininha"
         : current?.paymentMethod === "pix"
           ? "PIX"
-          : "Pagamento já combinado com a loja";
+          : current?.paymentMethod === "fiado"
+            ? fiadoCourierLine({
+                deliveryFee: current.order.deliveryFeeSnapshot,
+                tipAmount: current.order.tipAmount,
+              })
+            : "Pagamento já combinado com a loja";
 
   const codeReady = /^\d{4}$/.test(deliveryCode);
   const confirmGap = current

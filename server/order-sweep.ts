@@ -1,4 +1,5 @@
 import { sweepAccountRoles } from "./account-role-sweep";
+import { runFiadoSweep } from "./fiado-sweep";
 import { expireStaleInventoryReservations, listExpiredCreditPurchases, listRecentCancelledPix, applyCreditPurchaseStatus } from "./db";
 import { orderAcceptTimeoutMs } from "./domain/order-accept";
 import { cancelMercadoPagoPayment } from "./payments";
@@ -55,6 +56,7 @@ export function startOrderMaintenanceSweeper() {
     void sweepAccountRoles().catch((error) => {
       console.warn("[Orders] Account sweep failed", error);
     });
+    void runFiadoSweep();
   };
   const timer = setInterval(run, 60_000);
   const handle = timer as { unref?: () => void };
