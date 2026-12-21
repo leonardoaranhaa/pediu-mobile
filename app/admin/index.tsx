@@ -1,11 +1,13 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
 import { AdminGate, AdminListState } from "@/components/admin/admin-ui";
 import { Card, Page, Row, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
+import { sendAppTestError } from "@/lib/_core/sentry";
 import { formatBrl } from "@/shared/admin-audit";
 import { THEMED_TOKENS } from "@/lib/themed-tokens";
 import { themedStyleSheet } from "@/lib/themed-style-sheet";
@@ -26,6 +28,23 @@ export default function AdminDashboard() {
   const { user, loading: authLoading } = useAuth();
   const isAdmin = user?.role === "admin";
   const overview = trpc.admin.overview.useQuery(undefined, { enabled: isAdmin, staleTime: 15_000 });
+  const sentryTest = trpc.system.sentryTest.useMutation();
+  const [sentryResult, setSentryResult] = useState<string | null>(null);
+
+  const runSentryTest = async () => {
+    const appSent = sendAppTestError();
+    let serverSent = false;
+    try {
+      serverSent = (await sentryTest.mutateAsync()).sent;
+    } catch {
+      serverSent = false;
+    }
+    setSentryResult(
+      `App: ${appSent ? "erro de teste enviado" : "monitoramento desligado"} · Servidor: ${
+        serverSent ? "erro de teste enviado" : "monitoramento desligado"
+      }`,
+    );
+  };
 
   if (authLoading || !isAdmin)
     return <AdminGate title="Painel do Pediu" loading={authLoading} allowed={isAdmin}>{null}</AdminGate>;
@@ -83,6 +102,25 @@ export default function AdminDashboard() {
       <Row icon="outlined-flag" title="Denúncias" subtitle={data ? `${data.openReviewReports} aguardando · avaliações denunciadas` : "Avaliações denunciadas por clientes e lojas"} onPress={() => router.push("/admin/reports" as never)} />
       <Row icon="security" title="Auditoria" subtitle="Quem decidiu o quê, e por quê" onPress={() => router.push("/admin/audit")} />
       <Row icon="auto-awesome" title="Inteligência e créditos" subtitle="Modelos, preço, uso por loja e anúncios" onPress={() => router.push("/admin/intelligence" as never)} />
+
+      <Card>
+        <Text style={s.sectionTitle}>Monitoramento de erros</Text>
+        <Text style={s.muted}>
+          Envia um erro de teste do app e do servidor para o Sentry. Use depois de configurar as chaves.
+        </Text>
+        <Pressable
+          onPress={runSentryTest}
+          disabled={sentryTest.isPending}
+          style={styles.linkChip}
+          accessibilityRole="button"
+          accessibilityLabel="Enviar erro de teste"
+        >
+          <Text style={styles.linkChipText}>
+            {sentryTest.isPending ? "Enviando..." : "Enviar erro de teste"}
+          </Text>
+        </Pressable>
+        {sentryResult ? <Text style={s.muted}>{sentryResult}</Text> : null}
+      </Card>
 
       <Card>
         <Text style={s.sectionTitle}>O que está no ar</Text>
