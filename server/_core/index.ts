@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { initServerSentry, captureServerError, isServerSentryEnabled, Sentry } from "./sentry";
 import express from "express";
 import { createServer } from "http";
 import net from "net";
@@ -42,6 +43,7 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 
 async function startServer() {
   assertRuntimeConfig();
+  initServerSentry();
   const app = express();
   app.set("trust proxy", 1);
   const server = createServer(app);
@@ -144,8 +146,15 @@ async function startServer() {
     createExpressMiddleware({
       router: appRouter,
       createContext,
+      onError: ({ error, path }) => {
+        captureServerError(error.cause ?? error, { procedure: path, code: error.code });
+      },
     }),
   );
+
+  if (isServerSentryEnabled()) {
+    Sentry.setupExpressErrorHandler(app);
+  }
 
   const preferredPort = parseInt(process.env.PORT || "3000");
   const port = await findAvailablePort(preferredPort);

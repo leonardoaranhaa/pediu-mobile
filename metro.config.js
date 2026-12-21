@@ -1,7 +1,9 @@
-const { getDefaultConfig } = require("expo/metro-config");
+// Sentry's config is Expo's default plus debug ids that match the app's
+// source maps to its errors.
+const { getSentryExpoConfig } = require("@sentry/react-native/metro");
 const { withNativeWind } = require("nativewind/metro");
 
-const config = getDefaultConfig(__dirname);
+const config = getSentryExpoConfig(__dirname);
 
 module.exports = withNativeWind(config, {
   input: "./global.css",

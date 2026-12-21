@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { notifyOwner } from "./notification";
 import { adminProcedure, publicProcedure, router } from "./trpc";
+import { isServerSentryEnabled, Sentry } from "./sentry";
 
 export const systemRouter = router({
   health: publicProcedure
@@ -26,4 +27,13 @@ export const systemRouter = router({
         success: delivered,
       } as const;
     }),
+
+  /** Sends one test error so the team can check that Sentry receives them. */
+  sentryTest: adminProcedure.mutation(() => {
+    if (!isServerSentryEnabled()) return { sent: false } as const;
+    const eventId = Sentry.captureException(
+      new Error("Teste do monitoramento de erros (servidor)"),
+    );
+    return { sent: true, eventId } as const;
+  }),
 });

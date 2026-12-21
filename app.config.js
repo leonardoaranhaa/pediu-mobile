@@ -29,6 +29,26 @@ const bundleId = rawBundleId
   .replace(/\.+/g, ".")
   .replace(/^\.+|\.+$/g, "")
   .toLowerCase();
+// Sentry: the plugin uploads source maps during EAS builds when SENTRY_ORG,
+// SENTRY_PROJECT and SENTRY_AUTH_TOKEN are set there. Without them the app
+// builds the same and the SDK stays off unless EXPO_PUBLIC_SENTRY_DSN is set.
+/** @type {any[]} */
+const sentryPlugin =
+  process.env.SENTRY_ORG && process.env.SENTRY_PROJECT
+    ? [
+        [
+          "@sentry/react-native/expo",
+          {
+            url: "https://sentry.io/",
+            organization: process.env.SENTRY_ORG,
+            project: process.env.SENTRY_PROJECT,
+          },
+        ],
+      ]
+    : [];
+
+const EAS_PROJECT_ID = "917e88e4-d115-46b5-83b5-11f10348523a";
+
 /** @type {import("expo/config").ExpoConfig} */
 const config = {
   name: "Pediu",
@@ -83,6 +103,14 @@ const config = {
     output: "static",
     favicon: "./assets/images/favicon.png",
   },
+  // EAS Update: JavaScript-only fixes reach installed apps over the air. A
+  // build only takes updates published for its own app version.
+  runtimeVersion: { policy: "appVersion" },
+  updates: {
+    url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
+    checkAutomatically: "ON_LOAD",
+    fallbackToCacheTimeout: 0,
+  },
   plugins: [
     "expo-router",
     "expo-asset",
@@ -136,10 +164,11 @@ const config = {
         },
       },
     ],
+    ...sentryPlugin,
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
   extra: {
-    eas: { projectId: "917e88e4-d115-46b5-83b5-11f10348523a" },
+    eas: { projectId: EAS_PROJECT_ID },
   },
 };
 

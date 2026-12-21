@@ -21,6 +21,7 @@ import {
 import type { EdgeInsets, Metrics, Rect } from "react-native-safe-area-context";
 
 import { trpc, createTRPCClient } from "@/lib/trpc";
+import { initAppSentry } from "@/lib/_core/sentry";
 import {
   initManusRuntime,
   subscribeSafeAreaInsets,
@@ -42,6 +43,8 @@ import {
   onboardingRememberedComplete,
   shouldRedirectToOnboarding,
 } from "@/lib/onboarding-gate";
+
+initAppSentry();
 
 // Keep the native splash up until the first screen is ready; BootSplash takes over
 // from it and hides it once its identical copy has painted.
