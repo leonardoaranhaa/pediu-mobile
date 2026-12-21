@@ -5316,6 +5316,12 @@ export async function enrichOrdersForStore<
         "changeFor" in order
           ? (order as { changeFor?: string | number | null }).changeFor
           : null,
+        method === "fiado" && order.fulfillmentMode === "delivery"
+          ? courierEarning(
+              (order as { deliveryFeeSnapshot?: unknown }).deliveryFeeSnapshot,
+              (order as { tipAmount?: unknown }).tipAmount,
+            )
+          : undefined,
       ),
       ...courierProgressFor(order, courierFacts, now),
     };

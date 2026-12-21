@@ -1,6 +1,6 @@
 // Relative on purpose: vitest resolves this file without the "@/" alias.
 import { friendlyUserMessage } from "./user-message";
-import { formatMoney } from "../shared/pilot-ops";
+import { courierEarning, formatMoney } from "../shared/pilot-ops";
 
 /** Payment the courier takes at the door (cash, or card on the courier's machine). */
 export function collectsOnDelivery(method: string | null | undefined): boolean {
@@ -39,6 +39,18 @@ export function collectOnDeliveryCopy(input: {
     offer: `${kind === "crédito" ? "Crédito" : "Débito"} na entrega · passe ${formatMoney(total)} na maquininha`,
     door: `2. Passe ${formatMoney(total)} no ${kind} na maquininha e marque abaixo`,
   };
+}
+
+/**
+ * An order bought on the store's credit: the customer pays nothing at the
+ * door, and the store pays the courier's delivery fee and tip at pickup.
+ */
+export function fiadoCourierLine(input: {
+  deliveryFee: string | number | null | undefined;
+  tipAmount: string | number | null | undefined;
+}) {
+  const due = courierEarning(input.deliveryFee ?? 0, input.tipAmount ?? 0);
+  return `Fiado da loja · nada a cobrar do cliente · a loja te paga ${formatMoney(due)} na retirada`;
 }
 
 export type DeliveryConfirmationGap = {

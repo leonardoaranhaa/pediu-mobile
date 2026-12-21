@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Text } from "react-native";
-import { Page, Card, ToggleRow, s } from "@/components/pediu-page";
+import { router } from "expo-router";
+import { Page, Card, Row, ToggleRow, s } from "@/components/pediu-page";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppPreferences } from "@/lib/app-preferences";
 import { userFacingError } from "@/lib/user-message";
@@ -42,6 +43,10 @@ export default function PaymentMethodsPage() {
       {blocked ? <Text accessibilityLiveRegion="polite" style={{ color: theme.danger, fontSize: 13, fontWeight: "700" }}>{LAST_PAYMENT_METHOD_MESSAGE}</Text> : null}
       {update.error && !blocked ? <Text accessibilityLiveRegion="polite" style={{ color: theme.danger, fontSize: 13, fontWeight: "700" }}>{userFacingError(update.error)}</Text> : null}
     </Card>
-    <Card><Text style={s.sectionTitle}>Fiado</Text><Text style={s.muted}>A loja precisa liberar o fiado para você. Quando liberar, a opção aparece no pagamento.</Text></Card>
+    <Card>
+      <Text style={s.sectionTitle}>Fiado</Text>
+      <Text style={s.muted}>A loja libera o fiado e te passa um código. Você aceita as regras no app, e a opção aparece no pagamento dessa loja.</Text>
+      <Row icon="account-balance-wallet" title="Minhas contas de fiado" subtitle="Código, extrato, vencimento e PIX" onPress={() => router.push("/account/fiado")} />
+    </Card>
   </Page>;
 }

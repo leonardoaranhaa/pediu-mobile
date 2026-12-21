@@ -9,28 +9,41 @@ import { formatBrl } from "@/shared/admin-audit";
 export default function AdminCreditPage() {
   const { user, loading } = useAuth();
   const allowed = user?.role === "admin";
-  const query = trpc.admin.credit.useQuery({ limit: 50, offset: 0 }, { enabled: allowed });
+  const query = trpc.admin.creditOverview.useQuery(undefined, { enabled: allowed });
+  const totals = (query.data ?? []).reduce(
+    (sum, row) => ({
+      open: sum.open + Number(row.open),
+      overdue: sum.overdue + Number(row.overdue),
+      overdueAccounts: sum.overdueAccounts + row.overdueAccounts,
+    }),
+    { open: 0, overdue: 0, overdueAccounts: 0 },
+  );
 
   return (
     <AdminGate title="Crédito / Fiado" loading={loading} allowed={allowed}>
       <Page title="Crédito / Fiado" eyebrow="PAINEL DO PEDIU">
         <Card>
-          <Text style={s.sectionTitle}>Contas de fiado das lojas</Text>
+          <Text style={s.sectionTitle}>Fiado das lojas</Text>
           <Text style={s.muted}>
-            Cada loja libera fiado para os próprios clientes. Aqui aparecem só essas contas; os pontos do Clube Pediu ficam separados.
+            Cada loja dá o crédito e assume o risco; o Pediu só registra. Aqui aparecem os totais por loja, sem o nome dos clientes. Os pontos do Clube Pediu ficam separados.
           </Text>
+          {query.data?.length ? (
+            <Text style={s.muted}>
+              Em aberto: {formatBrl(totals.open)} · Vencido: {formatBrl(totals.overdue)} em {totals.overdueAccounts} {totals.overdueAccounts === 1 ? "conta" : "contas"}
+            </Text>
+          ) : null}
         </Card>
         <AdminListState
           query={query}
-          what="as contas de fiado"
+          what="o fiado das lojas"
           empty={<EmptyState icon="account-balance-wallet" title="Nenhuma conta de fiado" body="Os lojistas liberam fiado para clientes no painel da loja." />}
         />
-        {query.data?.map((customer) => (
+        {query.data?.map((row) => (
           <Row
-            key={customer.id}
+            key={row.storeId}
             icon="account-balance-wallet"
-            title={customer.name}
-            subtitle={`Loja #${customer.storeId} · deve ${formatBrl(customer.balance)} · limite ${formatBrl(customer.creditLimit)}`}
+            title={row.storeName}
+            subtitle={`${row.accounts} ${row.accounts === 1 ? "conta" : "contas"} (${row.linked} no app) · em aberto ${formatBrl(row.open)} de ${formatBrl(row.limits)} liberados${row.overdueAccounts ? ` · vencido ${formatBrl(row.overdue)} em ${row.overdueAccounts}` : ""}`}
             right={<View />}
           />
         ))}
