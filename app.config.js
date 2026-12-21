@@ -55,11 +55,15 @@ const EAS_PROJECT_ID = "917e88e4-d115-46b5-83b5-11f10348523a";
 // A google-services.json made for another package (for example the old
 // space.manus.pediu.mobile) makes the Android build fail. Use the file only when
 // it lists this app's package; otherwise build without push and say why.
+/**
+ * @param {string} file
+ * @param {string} pkg
+ */
 function googleServicesMatches(file, pkg) {
   try {
     const json = JSON.parse(fs.readFileSync(file, "utf8"));
     return (json.client ?? []).some(
-      (c) => c?.client_info?.android_client_info?.package_name === pkg,
+      (/** @type {any} */ c) => c?.client_info?.android_client_info?.package_name === pkg,
     );
   } catch {
     return false;
