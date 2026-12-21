@@ -34,6 +34,8 @@ export type FiadoLedgerEntryInput = {
   type: string;
   amount: string | number;
   createdAt: Date;
+  /** A reversal of a cancelled order cancels that order's own purchase. */
+  orderId?: number | null;
 };
 
 /** A calendar date in São Paulo, as YYYY-MM-DD. */
@@ -98,6 +100,7 @@ function increases(type: string) {
 
 type OpenCharge = {
   entryId: number;
+  orderId?: number | null;
   type: string;
   createdAt: Date;
   dueDate: LocalDate;
@@ -125,6 +128,7 @@ export function settleCharges(
     if (increases(entry.type)) {
       charges.push({
         entryId: entry.id,
+        orderId: entry.orderId,
         type: entry.type,
         createdAt: entry.createdAt,
         dueDate: dueDateForPurchase(entry.createdAt, dueDay),
@@ -134,6 +138,18 @@ export function settleCharges(
       continue;
     }
     let left = amount;
+    if (entry.type === "reversal" && entry.orderId) {
+      const own = charges.find(
+        (charge) => charge.orderId === entry.orderId && charge.openCents > 0,
+      );
+      if (own) {
+        const used = Math.min(left, own.openCents);
+        own.openCents -= used;
+        left -= used;
+        // A cancelled purchase is not a cycle paid on time or late.
+        if (own.openCents === 0) own.type = "reversed";
+      }
+    }
     for (const charge of charges) {
       if (left <= 0) break;
       if (charge.openCents <= 0) continue;

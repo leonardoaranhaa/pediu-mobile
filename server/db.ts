@@ -7018,6 +7018,7 @@ async function fiadoLedgerInTx(tx: DbTx, customerId: number) {
       type: ledgerEntries.type,
       amount: ledgerEntries.amount,
       createdAt: ledgerEntries.createdAt,
+      orderId: ledgerEntries.orderId,
     })
     .from(ledgerEntries)
     .where(eq(ledgerEntries.customerId, customerId))

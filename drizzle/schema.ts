@@ -1657,6 +1657,8 @@ export const fiadoPayments = pgTable(
   },
   (table) => ({
     customerIdx: index("pediu_fiado_payments_customer_idx").on(table.customerId),
+    storeIdx: index("pediu_fiado_payments_store_idx").on(table.storeId),
+    userIdx: index("pediu_fiado_payments_user_idx").on(table.userId),
     providerUnique: unique("pediu_fiado_payments_provider_unique").on(
       table.providerTransactionId,
     ),

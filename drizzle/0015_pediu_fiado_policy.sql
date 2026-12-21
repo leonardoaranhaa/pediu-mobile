@@ -35,4 +35,6 @@ ALTER TABLE "pediu_store_ops" ADD COLUMN "fiadoLateFeePercent" numeric(4, 2) DEF
 ALTER TABLE "pediu_fiado_payments" ADD CONSTRAINT "pediu_fiado_payments_storeId_pediu_stores_id_fk" FOREIGN KEY ("storeId") REFERENCES "public"."pediu_stores"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pediu_fiado_payments" ADD CONSTRAINT "pediu_fiado_payments_userId_users_id_fk" FOREIGN KEY ("userId") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "pediu_fiado_payments_customer_idx" ON "pediu_fiado_payments" USING btree ("customerId");--> statement-breakpoint
+CREATE INDEX "pediu_fiado_payments_store_idx" ON "pediu_fiado_payments" USING btree ("storeId");--> statement-breakpoint
+CREATE INDEX "pediu_fiado_payments_user_idx" ON "pediu_fiado_payments" USING btree ("userId");--> statement-breakpoint
 ALTER TABLE "pediu_customers" ADD CONSTRAINT "pediu_customers_invite_code_unique" UNIQUE("inviteCode");

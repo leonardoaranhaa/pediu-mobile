@@ -1,5 +1,5 @@
 {
-  "id": "68b429a4-2dc8-4d5c-ac24-ca40f425d741",
+  "id": "21950b0a-a634-4a77-ba0b-e1107f14e6fe",
   "prevId": "d379f8a4-4980-4ed1-8ccd-24d0af93b3e3",
   "version": "7",
   "dialect": "postgresql",
@@ -2856,6 +2856,36 @@
           "columns": [
             {
               "expression": "customerId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pediu_fiado_payments_store_idx": {
+          "name": "pediu_fiado_payments_store_idx",
+          "columns": [
+            {
+              "expression": "storeId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pediu_fiado_payments_user_idx": {
+          "name": "pediu_fiado_payments_user_idx",
+          "columns": [
+            {
+              "expression": "userId",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

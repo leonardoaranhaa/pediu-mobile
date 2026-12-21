@@ -213,6 +213,8 @@ jobs:
         run: pnpm go-live:serviceability
       - name: Run Go-Live fiado concurrency smoke
         run: pnpm go-live:fiado-concurrency
+      - name: Run Go-Live fiado policy smoke
+        run: pnpm go-live:fiado-policy
       - name: Run Go-Live payment refund and reconciliation smoke
         run: pnpm go-live:finance
       - name: Run Go-Live CORS security smoke

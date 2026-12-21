@@ -88,6 +88,18 @@ describe("fiado policy", () => {
     expect(status.balance).toBe("0.00");
   });
 
+  it("a reversal cancels its own order, not the oldest purchase", () => {
+    const entries = [
+      { id: 1, type: "credit", amount: "10.00", createdAt: sp("2026-09-05") },
+      { id: 2, type: "credit", amount: "30.00", createdAt: sp("2026-12-05"), orderId: 77 },
+      { id: 3, type: "reversal", amount: "30.00", createdAt: sp("2026-12-05"), orderId: 77 },
+    ];
+    const status = fiadoAccountStatus(entries, 10, sp("2026-12-20"));
+    expect(status.balance).toBe("10.00");
+    expect(status.overdue).toBe(true);
+    expect(status.overdueSince).toBe("2026-10-10");
+  });
+
   it("charges the late fee only on purchases and never above 2%", () => {
     expect(lateFeeCents("100.00", 2)).toBe(200);
     expect(lateFeeCents("100.00", 10)).toBe(200);

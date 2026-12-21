@@ -38,6 +38,20 @@ import { localModerationNote } from "../shared/ad-moderation";
 import { LAST_PAYMENT_METHOD_MESSAGE } from "../shared/account-rules";
 import { openAiConfigured, openAiFlagged } from "./_core/openai";
 import { createPixCharge, mercadoPagoConfigured } from "./payments";
+import { isUniqueConstraintError } from "./domain/idempotency";
+import {
+  FIADO_INVITE_TTL_MS,
+  FIADO_MAX_DUE_DAY,
+  FIADO_MAX_LATE_FEE_PERCENT,
+  FIADO_MIN_DUE_DAY,
+  createFiadoInviteCode,
+  dueDateForPurchase,
+  fiadoAccountStatus,
+  fiadoRulesText,
+  normalizeInviteCode,
+  overdueMessage,
+  suggestedFiadoLimit,
+} from "./domain/fiado-policy";
 import {
   composeItemNote,
   priceSelectedOptions,
@@ -239,6 +253,29 @@ const optionGroupInput = z
         message: `${group.name}: o máximo precisa ser pelo menos o mínimo.`,
       });
   });
+
+/**
+ * What checkout shows about store credit: nothing without an accepted account
+ * at this store, the reason when it is paused, otherwise what is available.
+ */
+async function fiadoCheckoutView(storeId: number, userId: number) {
+  const customer = await db.getCustomerCreditByUser(storeId, userId);
+  if (!customer || !customer.acceptedAt) return null;
+  const ledger = await db.listFiadoLedgerByCustomer([customer.id]);
+  const status = fiadoAccountStatus(ledger.get(customer.id) ?? [], customer.dueDay);
+  const available = Math.max(0, Number(customer.creditLimit) - Number(customer.balance));
+  const blockedReason =
+    customer.status !== "active"
+      ? "A loja pausou o seu fiado."
+      : status.overdue
+        ? overdueMessage(status)
+        : null;
+  return {
+    available: available.toFixed(2),
+    dueDateForToday: dueDateForPurchase(new Date(), customer.dueDay),
+    blockedReason,
+  };
+}
 
 export const appRouter = router({
   system: systemRouter,
@@ -950,6 +987,7 @@ export const appRouter = router({
             feeMode: flash.isFlash ? "fixed" : ops.feeMode,
             cardCredit: ops.cardCreditEnabled,
             cardDebit: ops.cardDebitEnabled,
+            fiado: await fiadoCheckoutView(store.id, ctx.user.id),
             couponCode,
             couponError,
             couponErrorKind,
@@ -2494,8 +2532,40 @@ export const appRouter = router({
     clients: router({
       mine: protectedProcedure.query(async ({ ctx }) => {
         const store = await db.getStoreForOwner(ctx.user.id);
-        return store ? db.listCustomersForStore(store.id) : [];
+        if (!store) return [];
+        const list = await db.listCustomersForStore(store.id);
+        const ledger = await db.listFiadoLedgerByCustomer(list.map((row) => row.id));
+        return list.map((customer) => {
+          const fiado = fiadoAccountStatus(ledger.get(customer.id) ?? [], customer.dueDay);
+          const inviteLive =
+            customer.inviteCode && customer.inviteExpiresAt && customer.inviteExpiresAt > new Date();
+          return {
+            ...customer,
+            inviteCode: inviteLive ? customer.inviteCode : null,
+            linked: Boolean(customer.userId && customer.acceptedAt),
+            fiado,
+            suggestedLimit: suggestedFiadoLimit(fiado.onTimeCycles).toFixed(2),
+          };
+        });
       }),
+      /** A code the store sends the customer, who accepts the rules in the app. */
+      invite: protectedProcedure
+        .input(z.object({ customerId: z.number().int().positive() }))
+        .mutation(async ({ ctx, input }) => {
+          const store = await db.getStoreForOwner(ctx.user.id);
+          if (!store) throw new Error("Loja não encontrada");
+          const expiresAt = new Date(Date.now() + FIADO_INVITE_TTL_MS);
+          for (let attempt = 0; attempt < 5; attempt += 1) {
+            const code = createFiadoInviteCode((max) => crypto.randomInt(0, max));
+            try {
+              await db.setFiadoInvite(store.id, input.customerId, code, expiresAt);
+              return { code, expiresAt };
+            } catch (error) {
+              if (!isUniqueConstraintError(error)) throw error;
+            }
+          }
+          throw new Error("Não consegui gerar o convite agora. Tente de novo.");
+        }),
       create: protectedProcedure
         .input(
           z.object({
@@ -2595,6 +2665,159 @@ export const appRouter = router({
           const store = await db.getStoreForOwner(ctx.user.id);
           if (!store) throw new Error("Loja não encontrada");
           return db.blockCustomer(store.id, input.customerId, input.blocked);
+        }),
+      setDueDay: protectedProcedure
+        .input(
+          z.object({
+            customerId: z.number().int().positive(),
+            dueDay: z.number().int().min(FIADO_MIN_DUE_DAY).max(FIADO_MAX_DUE_DAY),
+          }),
+        )
+        .mutation(async ({ ctx, input }) => {
+          const store = await db.getStoreForOwner(ctx.user.id);
+          if (!store) throw new Error("Loja não encontrada");
+          await db.setCustomerDueDay(store.id, input.customerId, input.dueDay);
+          return { success: true as const };
+        }),
+      lateFee: protectedProcedure.query(async ({ ctx }) => {
+        const store = await db.getStoreForOwner(ctx.user.id);
+        if (!store) return { percent: 0 };
+        return { percent: await db.getFiadoLateFeePercent(store.id) };
+      }),
+      setLateFee: protectedProcedure
+        .input(z.object({ percent: z.number().min(0).max(FIADO_MAX_LATE_FEE_PERCENT) }))
+        .mutation(async ({ ctx, input }) => {
+          const store = await db.getStoreForOwner(ctx.user.id);
+          if (!store) throw new Error("Loja não encontrada");
+          return { percent: await db.setFiadoLateFeePercent(store.id, input.percent) };
+        }),
+    }),
+    /** The customer's side of store credit: invites, statement and PIX. */
+    fiado: router({
+      previewInvite: protectedProcedure
+        .input(z.object({ code: z.string().trim().min(4).max(20) }))
+        .query(async ({ input }) => {
+          const invite = await db.getFiadoInvite(normalizeInviteCode(input.code));
+          if (!invite) throw new Error("Esse código não vale mais. Peça um novo à loja.");
+          return {
+            storeName: invite.storeName,
+            creditLimit: invite.creditLimit,
+            dueDay: invite.dueDay,
+            lateFeePercent: invite.lateFeePercent,
+            rules: fiadoRulesText(invite),
+          };
+        }),
+      acceptInvite: protectedProcedure
+        .input(
+          z.object({
+            code: z.string().trim().min(4).max(20),
+            acceptedRules: z.literal(true),
+          }),
+        )
+        .mutation(async ({ ctx, input }) =>
+          db.acceptFiadoInvite(ctx.user.id, normalizeInviteCode(input.code)),
+        ),
+      mine: protectedProcedure.query(async ({ ctx }) => {
+        const accounts = await db.listFiadoAccountsForUser(ctx.user.id);
+        const ledger = await db.listFiadoLedgerByCustomer(
+          accounts.map((row) => row.customer.id),
+        );
+        return Promise.all(
+          accounts.map(async ({ customer, storeName }) => {
+            const status = fiadoAccountStatus(ledger.get(customer.id) ?? [], customer.dueDay);
+            return {
+              ...status,
+              accountId: customer.id,
+              storeId: customer.storeId,
+              storeName,
+              creditLimit: customer.creditLimit,
+              balance: customer.balance,
+              available: Math.max(
+                0,
+                Number(customer.creditLimit) - Number(customer.balance),
+              ).toFixed(2),
+              dueDay: customer.dueDay,
+              blocked: customer.status !== "active",
+              lateFeePercent: await db.getFiadoLateFeePercent(customer.storeId),
+            };
+          }),
+        );
+      }),
+      statement: protectedProcedure
+        .input(z.object({ accountId: z.number().int().positive() }))
+        .query(async ({ ctx, input }) => {
+          const account = await db.getFiadoAccountForUser(ctx.user.id, input.accountId);
+          if (!account) throw new Error("Conta de fiado não encontrada");
+          const ledger = await db.listFiadoLedgerByCustomer([account.customer.id]);
+          return (ledger.get(account.customer.id) ?? [])
+            .slice()
+            .reverse()
+            .slice(0, 100)
+            .map((entry) => ({
+              id: entry.id,
+              type: entry.type,
+              amount: entry.amount,
+              balanceAfter: entry.balanceAfter,
+              orderId: entry.orderId,
+              note: entry.note,
+              createdAt: entry.createdAt,
+            }));
+        }),
+      pay: protectedProcedure
+        .input(
+          z.object({
+            accountId: z.number().int().positive(),
+            amount: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+          }),
+        )
+        .mutation(async ({ ctx, input }) => {
+          const account = await db.getFiadoAccountForUser(ctx.user.id, input.accountId);
+          if (!account) throw new Error("Conta de fiado não encontrada");
+          const balance = Number(account.customer.balance);
+          const amount = input.amount ? Number(input.amount) : balance;
+          if (!(balance > 0)) throw new Error("Não há nada em aberto nesta conta.");
+          if (!(amount >= 1)) throw new Error("O PIX do fiado é de pelo menos R$ 1,00.");
+          if (amount > balance + 0.001)
+            throw new Error("O valor passa do que você deve nesta loja.");
+          if (!mercadoPagoConfigured())
+            throw new Error("O PIX do fiado não está disponível agora. Pague direto na loja.");
+          const fixed = amount.toFixed(2);
+          const payment = await db.createFiadoPayment({
+            storeId: account.customer.storeId,
+            customerId: account.customer.id,
+            userId: ctx.user.id,
+            amount: fixed,
+            idempotencyKey: `fiado-${account.customer.id}-${crypto.randomUUID()}`,
+          });
+          const charge = await createPixCharge({
+            orderId: payment.id,
+            amount: fixed,
+            payerEmail: ctx.user.email || "cliente@pediu.app",
+            idempotencyKey: payment.idempotencyKey,
+            externalReference: payment.externalReference,
+          });
+          if (!charge.providerChargeId || !charge.qrCode) {
+            await db.applyFiadoPaymentStatus({ paymentId: payment.id, status: "failed" });
+            throw new Error("Não consegui gerar o PIX agora. Tente de novo.");
+          }
+          await db.attachFiadoPaymentCharge(payment.id, {
+            providerTransactionId: charge.providerChargeId,
+            qrCode: charge.qrCode,
+            qrCodeBase64: charge.qrCodeBase64,
+          });
+          return {
+            paymentId: payment.id,
+            amount: fixed,
+            qrCode: charge.qrCode,
+            qrCodeBase64: charge.qrCodeBase64 ?? null,
+          };
+        }),
+      paymentStatus: protectedProcedure
+        .input(z.object({ paymentId: z.number().int().positive() }))
+        .query(async ({ ctx, input }) => {
+          const payment = await db.getFiadoPaymentForUser(ctx.user.id, input.paymentId);
+          if (!payment) throw new Error("Pagamento não encontrado");
+          return { status: payment.status, amount: payment.amount };
         }),
     }),
     sales: router({

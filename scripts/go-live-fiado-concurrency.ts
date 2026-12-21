@@ -133,7 +133,7 @@ async function main() {
     );
     productId = insertId(productResult);
     const [customerResult2] = await connection.execute(
-      "INSERT INTO pediu_customers (storeId, userId, name, creditLimit, balance, status) VALUES (?, ?, ?, ?, ?, ?)",
+      'INSERT INTO pediu_customers (storeId, userId, name, creditLimit, balance, status, "acceptedAt") VALUES (?, ?, ?, ?, ?, ?, ?)',
       [
         storeId,
         customerUserId,
@@ -141,6 +141,7 @@ async function main() {
         "50.00",
         "0.00",
         "active",
+        new Date(),
       ],
     );
     customerId = insertId(customerResult2);
@@ -319,8 +320,70 @@ async function main() {
       total,
     );
 
+    // Cancelling an order bought on credit gives the amount back, once.
+    const { transitionOrderStatus } = await import("../server/db");
+    const cancelled = await transitionOrderStatus(
+      orderId,
+      "Cancelado",
+      "Pendente",
+      "Teste de estorno do fiado",
+    );
+    assert.equal(cancelled.changed, true);
+    const [afterCancelRows] = await connection.execute(
+      "SELECT balance FROM pediu_customers WHERE id = ?",
+      [customerId],
+    );
+    assert.equal(
+      (afterCancelRows as Array<{ balance: string }>)[0]?.balance,
+      "0.00",
+    );
+    const [reversalRows] = await connection.execute(
+      "SELECT type, amount FROM pediu_ledger_entries WHERE orderId = ? ORDER BY id",
+      [orderId],
+    );
+    assert.deepEqual(reversalRows, [
+      { type: "credit", amount: total },
+      { type: "reversal", amount: total },
+    ]);
+    const [cancelledPaymentRows] = await connection.execute(
+      "SELECT status FROM pediu_payments WHERE orderId = ? AND method = 'fiado'",
+      [orderId],
+    );
+    assert.equal(
+      (cancelledPaymentRows as Array<{ status: string }>)[0]?.status,
+      "cancelled",
+    );
+
+    // A purchase past its due date pauses new purchases on credit.
+    await connection.execute(
+      'INSERT INTO pediu_ledger_entries (storeId, customerId, type, amount, balanceAfter, note, "createdAt") VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [
+        storeId,
+        customerId,
+        "credit",
+        "10.00",
+        "10.00",
+        "Compra antiga em atraso",
+        new Date(Date.now() - 75 * 24 * 60 * 60 * 1000),
+      ],
+    );
+    await connection.execute(
+      "UPDATE pediu_customers SET balance = '10.00' WHERE id = ?",
+      [customerId],
+    );
+    const overdueAttempt = await attemptTrpc<number>(
+      "pediu.ledger.add",
+      { customerId, type: "credit", amount: "5.00", note: "Compra com conta vencida" },
+      merchantToken,
+    );
+    assert.equal(overdueAttempt.ok, false);
+    assert.match(
+      (overdueAttempt as { ok: false; message: string }).message,
+      /fiado está pausado/,
+    );
+
     console.log(
-      "Go-Live fiado concurrency smoke passed: same-key retries collapsed to one credit and different-key oversubscription was rejected without a lost balance update.",
+      "Go-Live fiado concurrency smoke passed: same-key retries collapsed to one credit, different-key oversubscription was rejected without a lost balance update, a cancelled order gave its amount back and an overdue account paused new purchases.",
     );
   } finally {
     if (!orderId) {
