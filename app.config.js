@@ -14,12 +14,14 @@ assertProductionApiBaseUrl(process.env);
 // constant in constants/oauth-scheme.ts.
 const PEDIU_OAUTH_SCHEME = "pediupediu";
 
-const rawBundleId = "space.manus.pediu.mobile";
+// App identifier for both stores (Android package and iOS bundle ID). It is
+// permanent once the app is registered on Google Play or the App Store.
+const rawBundleId = "com.baluarte.pediu";
 // Firebase (FCM HTTP v1) config for Android push. On EAS it comes from the
 // GOOGLE_SERVICES_JSON file variable of the build environment; locally, from a
 // google-services.json next to this file (git-ignored). Without either, the app
 // still builds and simply cannot receive push on Android.
-const googleServicesFile =
+const googleServicesCandidate =
   process.env.GOOGLE_SERVICES_JSON ||
   (fs.existsSync("./google-services.json") ? "./google-services.json" : undefined);
 
@@ -49,6 +51,33 @@ const sentryPlugin =
 
 const EAS_PROJECT_ID = "917e88e4-d115-46b5-83b5-11f10348523a";
 
+
+// A google-services.json made for another package (for example the old
+// space.manus.pediu.mobile) makes the Android build fail. Use the file only when
+// it lists this app's package; otherwise build without push and say why.
+/**
+ * @param {string} file
+ * @param {string} pkg
+ */
+function googleServicesMatches(file, pkg) {
+  try {
+    const json = JSON.parse(fs.readFileSync(file, "utf8"));
+    return (json.client ?? []).some(
+      (/** @type {any} */ c) => c?.client_info?.android_client_info?.package_name === pkg,
+    );
+  } catch {
+    return false;
+  }
+}
+const googleServicesFile =
+  googleServicesCandidate && googleServicesMatches(googleServicesCandidate, bundleId)
+    ? googleServicesCandidate
+    : undefined;
+if (googleServicesCandidate && !googleServicesFile) {
+  console.warn(
+    `[app.config] google-services.json does not list the package ${bundleId}; building without Android push.`,
+  );
+}
 /** @type {import("expo/config").ExpoConfig} */
 const config = {
   name: "Pediu",

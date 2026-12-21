@@ -10,9 +10,9 @@ const baseInput = {
     name: "Pediu",
     version: "1.0.0",
     scheme: "pediupediu",
-    ios: { bundleIdentifier: "space.manus.pediu.mobile" },
+    ios: { bundleIdentifier: "com.baluarte.pediu" },
     android: {
-      package: "space.manus.pediu.mobile",
+      package: "com.baluarte.pediu",
       permissions: ["POST_NOTIFICATIONS"],
     },
     plugins: [

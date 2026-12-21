@@ -952,7 +952,7 @@ A correção adicionou `expo-asset` na lista de dependências, declarou os plugi
 | Validação                 | Resultado                                                                                                           |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Expo Doctor               | `18/18 checks passed; No issues detected`                                                                           |
-| Configuração pública Expo | `Pediu`, versão `1.0.0`, scheme `pediupediu`, bundle/package `space.manus.pediu.mobile`, 10 plugins nativos         |
+| Configuração pública Expo | `Pediu`, versão `1.0.0`, scheme `pediupediu`, bundle/package `com.baluarte.pediu`, 10 plugins nativos         |
 | Regressões focadas        | 5 testes do preflight aprovados, incluindo bloqueio de `expo-asset` ausente                                         |
 | Matriz local final        | 32 arquivos, 138 testes aprovados; `pnpm check`, `pnpm build`, `pnpm lint`, Prettier e `git diff --check` aprovados |
 | Export web de produção    | Export concluído com 91 arquivos e 50 rotas estáticas                                                               |

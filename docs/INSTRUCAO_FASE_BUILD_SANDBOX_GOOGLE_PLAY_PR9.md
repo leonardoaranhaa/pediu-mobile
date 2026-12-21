@@ -41,7 +41,7 @@ A chave JSON da Service Account não deve ser colocada em `EXPO_PUBLIC_*`, no bu
 3. Executar `eas build --profile preview --platform android` para APK.
 4. Executar `eas build --profile preview --platform ios` para iOS Simulator.
 5. Validar as URLs, health/readiness do backend, bundle e smoke visual antes de qualquer release.
-6. Criar o app no Play Console usando o identificador permanente `space.manus.pediu.mobile`.
+6. Criar o app no Play Console usando o identificador permanente `com.baluarte.pediu`.
 7. Conceder à Service Account somente as permissões necessárias de publicação/testes.
 8. Executar `eas build --platform android --profile production` para gerar AAB.
 9. Enviar o AAB com `eas submit --platform android --profile production --latest --non-interactive`. A configuração atual mantém a release como draft no track interno.
