@@ -109,6 +109,21 @@ function aiSettingChanges(metadata: Record<string, unknown>) {
   return parts.length ? parts.join("; ") : "salva sem mudanças";
 }
 
+const CONTACT_LABELS: Record<string, string> = { name: "nome", phone: "telefone" };
+
+/** "nome de Ana para Ana Lima; telefone de (vazio) para (14) 99999-0000". */
+function contactChangeText(metadata: Record<string, unknown>) {
+  const changes = metadata.changes;
+  if (!changes || typeof changes !== "object") return null;
+  const parts = Object.entries(changes as Record<string, { from?: unknown; to?: unknown }>)
+    .filter(([key, change]) => CONTACT_LABELS[key] && change && typeof change === "object")
+    .map(
+      ([key, change]) =>
+        `${CONTACT_LABELS[key]} de ${text(change.from) ?? "(vazio)"} para ${text(change.to) ?? "(vazio)"}`,
+    );
+  return parts.length ? parts.join("; ") : null;
+}
+
 function headline(entry: AuditEntryInput, metadata: Record<string, unknown>) {
   const who = subject(entry, metadata);
   switch (entry.action) {
@@ -156,6 +171,15 @@ function headline(entry: AuditEntryInput, metadata: Record<string, unknown>) {
       return `${who} retirada após denúncia`;
     case "review_kept":
       return `${who} mantida após denúncia`;
+    case "review_removed_by_admin":
+      return `${who} retirada pela equipe`;
+    case "review_restored":
+      return `${who} devolvida pela equipe`;
+    case "user_updated":
+    case "store_contact_updated": {
+      const changes = contactChangeText(metadata);
+      return changes ? `${who}: ${changes}` : `${who} alterada`;
+    }
     case "password_reset_issued": {
       const email = text(metadata.email);
       const name = text(entry.entityName);

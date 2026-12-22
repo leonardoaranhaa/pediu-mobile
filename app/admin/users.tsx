@@ -1,5 +1,7 @@
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
+import { MaterialIcons } from "@expo/vector-icons";
 import { AdminGate, AdminListState } from "@/components/admin/admin-ui";
 import { EmptyState } from "@/components/pediu/empty-state";
 import { Card, Field, Page, PEDIU, PrimaryButton, Row, s } from "@/components/pediu-page";
@@ -57,7 +59,7 @@ export default function AdminUsersPage() {
       <Page title="Usuários" eyebrow="PAINEL DO PEDIU">
         <Card>
           <Text style={s.sectionTitle}>Contas da plataforma</Text>
-          <Text style={s.muted}>Lista de contas. Não dá para entrar na conta de outra pessoa por aqui.</Text>
+          <Text style={s.muted}>Toque numa conta para ver o perfil. Não dá para entrar na conta de outra pessoa por aqui.</Text>
           <Field
             label="BUSCAR POR NOME, E-MAIL OU NÚMERO"
             value={search}
@@ -106,7 +108,8 @@ export default function AdminUsersPage() {
             icon="person-outline"
             title={entry.name?.trim() || entry.email || `Conta #${entry.id}`}
             subtitle={`${roleLabel[entry.role] ?? entry.role} · ${entry.email ?? "sem e-mail"} · #${entry.id}`}
-            right={<View />}
+            onPress={() => router.push({ pathname: "/admin/user/[id]", params: { id: String(entry.id) } })}
+            right={<MaterialIcons name="chevron-right" size={22} color={PEDIU.muted} />}
           />
         ))}
       </Page>

@@ -17,6 +17,8 @@ import {
   reviewReasonError,
 } from "../shared/admin-review";
 import * as moderation from "./review-moderation";
+import * as profiles from "./admin-profile";
+import { contactChanges } from "../shared/admin-profile";
 import { courierIdentityProblems, missingChecklistItems, todayInBrazil } from "../shared/courier-checks";
 import { lookupPlate } from "./plate-lookup";
 import { reviewReportReasonLabel } from "../shared/review-reports";
@@ -77,6 +79,125 @@ export const adminRouter = router({
     .query(({ input }) =>
       db.listAdminUsers(input.limit, input.offset, input.search || undefined),
     ),
+  /** One account's profile: data, orders, store, courier, reviews, tickets and history. */
+  userProfile: adminProcedure
+    .input(z.object({ userId: z.number().int().positive() }))
+    .query(async ({ input }) => {
+      const profile = await profiles.getAdminUserProfile(input.userId);
+      if (!profile) throw new TRPCError({ code: "NOT_FOUND", message: "Conta não encontrada." });
+      return profile;
+    }),
+
+  /** Name and phone only: e-mail and password stay with the person. */
+  userUpdate: adminProcedure
+    .input(
+      z
+        .object({
+          userId: z.number().int().positive(),
+          name: z.string().trim().min(2, "Escreva o nome com pelo menos 2 letras.").max(120).optional(),
+          phone: z.string().trim().max(32).nullable().optional(),
+        })
+        .refine((input) => input.name !== undefined || input.phone !== undefined, "Informe ao menos uma alteração"),
+    )
+    .mutation(async ({ ctx, input }) => {
+      let result: Awaited<ReturnType<typeof profiles.updateAccountContact>>;
+      try {
+        result = await profiles.updateAccountContact(input.userId, { name: input.name, phone: input.phone });
+      } catch (error) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: error instanceof Error ? error.message : "Não foi possível salvar.",
+        });
+      }
+      if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Conta não encontrada." });
+      const changes = contactChanges(result.before, { name: input.name, phone: result.after.phone });
+      if (Object.keys(changes).length) {
+        await db.createAdminAuditLog({
+          actorId: ctx.user.id,
+          action: "user_updated",
+          entityType: "user",
+          entityId: input.userId,
+          metadata: JSON.stringify({ changes }),
+        });
+      }
+      return { id: result.after.id, name: result.after.name, phone: result.after.phone };
+    }),
+
+  /** Store name and phone, as customers see them. */
+  storeContactUpdate: adminProcedure
+    .input(
+      z
+        .object({
+          storeId: z.number().int().positive(),
+          name: z.string().trim().min(2, "Escreva o nome com pelo menos 2 letras.").max(160).optional(),
+          phone: z.string().trim().max(32).nullable().optional(),
+        })
+        .refine((input) => input.name !== undefined || input.phone !== undefined, "Informe ao menos uma alteração"),
+    )
+    .mutation(async ({ ctx, input }) => {
+      let result: Awaited<ReturnType<typeof profiles.updateStoreContact>>;
+      try {
+        result = await profiles.updateStoreContact(input.storeId, { name: input.name, phone: input.phone });
+      } catch (error) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: error instanceof Error ? error.message : "Não foi possível salvar.",
+        });
+      }
+      if (!result?.after) throw new TRPCError({ code: "NOT_FOUND", message: "Loja não encontrada." });
+      const changes = contactChanges(result.before, { name: input.name, phone: result.after.phone });
+      if (Object.keys(changes).length) {
+        await db.createAdminAuditLog({
+          actorId: ctx.user.id,
+          action: "store_contact_updated",
+          entityType: "store",
+          entityId: input.storeId,
+          metadata: JSON.stringify({ changes, storeName: result.after.name }),
+        });
+      }
+      return result.after;
+    }),
+
+  /** Removes one review without a report (with a reason the author reads), or puts it back. */
+  reviewModerate: adminProcedure
+    .input(
+      z.object({
+        reviewId: z.number().int().positive(),
+        decision: z.enum(["remove", "restore"]),
+        reason: reviewReasonSchema,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const reason = requireReason(input.reason);
+      const result = await profiles.setReviewHiddenByAdmin({
+        reviewId: input.reviewId,
+        hidden: input.decision === "remove",
+        adminId: ctx.user.id,
+      });
+      if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Avaliação não encontrada." });
+      await db.createAdminAuditLog({
+        actorId: ctx.user.id,
+        action: input.decision === "remove" ? "review_removed_by_admin" : "review_restored",
+        entityType: "review",
+        entityId: result.reviewId,
+        metadata: JSON.stringify({ reason, target: result.target, orderId: result.orderId }),
+      });
+      if (input.decision === "remove" && !result.wasHidden) {
+        try {
+          const { sendPushToUser } = await import("./push");
+          await sendPushToUser(
+            result.authorId,
+            "Sua avaliação foi retirada",
+            `Motivo: ${reason}. Se não concordar, fale com o suporte do Pediu.`,
+            { type: "review_removed", orderId: result.orderId, actionPath: "/support" },
+          );
+        } catch (error) {
+          console.warn("[Reviews] Failed to tell the author about the removal", error);
+        }
+      }
+      return { reviewId: result.reviewId, hidden: input.decision === "remove" };
+    }),
+
   issuePasswordReset: adminProcedure
     .input(z.object({ email: z.string().trim().email().max(320) }))
     .mutation(async ({ ctx, input }) => {
