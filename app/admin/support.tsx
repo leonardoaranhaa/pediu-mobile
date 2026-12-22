@@ -1,5 +1,6 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { Pressable } from "@/components/pressable";
@@ -15,7 +16,12 @@ const statuses = ["open", "in_progress", "resolved", "closed"] as const;
 export default function AdminSupportPage() {
   const { user, loading } = useAuth();
   const allowed = user?.role === "admin";
-  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
+  // Opened from a profile: that ticket comes up first.
+  const params = useLocalSearchParams<{ ticket?: string }>();
+  const ticketFromProfile = Number(params.ticket);
+  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(
+    Number.isInteger(ticketFromProfile) && ticketFromProfile > 0 ? ticketFromProfile : null,
+  );
   const [body, setBody] = useState("");
   const [messageKey, setMessageKey] = useState("");
   const utils = trpc.useUtils();

@@ -1453,12 +1453,15 @@ export async function createAdminAuditLog(
 export async function listAdminAuditLogs(
   limit = 50,
   offset = 0,
+  /** Only the entries about one account, store or courier (the profile's history). */
+  where?: SQL,
 ): Promise<Array<AdminAuditLog & { actorName: string | null; entityName: string | null }>> {
   const db = await getDb();
   if (!db) return [];
   const rows = await db
     .select()
     .from(adminAuditLogs)
+    .where(where)
     .orderBy(desc(adminAuditLogs.createdAt), desc(adminAuditLogs.id))
     .limit(limit)
     .offset(offset);
