@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react-native";
+import Constants from "expo-constants";
 import { Platform } from "react-native";
 
 // Error monitoring for the app. Off unless EXPO_PUBLIC_SENTRY_DSN is set in the
@@ -63,4 +64,25 @@ export function sendAppTestError(): boolean {
   if (!enabled) return false;
   Sentry.captureException(new Error("Teste do monitoramento de erros (app)"));
   return true;
+}
+
+/** What a support ticket carries to tie it to the app's last error. */
+export function supportDiagnostics(): {
+  appEventId?: string;
+  appVersion?: string;
+  platform?: "android" | "ios" | "web";
+} {
+  const platform = Platform.OS === "android" || Platform.OS === "ios" || Platform.OS === "web" ? Platform.OS : undefined;
+  const appVersion = Constants.expoConfig?.version ?? undefined;
+  return { appEventId: lastAppErrorId(), appVersion, platform };
+}
+
+/** Marks a sent support ticket in Sentry, next to the app's own errors. */
+export function reportSupportTicketFromApp(ticketId: number) {
+  if (!enabled) return;
+  Sentry.withScope((scope) => {
+    scope.setLevel("info");
+    scope.setTag("support.ticket_id", String(ticketId));
+    Sentry.captureMessage(`Chamado de suporte #${ticketId} (app)`);
+  });
 }

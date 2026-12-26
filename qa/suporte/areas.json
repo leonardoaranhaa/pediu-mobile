@@ -1,0 +1,15 @@
+{
+  "_sobre": "Mapa de área do código para as personas que checam um PR de suporte. O agente usa a primeira área cujo padrão bate com um arquivo mudado; vários arquivos juntam as personas, até 3.",
+  "areas": [
+    { "area": "checkout-pagamento", "padroes": ["app/cart.tsx", "app/checkout.tsx", "app/product/", "app/store/", "server/payments", "server/pix-", "server/payment-", "shared/checkout", "shared/coupon"], "personas": ["15-ponta-a-ponta", "04-cliente-cupons"] },
+    { "area": "pedido-acompanhamento", "padroes": ["app/order/", "app/orders/", "server/order-", "server/domain/"], "personas": ["15-ponta-a-ponta"] },
+    { "area": "conta-endereco-privacidade", "padroes": ["app/account/", "app/login.tsx", "app/register.tsx", "app/location.tsx", "server/account-", "server/password-", "server/_core/auth"], "personas": ["09-cliente-conta-privacidade", "01-cliente-primeira-vez"] },
+    { "area": "lojista", "padroes": ["app/seller/", "server/inventory-"], "personas": ["11-lojista-operacao"] },
+    { "area": "motoboy", "padroes": ["app/courier/", "server/dispatch-"], "personas": ["13-motoboy-entregas"] },
+    { "area": "assistente", "padroes": ["server/assistant", "components/assistant", "server/voice"], "personas": ["03-cliente-assistente"] },
+    { "area": "admin-suporte", "padroes": ["app/admin/", "app/support.tsx", "app/help.tsx", "server/admin-"], "personas": ["14-admin"] },
+    { "area": "visual-tema-acessibilidade", "padroes": ["components/", "lib/theme", "lib/themed-", "global.css", "tailwind.config.js"], "personas": ["06-cliente-acessibilidade", "02-cliente-noturno-temas"] }
+  ],
+  "padrao_sem_area": ["15-ponta-a-ponta"],
+  "rodada_semanal": ["01-cliente-primeira-vez", "11-lojista-operacao", "13-motoboy-entregas", "15-ponta-a-ponta"]
+}

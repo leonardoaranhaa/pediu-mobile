@@ -23,3 +23,14 @@ describe("server Sentry scrubbing", () => {
     expect(event.user).toEqual({});
   });
 });
+
+describe("critical procedures", () => {
+  it("treats ordering, checkout and payments as critical", async () => {
+    const { isCriticalProcedure } = await import("../server/_core/sentry");
+    expect(isCriticalProcedure("pediu.checkout.quote")).toBe(true);
+    expect(isCriticalProcedure("pediu.orders.create")).toBe(true);
+    expect(isCriticalProcedure("pediu.payments.createPix")).toBe(true);
+    expect(isCriticalProcedure("pediu.stores.list")).toBe(false);
+    expect(isCriticalProcedure(undefined)).toBe(false);
+  });
+});

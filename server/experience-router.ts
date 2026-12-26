@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { reportSupportTicket } from "./_core/sentry";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
@@ -899,6 +900,15 @@ export const experienceRouter = router({
           subject: z.string().trim().min(3).max(160),
           body: z.string().trim().min(10).max(4000),
           orderId: z.number().int().positive().optional(),
+          // Sent by the app so the triage can tie a report to the app's last
+          // error; no personal data.
+          diagnostics: z
+            .object({
+              appEventId: z.string().trim().max(64).optional(),
+              appVersion: z.string().trim().max(32).optional(),
+              platform: z.enum(["android", "ios", "web"]).optional(),
+            })
+            .optional(),
         }),
       )
       .mutation(async ({ ctx, input }) => {
@@ -915,6 +925,7 @@ export const experienceRouter = router({
           body: input.body,
           orderId: input.orderId,
         });
+        reportSupportTicket({ ticketId, ...input.diagnostics });
         return { ticketId };
       }),
     messages: router({

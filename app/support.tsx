@@ -6,6 +6,7 @@ import { Page, Card, Field, OutlineButton, PrimaryButton, PEDIU, s } from "@/com
 import { SupportEmailContact } from "@/components/support-contact";
 import { useAuth } from "@/hooks/use-auth";
 import { trpc } from "@/lib/trpc";
+import { reportSupportTicketFromApp, supportDiagnostics } from "@/lib/_core/sentry";
 
 const statusLabel: Record<string, string> = { open: "Aberto", in_progress: "Em atendimento", resolved: "Resolvido", closed: "Encerrado" };
 
@@ -13,7 +14,8 @@ export default function SupportScreen() {
   const { isAuthenticated } = useAuth();
   // A screen that sends here for a known request (e.g. changing the e-mail)
   // passes the subject and message, so the chamado does not open blank (QA R3-29).
-  const params = useLocalSearchParams<{ subject?: string; body?: string }>();
+  const params = useLocalSearchParams<{ subject?: string; body?: string; kind?: string }>();
+  const isAppProblem = params.kind === "app";
   const [subject, setSubject] = useState(() => (typeof params.subject === "string" ? params.subject.slice(0, 160) : ""));
   const [body, setBody] = useState(() => (typeof params.body === "string" ? params.body.slice(0, 2000) : ""));
   const [message, setMessage] = useState("");
@@ -22,7 +24,7 @@ export default function SupportScreen() {
   const tickets = trpc.pediu.experience.support.list.useQuery(undefined, { enabled: isAuthenticated });
   const messages = trpc.pediu.experience.support.messages.list.useQuery({ ticketId: selectedTicketId ?? 0 }, { enabled: isAuthenticated && selectedTicketId !== null, refetchInterval: selectedTicketId ? 5000 : false });
   const { mutateAsync: markReadAsync } = trpc.pediu.experience.support.messages.markRead.useMutation();
-  const create = trpc.pediu.experience.support.create.useMutation({ onSuccess: async (result) => { setSubject(""); setBody(""); setSelectedTicketId(result.ticketId); await tickets.refetch(); } });
+  const create = trpc.pediu.experience.support.create.useMutation({ onSuccess: async (result) => { reportSupportTicketFromApp(result.ticketId); setSubject(""); setBody(""); setSelectedTicketId(result.ticketId); await tickets.refetch(); } });
   const send = trpc.pediu.experience.support.messages.send.useMutation({ onSuccess: async () => { setMessage(""); setMessageKey(""); await messages.refetch(); } });
 
   useEffect(() => {
@@ -54,12 +56,14 @@ export default function SupportScreen() {
 
   return <Page title="Falar com suporte" eyebrow="ATENDIMENTO" back>
     <Card>
-      <Text style={s.sectionTitle}>Abra uma solicitação</Text>
-      <Text style={s.muted}>Descreva o problema e inclua o número do pedido quando aplicável.</Text>
+      <Text style={s.sectionTitle}>{isAppProblem ? "Relatar problema no app" : "Abra uma solicitação"}</Text>
+      <Text style={s.muted}>{isAppProblem
+        ? "Conte o que você tentou fazer, em qual tela e o que apareceu. A versão do app vai junto para a equipe achar o erro mais rápido."
+        : "Descreva o problema e inclua o número do pedido quando aplicável."}</Text>
       <Field label="ASSUNTO" value={subject} onChangeText={setSubject} placeholder="Ex.: problema com pagamento" />
       <Field label="MENSAGEM" value={body} onChangeText={setBody} placeholder="Descreva o que aconteceu" multiline />
       {create.error ? <Text style={{ color: PEDIU.danger, fontSize: 12 }}>{create.error.message}</Text> : null}
-      <PrimaryButton title={create.isPending ? "Enviando..." : "Enviar solicitação"} onPress={() => create.mutate({ subject: subject.trim(), body: body.trim() })} disabled={create.isPending || subject.trim().length < 3 || body.trim().length < 10} />
+      <PrimaryButton title={create.isPending ? "Enviando..." : "Enviar solicitação"} onPress={() => create.mutate({ subject: subject.trim(), body: body.trim(), diagnostics: supportDiagnostics() })} disabled={create.isPending || subject.trim().length < 3 || body.trim().length < 10} />
     </Card>
     <Card>
       <Text style={s.sectionTitle}>Histórico de atendimento</Text>
